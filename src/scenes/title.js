@@ -1,0 +1,166 @@
+// Splash screen: logo, Santa hovering over the village, main menu.
+import { drawText } from '../core/font.js';
+import { Particles, glow } from '../core/fx.js';
+import { HERO_NOZZLES, HERO_JET_DIR, HERO_MUZZLE } from '../art/hero.js';
+
+const LOGO = { x: 74, y: 2 };
+const HOVER = { x: 464, y: 146 };
+const ITEMS = [
+  { label: '1P GAME', go: 'select' },
+  { label: '2P GAME', locked: true },
+  { label: 'OPTIONS', go: 'options' },
+];
+const rowY = (i) => 172 + i * 23;
+// Intro timing, in 60ths of a second
+const T_SANTA = 24, T_JET = 62, T_LAND = 78, T_READY = 150;
+
+const ease = (t) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
+
+export class Title {
+  constructor(game) {
+    this.game = game;
+    this.fx = new Particles();
+    this.t = 0;
+    this.cursor = 0;
+    this.mode = 'press'; // 'press' waits for the first key, then 'menu'
+  }
+  enter({ menu = false } = {}) {
+    if (menu) { this.mode = 'menu'; this.t = Math.max(this.t, T_READY); }
+    this.deny = 0;
+    this.picked = 0;
+  }
+  update(input) {
+    const { game } = this, t = ++this.t;
+    game.backdrop.update();
+    this.fx.update();
+    if (this.deny > 0) this.deny--;
+
+    if (t === T_LAND) {
+      game.sound.play('slam');
+      game.shake(12);
+      for (let i = 0; i < 90; i++) this.fx.add({ kind: 'snow', x: 100 + Math.random() * 430, y: 100 + Math.random() * 46, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 3, r: 1 + (Math.random() * 2 | 0), life: 40 + Math.random() * 40 });
+    }
+    const s = this.santa();
+    if (s.visible) for (const n of HERO_NOZZLES) this.fx.jet(s.x + n.x, s.y + n.y, HERO_JET_DIR.x, HERO_JET_DIR.y, s.power);
+
+    if (this.picked) { if (++this.picked > 34) game.go(ITEMS[this.cursor].go); return; }
+
+    if (this.mode === 'press') {
+      if (!input.any) return;
+      if (t < T_READY) this.t = T_READY; // an impatient first press skips the entrance
+      this.mode = 'menu';
+      game.sound.playMusic();
+      game.sound.play('jet');
+      return;
+    }
+    const step = (input.hit('down') ? 1 : 0) - (input.hit('up') ? 1 : 0);
+    if (step) this.select((this.cursor + step + ITEMS.length) % ITEMS.length);
+    const p = input.pointer, over = ITEMS.findIndex((_, i) => Math.abs(p.x - 320) < 92 && Math.abs(p.y - rowY(i) - 7) < 12);
+    if ((p.moved || p.tapped) && over >= 0) this.select(over);
+    if (input.hit('ok') || (p.tapped && over >= 0)) this.choose();
+  }
+  select(i) {
+    if (i === this.cursor) return;
+    this.cursor = i;
+    this.deny = 0;
+    this.game.sound.play('move');
+  }
+  choose() {
+    const it = ITEMS[this.cursor];
+    if (it.locked) { this.deny = 130; this.game.sound.play('deny'); return; }
+    this.game.sound.play('confirm');
+    this.picked = 1;
+  }
+  /** Santa roars in from the top right, then hovers over the rooftops. */
+  santa() {
+    const k = ease((this.t - 84) / 62), t = this.t;
+    return {
+      visible: this.t > 84,
+      x: Math.round(HOVER.x + (1 - k) * 260 + Math.sin(t * 0.021) * 3),
+      y: Math.round(HOVER.y - (1 - k) * 150 + Math.sin(t * 0.045) * 4),
+      power: k < 1 ? 1.35 : 1 + 0.12 * Math.sin(t * 0.31),
+    };
+  }
+  draw(g) {
+    const { game, t } = this, { art, backdrop } = game;
+    backdrop.drawSky(g);
+    backdrop.drawVillage(g);
+    this.drawLogo(g);
+
+    const s = this.santa();
+    if (s.visible) {
+      const nx = s.x + 124, ny = s.y + 98;
+      glow(g, nx, ny, 58, 0xff7820, 0.42 + 0.08 * Math.sin(t * 0.9));
+      this.fx.draw(g, ['fire', 'spark']);
+      g.drawImage(art.hero, s.x, s.y);
+      for (const n of HERO_NOZZLES) glow(g, s.x + n.x, s.y + n.y, 14, 0xffd070, 0.75);
+      // Frosty breath from the cannon
+      if (t % 5 === 0) this.fx.add({ kind: 'smoke', x: s.x + HERO_MUZZLE.x, y: s.y + HERO_MUZZLE.y, vx: -0.35 - Math.random() * 0.3, vy: 0.1, r: 1.6, life: 46, a: 0.4, color: '#b8dcff' });
+    }
+    this.fx.draw(g, ['snow', 'smoke']);
+    if (t >= T_READY) this.drawMenu(g);
+    backdrop.drawFront(g);
+    if (t < 24) { g.globalAlpha = 1 - t / 24; g.fillStyle = '#05030c'; g.fillRect(0, 0, 640, 360); g.globalAlpha = 1; }
+    if (t >= T_LAND && t < T_LAND + 12) { g.globalAlpha = 0.5 * (1 - (t - T_LAND) / 12); g.fillStyle = '#ffe8c0'; g.fillRect(0, 0, 640, 360); g.globalAlpha = 1; }
+  }
+  drawLogo(g) {
+    const { t } = this, { logo } = this.game.art;
+    if (t > T_JET) {
+      // Zooms towards the screen like a Mode 7 effect, then lands
+      const k = Math.min(1, (t - T_JET) / (T_LAND - T_JET)), z = 1 + (1 - k) ** 2 * 3.4, w = logo.jetpack.width * z, h = logo.jetpack.height * z;
+      g.globalAlpha = Math.min(1, k * 2);
+      g.drawImage(logo.jetpack, Math.round(LOGO.x + 243 - (243 * w) / logo.jetpack.width), Math.round(LOGO.y + 98 - (98 * h) / logo.jetpack.height), Math.round(w), Math.round(h));
+      g.globalAlpha = 1;
+    }
+    if (t > T_SANTA) {
+      const k = Math.min(1, (t - T_SANTA) / 26), drop = -80 * (1 - k) ** 2 + (k < 1 ? 0 : Math.max(0, 5 - Math.abs(t - T_SANTA - 31)) * -1);
+      g.drawImage(logo.santa, LOGO.x, Math.round(LOGO.y + drop));
+    }
+    // A glint runs over the chrome
+    const s = (t - 170) % 380;
+    if (t > 170 && s < 74) {
+      const q = this.game.scratch, c = q.canvas;
+      q.globalCompositeOperation = 'copy';
+      q.drawImage(logo.shine, 0, 0);
+      q.globalCompositeOperation = 'source-in';
+      const x = -60 + s * 8, grad = q.createLinearGradient(x, 0, x + 60, 24);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(0.5, 'rgba(255,255,255,0.85)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      q.fillStyle = grad;
+      q.fillRect(0, 0, c.width, c.height);
+      g.drawImage(c, LOGO.x, LOGO.y);
+    }
+  }
+  drawMenu(g) {
+    const { t } = this;
+    if (this.mode === 'press') {
+      if (t % 64 < 42) drawText(g, 'PRESS START', 320, 194, { size: 2, style: 'gold' });
+      return;
+    }
+    ITEMS.forEach((it, i) => {
+      const on = i === this.cursor, y = rowY(i);
+      // The highlighted line blinks, faster once it is chosen
+      const lit = on && (this.picked ? this.picked % 6 < 3 : t % 22 < 14);
+      const shake = on && this.deny > 112 ? Math.round(Math.sin(this.deny * 1.7) * 3) : 0;
+      drawText(g, it.label, 320 + shake, y, { size: 2, style: on ? (it.locked ? (lit ? 'red' : 'dim') : lit ? 'gold' : 'white') : it.locked ? 'dim' : 'steel' });
+      if (it.locked) g.drawImage(this.game.art.panels.lock, 382 + shake, y - 5);
+      if (on) { const dx = Math.round(Math.sin(t * 0.14) * 2); drawArrow(g, 244 - dx, y + 1); }
+    });
+    if (this.deny > 0) {
+      g.fillStyle = 'rgba(8,4,26,0.82)';
+      g.fillRect(196, 240, 248, 16);
+      drawText(g, 'FINISH THE 1P GAME TO UNLOCK', 320, 244, { style: 'gold' });
+    }
+  }
+}
+
+/** Menu cursor: a little candy arrow. */
+export function drawArrow(g, x, y) {
+  for (const [c, o] of [['#08041a', 1], ['#ffc030', 0]]) {
+    g.fillStyle = c;
+    for (let i = 0; i < 7; i++) g.fillRect(x + i * 1.5 - o, y + i - o, 3 + o * 2, 13 - i * 2 + o * 2);
+  }
+  g.fillStyle = '#fff4b0';
+  g.fillRect(x + 1, y + 2, 1, 9);
+}

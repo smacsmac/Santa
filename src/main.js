@@ -1,0 +1,137 @@
+// Santa's Jetpack - start-up, main loop and scene switching.
+import { Pix, bayer, mix } from './core/pix.js';
+import { Input } from './core/input.js';
+import { drawText } from './core/font.js';
+import { buildSamples } from './audio/samples.js';
+import { Sound } from './audio/engine.js';
+import * as village from './art/village.js';
+import { logo } from './art/logo.js';
+import { santaHero } from './art/hero.js';
+import { villagers } from './art/people.js';
+import { panels, PANEL_BOX } from './art/roster.js';
+import { Backdrop } from './scenes/backdrop.js';
+import { Title } from './scenes/title.js';
+import { Select } from './scenes/select.js';
+import { Options } from './scenes/options.js';
+import { Stage } from './scenes/stage.js';
+
+const W = 640, H = 360; // 2.5x the SNES, and an exact fit for 720p, 1080p, 1440p and 4K
+const screen = document.getElementById('screen'), out = screen.getContext('2d', { alpha: false });
+const buffer = document.createElement('canvas');
+buffer.width = W;
+buffer.height = H;
+const g = buffer.getContext('2d', { alpha: false });
+g.imageSmoothingEnabled = false;
+
+/** Fit the window; pixels are enlarged by a whole number, then eased to size. */
+function resize() {
+  const s = Math.min(innerWidth / W, innerHeight / H), k = Math.max(1, Math.min(6, Math.ceil(s * (devicePixelRatio || 1) - 0.01)));
+  screen.width = W * k;
+  screen.height = H * k;
+  screen.style.width = `${Math.floor(W * s)}px`;
+  screen.style.height = `${Math.floor(H * s)}px`;
+  out.imageSmoothingEnabled = false;
+}
+addEventListener('resize', resize);
+resize();
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const game = {
+  art: {}, scenes: {}, scene: null, next: null, wipe: 0, quake: 0,
+  shake(n) { if (!calm.matches) this.quake = n; },
+  /** Change scene behind a diagonal wipe. */
+  go(name, params) { if (!this.next) { this.next = { name, params }; this.wipe = 0; } },
+};
+const present = () => out.drawImage(buffer, 0, 0, screen.width, screen.height);
+
+/** Slanted bars for the character select background. */
+function slantedBars() {
+  const p = new Pix(W + 80, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < p.w; x++) {
+    const bar = Math.floor((x + (H - y) * -0.14 + 400) / 40) % 2, t = Math.floor((y / H) * 18 + bayer(x, y)) / 18;
+    p.set(x, y, mix(bar ? 0x1c0c30 : 0x120824, bar ? 0x64142c : 0x480e28, t));
+  }
+  return p.canvas();
+}
+
+const steps = [
+  () => { game.art.sky = village.sky().canvas(); },
+  () => { game.art.cloudsFar = village.clouds(3, 0x1c1440, 0x5c3058).canvas(); game.art.cloudsNear = village.clouds(9, 0x140e30, 0x44244c, 0.5).canvas(); },
+  () => { const m = village.mountains(); game.art.mountains = { ...m, canvas: m.pix.canvas() }; },
+  () => { const v = village.village(); game.art.village = { ...v, canvas: v.pix.canvas() }; },
+  () => { game.art.foreground = village.foreground().canvas(); game.art.people = villagers(); },
+  () => { const l = logo(); game.art.logo = { santa: l.santa.canvas(), jetpack: l.jetpack.canvas(), shine: new Pix(l.jetpack.w, l.jetpack.h).fill(l.jetpackMask, 0xffffff).canvas() }; },
+  () => { game.art.hero = santaHero().canvas(); game.art.bars = slantedBars(); },
+  () => { const p = panels(); game.art.panels = { ...p, shade: new Pix(PANEL_BOX.w, PANEL_BOX.h).fill(p.shape, 0x04020c).canvas() }; },
+  () => { game.sound = new Sound(buildSamples()); },
+];
+
+async function boot() {
+  for (let i = 0; i < steps.length; i++) {
+    g.fillStyle = '#05030c';
+    g.fillRect(0, 0, W, H);
+    drawText(g, 'LOADING', W / 2, 160, { style: 'steel' });
+    g.fillStyle = '#343c70';
+    g.fillRect(W / 2 - 62, 178, 124, 8);
+    g.fillStyle = '#e83038';
+    g.fillRect(W / 2 - 60, 180, Math.round((120 * i) / steps.length), 4);
+    present();
+    // Hand the browser a turn so the bar is actually painted
+    await new Promise((r) => setTimeout(r));
+    steps[i]();
+  }
+  const s = document.createElement('canvas');
+  s.width = game.art.logo.jetpack.width;
+  s.height = game.art.logo.jetpack.height;
+  game.scratch = s.getContext('2d');
+  game.backdrop = new Backdrop(game.art);
+  game.scenes = { title: new Title(game), select: new Select(game), options: new Options(game), stage: new Stage(game) };
+  game.scene = game.scenes.title;
+  game.scene.enter();
+  game.input = new Input(document.body, (x, y) => { const r = screen.getBoundingClientRect(); return [((x - r.left) / r.width) * W, ((y - r.top) / r.height) * H]; }, () => game.sound.unlock());
+  let last = performance.now(), acc = 0;
+  const frame = (now) => {
+    acc = Math.min(acc + (now - last) / (1000 / 60), 5);
+    last = now;
+    while (acc >= 1) { tick(); acc--; }
+    render();
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  document.body.dataset.ready = 'true';
+}
+
+const WIPE = 20;
+function tick() {
+  const { input } = game;
+  input.pollPads();
+  if (input.hit('mute')) game.sound.toggleMute();
+  if (input.hit('full')) { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
+  if (game.next) {
+    if (++game.wipe === WIPE) { game.scene = game.scenes[game.next.name]; game.scene.enter(game.next.params); }
+    if (game.wipe >= WIPE * 2) game.next = null;
+  }
+  // Scenes keep moving during a wipe, but nobody can press anything
+  if (game.next) input.clear();
+  game.scene.update(input);
+  input.clear();
+  if (game.quake > 0) game.quake--;
+}
+function render() {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  if (game.quake > 0) g.translate(Math.round((Math.random() - 0.5) * game.quake * 0.8), Math.round((Math.random() - 0.5) * game.quake * 0.8));
+  game.scene.draw(g);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  if (game.next) {
+    const k = game.wipe / WIPE, a = Math.min(1, k), b = Math.max(0, k - 1);
+    g.fillStyle = '#05030c';
+    for (let y = 0; y < H; y += 24) {
+      const x0 = -60 + b * (W + 120) + (24 * 15 - y) * 0.13 - 24, x1 = -60 + a * (W + 120) + (24 * 15 - y) * 0.13;
+      g.fillRect(Math.round(x0), y, Math.max(0, Math.round(x1 - x0)), 24);
+    }
+  }
+  present();
+}
+
+window.game = game; // handy from the browser console
+boot();
