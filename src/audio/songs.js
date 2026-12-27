@@ -1,0 +1,125 @@
+// Music for the prologue. The tunes are old carols, all in the public domain:
+//  cells, boss - God Rest Ye Merry, Gentlemen (England, 18th century or earlier)
+//  works       - Deck the Halls (Wales, 16th century), plus an original second theme
+//  island      - Jingle Bells (J. L. Pierpont, 1857), as a calypso
+//  sunset      - Silent Night (F. X. Gruber, 1818)
+// Arrangements are original. Times are in eighth notes.
+
+const NAMES = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
+const n = (s) => NAMES[s.slice(0, -1)] + (Number(s.slice(-1)) + 1) * 12;
+/** 'E4:2 G4:1' => [[midi, length], ...]; '-' is a rest. */
+const tune = (s) => s.trim().split(/[\s|]+/).map((v) => { const [p, l] = v.split(':'); return [p === '-' ? null : n(p), Number(l ?? 2)]; });
+// Root, then a close triad
+const CHORD = {
+  Em: ['E', 'E3', 'G3', 'B3'], D: ['D', 'D3', 'F#3', 'A3'], C: ['C', 'C3', 'E3', 'G3'], B: ['B', 'D#3', 'F#3', 'B3'], Am: ['A', 'E3', 'A3', 'C4'], G: ['G', 'D3', 'G3', 'B3'],
+  A: ['A', 'E3', 'A3', 'C#4'], F: ['F', 'F3', 'A3', 'C4'], Dm: ['D', 'D3', 'F3', 'A3'],
+};
+const root = (c) => { const m = n(CHORD[c][0] + '1'); return m < 31 ? m + 12 : m; };
+
+/** A little arranger: `bar` moves forward as parts are written. */
+function score(bpm, beats = 8) {
+  const ev = [], S = {
+    bar: 0,
+    add: (at, inst, midi, len, vel = 1, o = {}) => ev.push({ t: S.bar * beats + at, inst, midi, len, vel, ...o }),
+    line(notes, inst, vel, shift = 0, o = {}, start = 0) { let t = start; for (const [m, l] of notes) { if (m !== null) S.add(t, inst, m + shift, l * 0.92, vel, o); t += l; } },
+    /** Run fn(chord, start, length, bar index) for each half or whole bar. */
+    each(chords, fn) { chords.forEach((c, i) => [].concat(c).forEach((ch, j, a) => fn(ch, i * beats + (j * beats) / a.length, beats / a.length, i))); },
+    pad(chords, inst, vel, up = 0) { S.each(chords, (c, t, l) => CHORD[c].slice(1).forEach((p, k) => S.add(t, inst, n(p) + up, l, vel, { pan: (k - 1) * 0.35 }))); },
+    /** Drum pattern strings, one character per eighth: x loud, o soft. */
+    drums(bars, map, from = 0) { for (let i = from; i < bars; i++) for (const [inst, pat] of Object.entries(map)) [...pat].forEach((ch, k) => { if (k < beats && ch !== '.') S.add(i * beats + k * (beats / pat.length), inst, inst === 'tom' ? 50 : 60, 1, ch === 'x' ? 1 : 0.5, { pan: inst === 'hat' || inst === 'shake' ? 0.3 : 0 }); }); },
+    end: (loopBar) => ({ events: ev.sort((a, b) => a.t - b.t), loopStart: loopBar * beats, end: S.bar * beats, eighth: 60 / bpm / 2 }),
+  };
+  return S;
+}
+
+const MERRY = tune('E4 | E4 B4 B4 A4 | G4 F#4 E4 D4 | E4 F#4 G4 A4 | B4:6 E4 | E4 B4 B4 A4 | G4 F#4 E4 D4 | E4 F#4 G4 A4 | B4:6 B4 | C5 A4 B4 C5 | D5 E5 B4 A4 | G4 E4 F#4 G4 | A4:4 G4 A4 | B4:4 C5 B4 | B4 A4 G4 F#4 | E4:4 G4:1 F#4:1 E4 | A4:4 G4 A4 | B4 C5 D5 E5 | B4 A4 G4 F#4 | E4:6');
+const MERRY_CHORDS = ['Em', ['Em', 'D'], 'C', 'B', 'Em', ['Em', 'D'], 'C', 'B', 'Am', 'G', 'Em', 'D', 'G', ['Em', 'B'], 'C', 'D', 'G', ['Em', 'B'], 'Em', 'B'];
+function merry(bpm, heavy) {
+  const s = score(bpm), round = [...MERRY.slice(1), [null, 8], MERRY[0]]; // the pick-up note leads back into the loop
+  const walk = (chords, vel) => s.each(chords, (c, t, l) => { for (let k = 0; k < l; k += 2) s.add(t + k, 'pizz', root(c) + 12 + [0, 7, 12, 7][(k / 2) % 4], 1.4, vel * (k % 4 ? 0.75 : 1)); });
+  const gallop = (chords, vel) => s.each(chords, (c, t, l) => { for (let k = 0; k < l; k++) { s.add(t + k, 'bass', root(c) + (k % 8 === 7 ? 12 : 0), 0.9, vel * (k % 2 ? 0.7 : 1)); if (k % 2 === 0) s.add(t + k + 0.5, 'chug', root(c) + 12, 0.5, vel * 0.55, { pan: -0.25 }); s.add(t + k, 'chug', root(c) + 12, 0.8, vel * (k % 2 ? 0.55 : 0.9), { pan: -0.25 }); } });
+  // Tiptoe
+  if (!heavy) {
+    walk(['Em', 'Em', 'C', 'B'], 1);
+    s.drums(4, { shake: 'x.o.x.o.' });
+    s.line(tune('-:6 B5:1 G5:1 | E5:2 -:6 | -:6 C6:1 A5:1 | F#5:2 -:6'), 'bell', 0.5, 0, { pan: 0.3 });
+    s.bar = 4;
+    s.line([MERRY[0], ...round], 'flute', 0.9, 12, { vib: 1 }, -2);
+    walk(MERRY_CHORDS, 0.95);
+    s.pad(MERRY_CHORDS.slice(0, 20), 'strings', 0.32);
+    s.drums(20, { shake: 'xoxoxoxo', kick: 'x.......', snare: '....o...' });
+    s.each(MERRY_CHORDS, (c, t, l, i) => { if (i % 4 === 3) s.add(t, 'bell', n(CHORD[c][3]) + 24, 4, 0.5); });
+    s.drums(20, { tom: '....xxxx' }, 19);
+    s.bar = 24;
+  }
+  // The band joins in
+  s.line(round, 'lead', 0.85, 12, { vib: 1 });
+  s.line(round, 'brass', 0.62);
+  gallop(MERRY_CHORDS, 0.95);
+  s.pad(MERRY_CHORDS, 'choir', heavy ? 0.6 : 0.42);
+  s.drums(20, { kick: heavy ? 'x.x.x.xx' : 'x..xx...', snare: heavy ? '..x...x.' : '..x...x.', hat: 'xoxoxoxo', sleigh: 'x.o.x.o.' });
+  s.each(MERRY_CHORDS, (c, t, l, i) => { if (i % 4 === 0) { s.add(t, 'crash', 60, 1, 0.7, { pan: -0.3 }); s.add(t, 'hit', root(c) + 24, 3, 0.7); } });
+  s.drums(20, { tom: 'xxxxxxxx' }, 19);
+  s.bar += 20;
+  return s.end(heavy ? 0 : 4);
+}
+
+function works() {
+  const s = score(166), HALLS = 'D5:3 C5:1 B4 A4 | G4 A4 B4 G4 | A4:1 B4:1 C5:1 A4:1 B4:3 A4:1 | G4 F#4 G4:4';
+  const deck = tune(`${HALLS} | ${HALLS} | A4:3 B4:1 C5 A4 | B4:3 C5:1 D5 A4 | B4:1 C#5:1 D5 E5:1 F#5:1 G5 | F#5 E5 D5:4 | D5:3 C5:1 B4 A4 | G4 A4 B4 G4 | E5:1 E5:1 E5:1 E5:1 D5:3 C5:1 | B4 A4 G4:4`);
+  const chords = ['G', 'G', ['D', 'G'], ['D', 'G'], 'G', 'G', ['D', 'G'], ['D', 'G'], 'D', ['G', 'D'], ['G', 'A'], ['A', 'D'], 'G', 'G', ['C', 'G'], ['D', 'G']];
+  const engine = (list, v) => { s.each(list, (c, t, l) => { for (let k = 0; k < l; k++) { s.add(t + k, 'bass', root(c) + (k % 4 === 3 ? 12 : 0), 0.9, v * (k % 2 ? 0.75 : 1)); s.add(t + k, 'chug', root(c) + 12, 0.7, v * (k % 2 ? 0.5 : 0.85), { pan: -0.25 }); } }); s.drums(list.length, { kick: 'x..x.x..', snare: '..x...x.', hat: 'xoxoxoxo', sleigh: 'x.o.x.o.' }); };
+  const arp = (list, v) => s.each(list, (c, t, l) => { const p = CHORD[c].slice(1).map(n); for (let k = 0; k < l * 2; k++) s.add(t + k / 2, 'bell', p[[0, 1, 2, 1][k % 4]] + 24 + (k % 8 === 6 ? 12 : 0), 0.5, v * (k % 4 ? 0.6 : 1), { pan: Math.sin(k) * 0.5 }); });
+  // Lift-off
+  engine(['Em', 'C', 'D', 'D'], 0.9); s.pad(['Em', 'C', 'D', 'D'], 'brass', 0.45, 12); s.add(0, 'crash', 60, 1, 1); s.drums(4, { tom: 'xxxxxxxx' }, 3); s.bar = 4;
+  // Deck the halls
+  engine(chords, 1); s.line(deck, 'lead', 0.8, 0, { vib: 1 }); s.line(deck, 'bell', 0.6, 12); s.pad(chords, 'strings', 0.42); s.add(0, 'crash', 60, 1, 0.9); s.bar = 20;
+  // Wide-open sky: an original melody
+  const sky = ['Em', 'C', 'G', 'D', 'Em', 'C', 'Am', 'D'], over = tune('E5:3 D5:1 E5 G5 | G5:3 F#5:1 E5:4 | D5:3 B4:1 D5 G5 | F#5:6 D5 | E5:3 D5:1 E5 G5 | C6:3 B5:1 A5:4 | A5 G5 F#5 E5 | D5:4 F#5 A5');
+  for (let r = 0; r < 2; r++) { engine(sky, 1); arp(sky, 0.4); s.line(over, r ? 'lead' : 'brass', r ? 0.9 : 0.8, r ? 0 : -12, { vib: 1 }); if (r) s.line(over, 'brass', 0.45, -12); s.pad(sky, 'choir', 0.45); s.add(0, 'crash', 60, 1, 0.9); s.drums(8, { tom: '....xxxx' }, 7); s.bar += 8; }
+  return s.end(4);
+}
+
+function island() {
+  const s = score(132);
+  const verse = tune('G4 E5 D5 C5 | G4:6 G4:1 G4:1 | G4 E5 D5 C5 | A4:8 | A4 F5 E5 D5 | B4:8 | G5 G5 F5 D5 | E5:8 | G4 E5 D5 C5 | G4:8 | G4 E5 D5 C5 | A4:6 A4 | A4 F5 E5 D5 | G5 G5 G5 G5 | A5 G5 F5 D5 | C5:4 G5:4');
+  const vc = ['C', 'C', 'C', 'F', 'F', 'G', 'G', 'C', 'C', 'C', 'C', 'F', 'F', 'G', 'G', ['C', 'G']];
+  const chorus = tune('E5 E5 E5:3 G5:1 | E5 E5 E5:4 | E5 G5 C5:3 D5:1 | E5:8 | F5 F5 F5:3 F5:1 | F5 E5 E5 E5:1 E5:1 | E5 D5 D5 E5 | D5:4 G5:4 | E5 E5 E5:3 G5:1 | E5 E5 E5:4 | E5 G5 C5:3 D5:1 | E5:8 | F5 F5 F5:3 F5:1 | F5 E5 E5 E5:1 E5:1 | G5 G5 F5 D5 | C5:8');
+  const cc = ['C', 'C', 'C', 'C', 'F', 'C', 'Dm', 'G', 'C', 'C', 'C', 'C', 'F', 'C', 'G', 'C'];
+  const calypso = (list, v) => {
+    s.each(list, (c, t, l) => { const r = root(c); for (const [k, up, len] of [[0, 0, 2.6], [3, 7, 0.9], [4, 12, 1.8], [6, 7, 1.8]]) if (k < l) s.add(t + k, 'bass', r + up, len, v); for (const k of [1, 3, 5, 7]) if (k < l) CHORD[c].slice(1).forEach((p, i) => s.add(t + k, 'pizz', n(p) + 12, 0.8, v * 0.42, { pan: 0.35 - i * 0.2 })); });
+    s.drums(list.length, { kick: 'x...x...', shake: 'xoxxoxxo', snare: '...o..x.', clave: 'x..x..x...x.x...', tom: '......o.' });
+  };
+  calypso(['C', 'F', 'G', 'C'], 0.9); s.line(tune('-:2 G5:1 E5:1 C5 E5 | F5:3 A5:1 G5:4 | -:2 G5:1 F5:1 D5 B4 | C5:3 E5:1 C5:4'), 'steel', 0.8); s.bar = 4;
+  calypso(vc, 1); s.line(verse, 'steel', 1); s.line(verse, 'flute', 0.4, 12, { vib: 1 }); s.bar = 20;
+  calypso(cc, 1); s.line(chorus, 'steel', 1); s.line(chorus, 'steel', 0.45, -12, { pan: -0.4 }); s.pad(cc, 'strings', 0.32, 12); s.drums(16, { sleigh: 'x.x.x.x.' }); s.add(0, 'crash', 60, 1, 0.5); s.bar = 36;
+  // Breeze: steel pans answer each other
+  const bc = ['F', 'C', 'G', 'C', 'F', 'C', 'G', 'G'];
+  calypso(bc, 1); s.line(tune('A5:3 G5:1 F5 A5 | G5:3 E5:1 C5:4 | D5:1 E5:1 F5:1 G5:1 B5 G5 | E5:3 G5:1 C6:4 | A5:3 G5:1 F5 C6 | B5 G5 E5:4 | F5 D5 G5 F5 | D5:4 G4:1 A4:1 B4:1 D5:1'), 'steel', 0.95); s.bar = 44;
+  return s.end(4);
+}
+
+function sunset() {
+  const s = score(100, 6);
+  const a = 'G4:3 A4:1 G4:2 | E4:6', line = tune(`${a} | ${a} | D5:4 D5:2 | B4:6 | C5:4 C5:2 | G4:6 | A4:4 A4:2 | C5:3 B4:1 A4:2 | ${a} | A4:4 A4:2 | C5:3 B4:1 A4:2 | ${a} | D5:4 D5:2 | F5:3 D5:1 B4:2 | C5:6 | E5:6 | C5 G4 E4 | G4:3 F4:1 D4:2 | C4:6 | -:6`);
+  const c = ['C', 'C', 'C', 'C', 'G', 'G', 'C', 'C', 'F', 'F', 'C', 'C', 'F', 'F', 'C', 'C', 'G', 'G', 'C', 'C', 'C', 'G', 'C', 'C'];
+  for (let r = 0; r < 2; r++) {
+    s.line(line, 'bell', 0.85, 12);
+    s.each(c, (ch, t) => { const p = CHORD[ch].slice(1).map(n); [0, 1, 2, 1, 2, 1].forEach((k, i) => s.add(t + i, 'pizz', p[k] + 12, 1.6, i ? 0.32 : 0.45, { pan: 0.3 })); if (r) s.add(t, 'bass', root(ch), 5, 0.4); });
+    if (r) { s.pad(c, 'strings', 0.55); s.pad(c, 'choir', 0.4, 12); s.line(line, 'flute', 0.5, 0, { vib: 1 }); }
+    s.bar += 24;
+  }
+  return louder(s.end(0), 1.9); // few instruments, so each may speak up
+}
+const louder = (song, k) => { for (const e of song.events) e.vel *= k; return song; };
+
+export const SONGS = { cells: () => merry(142, false), boss: () => merry(178, true), works, island, sunset };
+
+const sting = (bpm, parts) => { const s = score(bpm); for (const [line, inst, vel, up = 0] of parts) s.line(tune(line), inst, vel, up); return louder({ events: s.end(0).events, eighth: 60 / bpm / 2 }, 1.7); };
+/** Short phrases for big moments. */
+export const STINGS = {
+  found: () => sting(150, [['G4:1 A4:1 B4:1 D5:1 G5:3 F#5:1 G5:8', 'brass', 1], ['G5:1 A5:1 B5:1 D6:1 G6:4 -:1 D6:1 G6:6', 'bell', 0.9], ['G3:4 C4:4 G3:8', 'timpani', 0.9, -12], ['B4:4 C5:3 -:1 B4:8', 'choir', 0.8], ['D5:4 E5:3 -:1 D5:8', 'strings', 0.8]]),
+  friend: () => sting(180, [['C5:1 E5:1 G5:1 C6:1 G5:1 C6:3', 'bell', 0.9], ['E5:1 G5:1 C6:1 E6:1 C6:1 E6:3', 'bell', 0.5]]),
+  over: () => sting(110, [['E5 D5 C5 B4:6', 'bell', 0.8], ['C4:4 G3:6', 'strings', 0.7]]),
+  win: () => sting(170, [['C5:1 C5:1 C5:1 F5:3 E5:1 F5:1 G5:8', 'brass', 1], ['F5:3 A5:3 C6:2 E6:8', 'bell', 0.8], ['A4:3 C5:5 C5:8', 'strings', 0.8]]),
+};

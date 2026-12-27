@@ -14,6 +14,8 @@ import { Title } from './scenes/title.js';
 import { Select } from './scenes/select.js';
 import { Options } from './scenes/options.js';
 import { Stage } from './scenes/stage.js';
+import { LevelArt } from './art/levelart.js';
+import { tr } from './core/lang.js';
 
 const W = 640, H = 360; // 2.5x the SNES, and an exact fit for 720p, 1080p, 1440p and 4K
 const screen = document.getElementById('screen'), out = screen.getContext('2d', { alpha: false });
@@ -38,6 +40,7 @@ resize();
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const game = {
   art: {}, scenes: {}, scene: null, next: null, wipe: 0, quake: 0,
+  get calm() { return calm.matches; },
   shake(n) { if (!calm.matches) this.quake = n; },
   /** Change scene behind a diagonal wipe. */
   go(name, params) { if (!this.next) { this.next = { name, params }; this.wipe = 0; } },
@@ -70,7 +73,7 @@ async function boot() {
   for (let i = 0; i < steps.length; i++) {
     g.fillStyle = '#05030c';
     g.fillRect(0, 0, W, H);
-    drawText(g, 'LOADING', W / 2, 160, { style: 'steel' });
+    drawText(g, tr('LOADING'), W / 2, 160, { style: 'steel' });
     g.fillStyle = '#343c70';
     g.fillRect(W / 2 - 62, 178, 124, 8);
     g.fillStyle = '#e83038';
@@ -99,6 +102,8 @@ async function boot() {
   };
   requestAnimationFrame(frame);
   document.body.dataset.ready = 'true';
+  // The level is painted behind the scenes while the player is in the menus
+  game.levelArt = new LevelArt((art) => game.sound.add(art.samples));
 }
 
 const WIPE = 20;
@@ -108,7 +113,7 @@ function tick() {
   if (input.hit('mute')) game.sound.toggleMute();
   if (input.hit('full')) { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
   if (game.next) {
-    if (++game.wipe === WIPE) { game.scene = game.scenes[game.next.name]; game.scene.enter(game.next.params); }
+    if (++game.wipe === WIPE) { game.scene.leave?.(); game.scene = game.scenes[game.next.name]; game.scene.enter(game.next.params); }
     if (game.wipe >= WIPE * 2) game.next = null;
   }
   // Scenes keep moving during a wipe, but nobody can press anything

@@ -1,5 +1,6 @@
 // Splash screen: logo, Santa hovering over the village, main menu.
 import { drawText } from '../core/font.js';
+import { tr } from '../core/lang.js';
 import { Particles, glow } from '../core/fx.js';
 import { HERO_NOZZLES, HERO_JET_DIR, HERO_MUZZLE } from '../art/hero.js';
 
@@ -25,7 +26,7 @@ export class Title {
     this.mode = 'press'; // 'press' waits for the first key, then 'menu'
   }
   enter({ menu = false } = {}) {
-    if (menu) { this.mode = 'menu'; this.t = Math.max(this.t, T_READY); }
+    if (menu) { this.mode = 'menu'; this.t = Math.max(this.t, T_READY); this.game.sound.playMusic(); }
     this.deny = 0;
     this.picked = 0;
   }
@@ -135,7 +136,7 @@ export class Title {
   drawMenu(g) {
     const { t } = this;
     if (this.mode === 'press') {
-      if (t % 64 < 42) drawText(g, 'PRESS START', 320, 175, { size: 2, style: 'gold' });
+      if (t % 64 < 42) drawText(g, tr('PRESS START'), 320, 175, { size: 2, style: 'gold' });
       return;
     }
     ITEMS.forEach((it, i) => {
@@ -143,14 +144,15 @@ export class Title {
       // The highlighted line blinks, faster once it is chosen
       const lit = on && (this.picked ? this.picked % 6 < 3 : t % 22 < 14);
       const shake = on && this.deny > 112 ? Math.round(Math.sin(this.deny * 1.7) * 3) : 0;
-      drawText(g, it.label, 320 + shake, y, { size: 2, style: on ? (it.locked ? (lit ? 'red' : 'dim') : lit ? 'gold' : 'white') : it.locked ? 'dim' : 'steel' });
-      if (it.locked) g.drawImage(this.game.art.panels.lock, 382 + shake, y - 5);
-      if (on) { const dx = Math.round(Math.sin(t * 0.14) * 2); drawArrow(g, 244 - dx, y + 1); }
+      const label = tr(it.label), half = label.length * 8;
+      drawText(g, label, 320 + shake, y, { size: 2, style: on ? (it.locked ? (lit ? 'red' : 'dim') : lit ? 'gold' : 'white') : it.locked ? 'dim' : 'steel' });
+      if (it.locked) g.drawImage(this.game.art.panels.lock, 326 + half + shake, y - 5);
+      if (on) { const dx = Math.round(Math.sin(t * 0.14) * 2); drawArrow(g, Math.min(244, 300 - half) - dx, y + 1); }
     });
     if (this.deny > 0) {
       g.fillStyle = 'rgba(8,4,26,0.82)';
       g.fillRect(196, 240, 248, 16);
-      drawText(g, 'FINISH THE 1P GAME TO UNLOCK', 320, 244, { style: 'gold' });
+      drawText(g, tr('FINISH THE 1P GAME TO UNLOCK'), 320, 244, { style: 'gold' });
     }
   }
 }

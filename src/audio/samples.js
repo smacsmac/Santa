@@ -52,6 +52,9 @@ function additive(dur, voices, amp, top = 9000) {
   return d;
 }
 
+const sweep = (dur, f0, f1, shape) => { let ph = 0; return make(dur, (t) => { ph += (f0 * (f1 / f0) ** (t / dur)) / RATE; return shape(ph % 1) * Math.min(1, (dur - t) / 0.02); }); };
+const square = (p) => (p < 0.5 ? 0.6 : -0.6);
+
 /** Vowel-shaped burst, for the big man's laugh. */
 function ho(pitch, dur) {
   let ph = 0;
@@ -109,8 +112,6 @@ export function buildSamples() {
     return v + 0.5 * white() * Math.exp(-t * 60);
   })) };
   // Sound effects
-  const sweep = (dur, f0, f1, shape) => { let ph = 0; return make(dur, (t) => { ph += (f0 * (f1 / f0) ** (t / dur)) / RATE; return shape(ph % 1) * Math.min(1, (dur - t) / 0.02); }); };
-  const square = (p) => (p < 0.5 ? 0.6 : -0.6);
   s.move = { data: normalise(sweep(0.055, 700, 1150, square), 0.6) };
   s.deny = { data: normalise(make(0.26, (t) => (t % 0.13 < 0.09 ? square((t * 98) % 1) + 0.5 * square((t * 104) % 1) : 0))) };
   s.confirm = { data: normalise(make(0.42, (t) => { const n = [659, 988, 1319, 1976][Math.min(3, Math.floor(t / 0.05))]; return (square((t * n) % 1) + 0.5 * Math.sin(TAU * n * 2 * t)) * Math.exp(-Math.max(0, t - 0.15) * 11); })) };
@@ -119,5 +120,40 @@ export function buildSamples() {
   const laugh = new Float32Array(RATE * 1.75);
   [[0, 158, 0.34], [0.4, 146, 0.34], [0.8, 136, 0.74]].forEach(([at, p, dur]) => laugh.set(ho(p, dur), Math.round(at * RATE)));
   s.laugh = { data: laugh };
+  return s;
+}
+
+/** Extra instruments and effects for the levels. */
+export function buildLevelSamples() {
+  const s = {}, sin = (f, t) => Math.sin(TAU * f * t), wave = (p) => Math.sin(TAU * p), fade = (t, dur) => Math.min(1, t / 0.004, (dur - t) / 0.02);
+  // --- Instruments ---
+  s.pizz = { base: 220, data: normalise(additive(0.55, [[220, 1], [221, 0.4, 1]], (h, t) => Math.exp(-t * (7 + h * 3)) / h ** 1.1, 6000)) };
+  s.flute = { base: 440, loop: [0.5, 1.5], data: normalise(filter(make(1.5, (t) => sin(440, t) + 0.22 * sin(880, t) + 0.1 * sin(1320, t) + white() * (0.05 + 0.3 * Math.exp(-t * 40))), 'low', 5200)) };
+  s.steel = { base: 440, data: normalise(make(1.3, (t) => (1 - Math.exp(-t * 900)) * (sin(440, t + 0.0004 * Math.sin(TAU * 6 * t)) * Math.exp(-t * 3.4) + 0.6 * Math.sin(TAU * 880 * t + 0.8 * Math.exp(-t * 18)) * Math.exp(-t * 5) + 0.28 * sin(1326, t) * Math.exp(-t * 8) + 0.16 * sin(2210, t) * Math.exp(-t * 15)))) };
+  s.shake = { data: normalise(filter(make(0.09, (t) => white() * Math.min(1, t / 0.02) * Math.exp(-t * 42)), 'band', 6200, 0.9)) };
+  s.clave = { data: normalise(make(0.09, (t) => sin(2480, t) * Math.exp(-t * 60))) };
+  // --- Effects ---
+  s.jump = { data: normalise(make(0.2, (t) => { const q = t / 0.2; return (wave(300 * t + 900 * t * t) * 0.8 + 0.25 * square((300 * t + 900 * t * t) % 1)) * (1 - q) ** 1.4; })) };
+  s.land = { data: normalise(filter(make(0.14, (t) => white() * Math.exp(-t * 40) + sin(70, t) * Math.exp(-t * 30)), 'low', 900)) };
+  s.stomp = { data: normalise(make(0.24, (t) => { const f = 520 * Math.exp(-t * 9) + 120; return Math.tanh(2 * wave(f * t * 0.7) * Math.exp(-t * 12)) + 0.5 * white() * Math.exp(-t * 60); })) };
+  s.honk = { data: normalise(filter(make(0.3, (t) => { const g = t < 0.12 ? 1 : t < 0.15 ? 0 : 1, f = t < 0.12 ? 330 : 270; return g * (((t * f) % 1) - 0.5) * fade(t % 0.15, 0.15) + white() * 0.05; }), 'band', 1150, 2.4)) };
+  s.crack = { data: normalise(make(0.4, (t) => { let v = 0; for (const [d, f] of [[0, 210], [0.035, 320], [0.07, 170], [0.13, 260]]) if (t > d) v += (sin(f, t - d) + white()) * Math.exp(-(t - d) * 38); return Math.tanh(v * 1.4); })) };
+  s.candy = { data: normalise(make(0.3, (t) => { const f = t < 0.055 ? 1319 : 1760; return (sin(f, t) + 0.3 * sin(f * 2, t)) * Math.exp(-Math.max(0, t - 0.055) * 12) * fade(t, 0.3); })) };
+  s.heal = { data: normalise(make(0.6, (t) => { const f = [523, 659, 784, 1047, 1319][Math.min(4, Math.floor(t / 0.07))]; return (sin(f, t) + 0.35 * square((t * f) % 1)) * Math.exp(-Math.max(0, t - 0.28) * 9); })) };
+  s.fuel = { data: normalise(make(0.55, (t) => { const b = (t * 11) % 1, f = 180 + 520 * t; return wave(f * t * (1 + 0.25 * b)) * Math.exp(-b * 2.5) * fade(t, 0.55); })) };
+  s.ouch = { data: normalise(ho(196, 0.3).map((v, i) => v + 0.3 * white() * Math.exp(-i / 700))) };
+  s.splash = { data: normalise(filter(make(0.8, (t) => white() * Math.min(1, t / 0.01) * Math.exp(-t * 5.5) * (1 + 0.6 * sin(17, t))), 'low', (t) => 700 + 5200 * Math.exp(-t * 6), 0.9)) };
+  s.glass = { data: normalise(make(1.3, (t) => { let v = white() * Math.exp(-t * 26) * 1.6; for (let i = 0; i < 14; i++) { const d = i * 0.037 + (i % 3) * 0.011, f = 2300 + ((i * 977) % 4100); if (t > d) v += sin(f, t - d) * Math.exp(-(t - d) * (13 + (i % 4) * 5)) * 0.5; } return Math.tanh(v); })) };
+  s.boing = { data: normalise(make(0.4, (t) => wave(190 * t + 26 * Math.sin(TAU * 13 * t) * Math.exp(-t * 5) * 0.12 + 220 * t * t) * Math.exp(-t * 7))) };
+  s.door = { data: normalise(make(1.1, (t) => { const c = (t * 15) % 1; return t < 0.9 ? (sin(150, c / 15) + white() * 0.6) * Math.exp(-c * 9) * 0.7 : Math.tanh(3 * sin(62, t - 0.9)) * Math.exp(-(t - 0.9) * 16) * 1.4; })) };
+  s.squeak = { data: normalise(make(0.26, (t) => { const u = t % 0.13; return wave(2300 * u + 5200 * u * u * (t < 0.13 ? 1 : -1)) * Math.sin(Math.min(1, u / 0.11) * Math.PI); }), 0.7) };
+  s.star = { data: normalise(make(0.9, (t) => { let v = 0; [784, 988, 1175, 1568].forEach((f, i) => { const d = i * 0.09; if (t > d) v += (sin(f, t - d) + 0.3 * sin(f * 2.01, t - d)) * Math.exp(-(t - d) * 6); }); return v; })) };
+  s.throw = { data: normalise(filter(make(0.22, (t) => white() * Math.sin((Math.PI * t) / 0.22) ** 2), 'band', (t) => 900 + 5200 * t, 1.6)) };
+  s.alert = { data: normalise(make(0.2, (t) => square((t * (t < 0.08 ? 880 : 1320)) % 1) * fade(t % 0.1, 0.1))) };
+  s.pop = { data: normalise(sweep(0.09, 900, 240, (p) => wave(p)), 0.8) };
+  // Loops: the jetpack's burn and the rolling boulder
+  const seam = (d) => { const m = Math.round(0.15 * RATE), out = d.slice(0, d.length - m); for (let i = 0; i < m; i++) out[i] = d[i] * (i / m) + d[d.length - m + i] * (1 - i / m); return normalise(out); };
+  s.burn = { loop: [0, 1], data: seam(filter(make(1.15, (t) => white() * (0.8 + 0.2 * sin(31, t)) + 0.5 * sin(58, t)), 'low', 1500, 0.9)) };
+  s.roll = { loop: [0, 1], data: seam(filter(make(1.15, (t) => white() * (0.55 + 0.45 * sin(9, t)) * 2 + 0.6 * sin(41, t)), 'low', 260, 1.1)) };
   return s;
 }

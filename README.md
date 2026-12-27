@@ -4,26 +4,35 @@ Un jeu d'action de Noël dans l'esprit du SNES, en 640×360 (2,5 fois la résolu
 
 ![Écran titre](preview.png)
 
-**Jouer :** https://smacsmac.github.io/Santa/ (une fois GitHub Pages activé)
+**Jouer :** https://smacsmac.github.io/Santa/
 
 ## Commandes
 
-| Action | Clavier | Manette | Souris / tactile |
+| Action | Clavier | Manette | Tactile |
 | --- | --- | --- | --- |
-| Se déplacer | Flèches ou ZQSD / WASD | Croix ou stick | Survoler |
-| Valider | Entrée ou Espace | A ou Start | Cliquer / toucher |
-| Retour | Échap | B | Toucher « BACK » |
-| Couper le son | M | | |
-| Plein écran | F | | |
+| Se déplacer (4 directions) | Flèches ou ZQSD / WASD | Croix ou stick | Pouce gauche |
+| Sauter, puis voler en gardant appuyé | Espace (ou X, C, K) | A, B, X ou Y | Bouton rouge |
+| Valider | Entrée ou Espace | A ou Start | Toucher |
+| Pause, ou passer une cinématique | Entrée ou Échap | Start | En haut à droite |
+| Couper le son / plein écran | M / F | | |
+
+## Prologue : L'échappée
+
+Santa s'évade de la prison des manchots, retrouve son jetpack, traverse une fenêtre et atterrit sous les tropiques.
+
+- **5 cœurs.** Les étoiles lumineuses servent de points de passage ; on peut recommencer autant de fois qu'on veut.
+- **Caisses** : sauter dessus les casse, le fruit rend un cœur. **50 bonbons** en rendent un aussi.
+- **Manchots** : on les évite, ou on leur saute sur la tête.
+- **Chocolat chaud** : il remplit le réservoir du jetpack. Au sol, une petite réserve revient toute seule.
+- **5 elfes** sont en cage : un bouton rouge ouvre chaque cage. Ils attendent Santa sur le bateau.
 
 ## Où en est le jeu
 
-- [x] Écran titre : village animé, neige, menu 1P / 2P / Options
-- [x] Choix du personnage : Santa disponible, cinq héros verrouillés
-- [x] Musique et effets sonores
+- [x] Écran titre, choix du personnage, musique et effets sonores
+- [x] Prologue : L'échappée
+- [x] Options : langue (français / anglais) et son
 - [ ] Étage 1
 - [ ] Mode 2 joueurs (verrouillé)
-- [ ] Contenu du menu Options
 
 ## Organisation du code
 
@@ -31,7 +40,8 @@ Aucune installation ni compilation : du JavaScript simple. Tous les dessins et t
 
 - `src/main.js` : démarrage, boucle de jeu, changement d'écran
 - `src/scenes/` : un fichier par écran, et `backdrop.js` pour tout ce qui bouge dans le village
-- `src/art/` : village, Santa, portraits, logo, villageois
+- `src/stage/` : le niveau (`level.js` = plan des salles, `player.js` = mouvements de Santa, `foes.js` = ennemis, `things.js` = objets et pièges, `story.js` = cinématiques, `flight.js` = vol, `finale.js` = fin)
+- `src/art/` : village, Santa, portraits, logo, villageois, prison, usine, île. Les décors du niveau sont peints en arrière-plan (`worker.js`) pendant les menus
 - `src/audio/` : instruments, musique, moteur sonore
 - `src/core/` : outils de dessin pixel art, police, commandes, particules
 
@@ -45,4 +55,4 @@ puis ouvrir http://localhost:8000.
 
 ## Musique
 
-Le thème reprend le motif traditionnel ukrainien « Shchedryk » (Mykola Leontovych, 1916, domaine public). Le reste est original.
+Arrangements originaux d'airs du domaine public : « Shchedryk » (titre), « God Rest Ye Merry, Gentlemen » (prison et directeur), « Deck the Halls » (usine), « Jingle Bells » (île) et « Douce nuit » (cellule et bateau). Le reste est original.

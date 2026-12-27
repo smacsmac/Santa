@@ -1,5 +1,6 @@
 // Character select: six slanted portraits, one hero ready for action.
 import { drawText } from '../core/font.js';
+import { tr } from '../core/lang.js';
 import { Particles, glow } from '../core/fx.js';
 import { PANEL } from '../art/roster.js';
 
@@ -55,7 +56,7 @@ export class Select {
     // Slanted bars sliding behind the line-up
     g.drawImage(bars, -((t * 0.6) % 80 | 0), 0);
     this.fx.draw(g);
-    drawText(g, 'CHOOSE YOUR HERO', 320, 13, { size: 2, style: 'fire' });
+    drawText(g, tr('CHOOSE YOUR HERO'), 320, 13, { size: 2, style: 'fire' });
 
     const order = [0, 1, 2, 3, 4, 5].filter((i) => i !== cursor).concat(cursor);
     for (const i of order) {
@@ -94,10 +95,10 @@ export class Select {
   }
   plate(g) {
     const { cursor, chosen, t } = this;
-    if (chosen) { if (chosen % 10 < 7) drawText(g, 'SANTA IS READY!', 320, 292, { size: 2, style: 'gold' }); } else {
+    if (chosen) { if (chosen % 10 < 7) drawText(g, tr('SANTA IS READY!'), 320, 292, { size: 2, style: 'gold' }); } else {
       drawText(g, cursor ? '? ? ?' : 'SANTA', 320, 286, { size: 2, style: cursor ? 'dim' : 'red' });
-      drawText(g, cursor ? 'LOCKED' : 'JETPACK - SNOWBALL CANNON', 320, 311, { style: this.deny > 0 && t % 8 < 4 ? 'red' : 'steel' });
+      drawText(g, tr(cursor ? 'LOCKED' : 'JETPACK - SNOWBALL CANNON'), 320, 311, { style: this.deny > 0 && t % 8 < 4 ? 'red' : 'steel' });
     }
-    if (!chosen) drawText(g, 'ESC: BACK', 14, 344, { align: 'left', style: 'dim' });
+    if (!chosen) drawText(g, tr('ESC: BACK'), 14, 344, { align: 'left', style: 'dim' });
   }
 }
