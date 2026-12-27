@@ -11,7 +11,8 @@ Un jeu d'action de Noël dans l'esprit du SNES, en 640×360 (2,5 fois la résolu
 | Action | Clavier | Manette | Tactile |
 | --- | --- | --- | --- |
 | Se déplacer (4 directions) | Flèches ou ZQSD / WASD | Croix ou stick | Pouce gauche |
-| Sauter, puis voler en gardant appuyé | Espace (ou X, C, K) | A, B, X ou Y | Bouton rouge |
+| Sauter, puis voler en gardant appuyé | Espace (ou X, K) | A ou Y | Bouton rouge |
+| Faire une culbute | C (ou V, J) | B, X ou RB | Bouton bleu |
 | Valider | Entrée ou Espace | A ou Start | Toucher |
 | Pause, ou passer une cinématique | Entrée ou Échap | Start | En haut à droite |
 | Couper le son / plein écran | M / F | | |
@@ -21,9 +22,11 @@ Un jeu d'action de Noël dans l'esprit du SNES, en 640×360 (2,5 fois la résolu
 Santa s'évade de la prison des manchots, retrouve son jetpack, traverse une fenêtre et atterrit sous les tropiques.
 
 - **5 cœurs.** Les étoiles lumineuses servent de points de passage ; on peut recommencer autant de fois qu'on veut.
-- **Caisses** : sauter dessus les casse, le fruit rend un cœur. **50 bonbons** en rendent un aussi.
-- **Manchots** : on les évite, ou on leur saute sur la tête.
-- **Chocolat chaud** : il remplit le réservoir du jetpack. Au sol, une petite réserve revient toute seule.
+- **Culbute** : elle passe sous les herses et les boules de neige lancées tout droit, et renverse les manchots. Sauter pendant une culbute donne de l'élan.
+- **Caisses** : sauter dessus (ou rouler dedans) les casse, le fruit rend un cœur. **50 bonbons** en rendent un aussi.
+- **Manchots** : on les évite, on leur saute sur la tête ou on les renverse. Avec un casque pointu, seule la culbute marche ; les crabes, eux, pincent quand on roule.
+- **Jetpack** : le réservoir se vide en une seconde et demie de vol et se recharge en une seconde, mais seulement les pieds au sol.
+- **Chocolat chaud** : quelques secondes de vol illimité.
 - **5 elfes** sont en cage : un bouton rouge ouvre chaque cage. Ils attendent Santa sur le bateau.
 
 ## Où en est le jeu

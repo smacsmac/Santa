@@ -145,6 +145,34 @@ const POSES = {
   down: [{ lean: -8, thigh: [84, 74], knee: [12, 20], arm: [-20, -30], elbow: [10, 8], face: 'ouch', hat: 0.3 }],
 };
 
+/** Tucked into a ball, `a` radians into a forward roll. Light stays above while he turns. */
+function drawRoll(a, jet) {
+  const { p, M, S } = studio(SANTA.w, SANTA.h), X = SANTA.cx, Y = SANTA.foot - 16, c = Math.cos(a), s = Math.sin(a);
+  const at = (u, v) => [X + u * c + v * s, Y + u * s - v * c]; // u forwards, v towards his head
+  const E = (u, v, r, col, o) => S(M().ellipse(...at(u, v), r, r), col, { R: r, ...o }), line = (u0, v0, r0, u1, v1, r1, col, o) => S(M().capsule(...at(u0, v0), r0, ...at(u1, v1), r1), col, { R: Math.max(r0, r1), ...o });
+  if (jet) { line(-13, 7, 4.4, -13, -4, 4.4, STEEL, { bias: -0.05 }); E(-13, 10, 3.4, RED); E(-13, -8, 3.4, BLACK); }
+  line(4, -9, 4.4, 11, -9, 3.6, BLACK, { bias: -0.1 }); // far boot
+  E(-1, 0, 12.5, RED, { bias: -0.04 });
+  S(M().stroke([at(-12, -3), at(-2, -4.5), at(7, -3)], 2.2), LEATHER, { R: 3, bias: -0.1 });
+  E(6, -3, 2.8, BRASS);
+  line(-2, -8, 5, 10, -1, 5, RED, { bias: 0.02 }); // knees to the chest
+  line(9, -3, 3.4, 6, -9, 3.2, FUR);
+  line(6, -11, 4.4, 13, -10, 3.6, BLACK, { bias: 0.06 });
+  // Head bowed over the knees
+  S(M().stroke([at(-2, 14), at(-10, 13), at(-14, 6)], (t) => 5 - t * 2.4), RED, { R: 5, bias: -0.12 });
+  E(-15, 3, 3.6, FUR);
+  E(5, 9, 7.4, SKIN, { bias: 0.1 });
+  for (const [u, v, r] of [[2, 4, 4.6], [7, 2.6, 4.8], [10.5, 5, 4]]) E(u, v, r, BEARD, { outline: BEARD_LINE });
+  E(12, 9, 2.8, NOSE, { bias: 0.16, outline: SKIN[2] });
+  const [ex, ey] = at(8.6, 11.4).map(Math.round);
+  p.rect(ex - 1, ey, 3, 1, INK);
+  E(2, 14, 6.6, RED);
+  S(M().stroke([at(-4, 11), at(3, 13), at(10, 13)], 2.8), FUR, { R: 4 });
+  line(-3, 4, 4.4, 7, -1, 3.8, RED, { bias: 0.08 }); // arm around the knees
+  E(9, -2, 3.7, LEATHER, { bias: 0.1 });
+  return p;
+}
+
 /** All frames as { name: [canvas...] }, with or without the jetpack. */
 export function santaFrames(jet) {
   const out = {};
@@ -153,5 +181,6 @@ export function santaFrames(jet) {
     if (jet && name === 'sit') continue;
     out[name] = list.map((pose) => drawSanta(pose, jet).canvas());
   }
+  out.roll = cycle(8, (a) => drawRoll(a, jet).canvas());
   return out;
 }

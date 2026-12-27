@@ -8,7 +8,7 @@ const NAVY = tone(0x303c68), PLUM = tone(0x4c3468), ORANGE = tone(0xf09028), BEA
 const cycle = (n, fn) => Array.from({ length: n }, (_, i) => fn((i / n) * Math.PI * 2, i));
 
 /**
- * One penguin. s: size, gear: guard | thrower | flyer | beach | warden,
+ * One penguin. s: size, gear: guard | spike | thrower | flyer | beach | warden,
  * mode: walk | sleep | throw | dizzy | fly | jump | cheer
  */
 function penguin({ s = 1.5, gear = 'guard', mode = 'walk', a = 0, w = 64, h = 64 }) {
@@ -60,6 +60,10 @@ function penguin({ s = 1.5, gear = 'guard', mode = 'walk', a = 0, w = 64, h = 64
     S(M().poly([at(-6, 22.4), at(-7, 27.4), at(1, 29.4), at(7.4, 26.4), at(6, 22.4)]), c, { R: 3 * s });
     S(M().poly([at(-5.6, 23.4), at(6, 23.4), at(9.4, 21.6), at(5, 21.6), at(-5.6, 21.8)]), tone(0x181c30), { R: 2 });
     E(2.4, 25.6, 1.5, 1.5, BRASS, { R: 2 });
+  } else if (gear === 'spike') { // steel helmet crowned with icicles
+    for (const [u, v, tu, tv, r] of [[-4.2, 25.6, -8.4, 31, 1.9], [4, 26, 7.4, 31.8, 1.9], [-0.2, 27, -0.4, 34.6, 2.4]]) S(M().poly([at(u - r, v), at(tu, tv), at(u + r, v)]), tone(0x9cdcf8), { R: 2 });
+    E(-0.2, 24.8, 6.6, 3.8, STEEL);
+    S(M().stroke([at(-6.4, 23.2), at(6.6, 23.4)], 1.1 * s), tone(0xc82840), { R: 2 });
   } else if (gear === 'thrower') {
     E(-0.4, 23.6, 5.8, 3.4, tone(0xc83048));
     S(M().stroke([at(-5.6, 22.4), at(5.6, 22.6)], 1.1 * s), tone(0xf0e8d8), { R: 2 });

@@ -116,8 +116,8 @@ export const STORY = {
     S.lock = null;
     S.left = VAULT;
     p.fuel = 100;
-    S.hint(S.how('fly'), 330);
-    S.hint(tr('HOT COCOA FILLS THE TANK'), 260);
+    S.hint(S.how('fly'), 240);
+    S.hint(tr('TOUCH DOWN TO RECHARGE'), 260);
   },
   *boss(S) {
     const p = S.p, me = santa(S), w = S.boss;

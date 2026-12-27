@@ -149,6 +149,7 @@ export function buildLevelSamples() {
   s.squeak = { data: normalise(make(0.26, (t) => { const u = t % 0.13; return wave(2300 * u + 5200 * u * u * (t < 0.13 ? 1 : -1)) * Math.sin(Math.min(1, u / 0.11) * Math.PI); }), 0.7) };
   s.star = { data: normalise(make(0.9, (t) => { let v = 0; [784, 988, 1175, 1568].forEach((f, i) => { const d = i * 0.09; if (t > d) v += (sin(f, t - d) + 0.3 * sin(f * 2.01, t - d)) * Math.exp(-(t - d) * 6); }); return v; })) };
   s.throw = { data: normalise(filter(make(0.22, (t) => white() * Math.sin((Math.PI * t) / 0.22) ** 2), 'band', (t) => 900 + 5200 * t, 1.6)) };
+  s.tumble = { data: normalise(filter(make(0.42, (t) => white() * Math.sin((Math.PI * t) / 0.42) ** 1.4 * (0.55 + 0.45 * Math.sin(TAU * 9.5 * t)) + 0.35 * sin(120, t) * Math.exp(-t * 9)), 'band', (t) => 500 + 1700 * Math.sin((Math.PI * t) / 0.42), 1.2)) };
   s.alert = { data: normalise(make(0.2, (t) => square((t * (t < 0.08 ? 880 : 1320)) % 1) * fade(t % 0.1, 0.1))) };
   s.pop = { data: normalise(sweep(0.09, 900, 240, (p) => wave(p)), 0.8) };
   // Loops: the jetpack's burn and the rolling boulder

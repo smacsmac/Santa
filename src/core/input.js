@@ -4,11 +4,11 @@
 const KEYS = {
   ArrowUp: ['up'], ArrowDown: ['down'], ArrowLeft: ['left'], ArrowRight: ['right'],
   KeyW: ['up'], KeyS: ['down'], KeyA: ['left'], KeyD: ['right'], // physical keys: ZQSD on a French keyboard
-  Space: ['ok', 'jump'], KeyK: ['jump'], KeyX: ['jump'], KeyC: ['jump'],
+  Space: ['ok', 'jump'], KeyK: ['jump'], KeyX: ['jump'], KeyC: ['roll'], KeyV: ['roll'], KeyJ: ['roll'],
   Enter: ['ok', 'start'], NumpadEnter: ['ok', 'start'], Escape: ['back', 'start'], KeyP: ['start'], Backspace: ['back'], KeyM: ['mute'], KeyF: ['full'],
 };
-const PAD = { 12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'], 0: ['ok', 'jump'], 2: ['jump'], 3: ['jump'], 9: ['ok', 'start'], 1: ['back', 'jump'] };
-export const JUMP_PAD = { x: 590, y: 306, r: 34 }, PAUSE_PAD = { x: 622, y: 18 };
+const PAD = { 12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'], 0: ['ok', 'jump'], 3: ['jump'], 9: ['ok', 'start'], 1: ['back', 'roll'], 2: ['roll'], 5: ['roll'] };
+export const JUMP_PAD = { x: 594, y: 300, r: 34 }, ROLL_PAD = { x: 520, y: 326, r: 26 }, PAUSE_PAD = { x: 622, y: 18 };
 
 export class Input {
   /** toGame converts page coordinates into game pixels. */
@@ -45,6 +45,7 @@ export class Input {
       if (!this.playing) return;
       if (x > 588 && y < 44) this.queue.add('start');
       else if (x < 320) this.touch.stick = { id: e.pointerId, x0: x, y0: y, x, y };
+      else if (Math.hypot(x - ROLL_PAD.x, y - ROLL_PAD.y) < ROLL_PAD.r + 10) this.queue.add('roll');
       else { this.touch.jump.add(e.pointerId); this.queue.add('jump'); }
     });
     target.addEventListener('pointermove', (e) => {

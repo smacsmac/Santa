@@ -12,7 +12,7 @@ export class Flight {
   constructor(S) {
     this.S = S;
     this.t = 0;
-    this.p = { x: 120, y: 150, vx: 3, vy: -1, inv: 90, spin: 0, face: 1 };
+    this.p = { x: 120, y: 150, vx: 3, vy: -1, inv: 90, spin: 0, cool: 0, face: 1 };
     this.list = [];
     this.fx = new Particles();
     this.canopy = 1; // 1: over the jungle, 0: over open water
@@ -23,12 +23,13 @@ export class Flight {
   // --- What comes, and when ---
   *plan() {
     const { S } = this, sweets = (n, y, amp, gap = 9, f = 0.45) => (function* (F) { for (let i = 0; i < n; i++) { F.add({ kind: 'candy', x: 670, y: y + Math.sin(i * f) * amp }); yield* rest(gap); } }(this));
-    const bird = (y, o = {}) => this.add({ kind: 'bird', x: 690, y, y0: y, amp: 0, vx: -3.6, ...o }), cup = (y) => this.add({ kind: 'cocoa', x: 670, y });
+    const bird = (y, o = {}) => this.add({ kind: 'bird', x: 690, y, y0: y, amp: 0, vx: -4, ...o }), cup = (y) => this.add({ kind: 'cocoa', x: 670, y });
     const palm = (i, y) => this.add({ kind: 'palm', x: 760, y, i }), balloon = (x, vy = -0.75) => this.add({ kind: 'balloon', x, y: 400, vx: -1.9, vy });
     const fish = (x, h = 8.4) => this.add({ kind: 'fish', x, y: 330, vx: -2.4, vy: -h, g: 0.17 });
     S.say(this, tr('WHAT? IT IS SUMMER HERE!'), 130);
     yield* rest(110);
-    S.hint(S.how('soar'), 230);
+    S.hint(S.how('soar'), 150);
+    S.hint(S.how('roll'), 170);
     yield* sweets(12, 150, 50);
     // Over the palms
     palm(1, 215); yield* rest(75);
@@ -74,8 +75,12 @@ export class Flight {
     if (!S.lost && this.course.next().done) { S.goto('beach'); return; }
     if (p.inv > 0) p.inv--;
     if (p.hurt > 0) p.hurt--;
-    // Fuel drains slowly; an empty tank means sinking
-    if (!this.landing) S.p.fuel = Math.max(0, S.p.fuel - 0.075);
+    // No ground to rest on up here: the cups matter. An empty tank means sinking
+    if (!this.landing) S.p.fuel = Math.max(0, S.p.fuel - 0.12);
+    // Barrel roll: untouchable for half a second, and it knocks penguins away
+    if (p.cool > 0) p.cool--;
+    if (c.roll && !p.cool && !S.lost && !this.landing) { p.spin = 30; p.cool = 84; S.sound('tumble'); }
+    if (p.spin > 0) p.spin--;
     const dry = S.p.fuel <= 0, up = c.jump ? -1 : c.y ?? 0;
     p.vx += clamp((c.x ?? 0) * 3 - p.vx, -0.3, 0.3);
     p.vy += clamp((dry ? Math.max(0.6, up) : up) * 2.9 + (S.lost ? 3 : 0) - p.vy, -0.3, 0.3);
@@ -99,7 +104,7 @@ export class Flight {
         const by = o.kind === 'balloon' ? dy - 4 : dy, r = o.kind === 'fish' ? 20 : 24;
         if (Math.abs(dx) < r && Math.abs(by) < r + (o.kind === 'balloon' ? 18 : 0)) {
           // Dropping onto someone works in the air too
-          if (p.vy > 1.4 && by > 9 && !S.lost) { o.out = true; o.vy = -2; o.vx = 1; p.vy = -4; S.sound('stomp'); S.candy(2); } else this.hit();
+          if (p.spin && !S.lost) { o.out = true; o.vy = -4; o.vx = 3; S.sound('stomp'); S.candy(2); } else if (p.vy > 1.4 && by > 9 && !S.lost) { o.out = true; o.vy = -2; o.vx = 1; p.vy = -4; S.sound('stomp'); S.candy(2); } else this.hit();
         }
       }
     }
@@ -107,7 +112,7 @@ export class Flight {
   }
   hit(always) {
     const { S, p } = this;
-    if ((p.inv > 0 && !always) || S.lost || this.landing) return;
+    if (((p.inv > 0 || p.spin > 0) && !always) || S.lost || this.landing) return;
     p.inv = 110;
     p.hurt = 26;
     p.vy = -2.6;
@@ -133,7 +138,8 @@ export class Flight {
     this.fx.draw(g);
     if (p.inv > 0 && !(p.hurt > 0) && t % 8 < 4) g.globalAlpha = 0.35;
     const set = art.santaJet, pose = p.hurt > 0 || S.lost ? set.hurt[0] : this.landing ? set.fall[1] : set.fly[Math.floor(t / 4) % 4];
-    sprite(g, pose, p.x - 4, p.y + 40, false, SANTA.cx, SANTA.foot);
+    if (p.spin > 0) sprite(g, set.roll[Math.floor((30 - p.spin) * 0.55) % 8], p.x - 4, p.y + 16, false, SANTA.cx, SANTA.foot);
+    else sprite(g, pose, p.x - 4, p.y + 40, false, SANTA.cx, SANTA.foot);
     g.globalAlpha = 1;
   }
 }

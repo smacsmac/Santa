@@ -1,8 +1,9 @@
 // Hearts, sweets, friends and fuel, plus thumb controls on touch screens.
 import { drawText } from '../core/font.js';
 import { plate, bigText } from './draw.js';
-import { JUMP_PAD, PAUSE_PAD } from '../core/input.js';
+import { JUMP_PAD, ROLL_PAD, PAUSE_PAD } from '../core/input.js';
 import { tr } from '../core/lang.js';
+import { TURBO } from './player.js';
 
 export function drawHud(g, S) {
   const { art, t } = S, { props } = art;
@@ -21,20 +22,19 @@ export function drawHud(g, S) {
     g.globalAlpha = 1;
   }
   if (S.p.jet) {
-    const f = S.p.fuel / 100, low = f < 0.25 && t % 20 < 10;
+    const turbo = S.p.turbo > 0, f = turbo ? S.p.turbo / TURBO : S.p.fuel / 100, low = !turbo && f < 0.25 && t % 20 < 10;
     g.drawImage(props.cocoa[0], 6, 28);
     g.fillStyle = '#08041a'; g.fillRect(33, 41, 106, 11);
     g.fillStyle = low ? '#701828' : '#2c2848'; g.fillRect(35, 43, 102, 7);
     const w = Math.round(102 * f);
-    g.fillStyle = low ? '#ff5040' : '#f0a030'; g.fillRect(35, 43, w, 7);
-    g.fillStyle = low ? '#ffb0a0' : '#ffe080'; g.fillRect(35, 44, w, 2);
-    g.fillStyle = '#c86018'; for (let x = 8; x < w; x += 12) g.fillRect(35 + x, 43, 3, 7);
+    g.fillStyle = low ? '#ff5040' : turbo ? ['#40d8f0', '#58f0a0', '#f8e050', '#ff80b0'][(t >> 2) & 3] : f >= 1 ? '#58c850' : '#f0a030'; g.fillRect(35, 43, w, 7);
+    g.fillStyle = low ? '#ffb0a0' : turbo ? '#ffffff' : f >= 1 ? '#c0f8a0' : '#ffe080'; g.fillRect(35, 44, w, 2);
   }
   if (S.bossOn && S.boss) {
     const label = tr('THE WARDEN');
-    plate(g, 536 - label.length * 8, 3, label.length * 8 + 100, 26, 0.5);
-    drawText(g, label, 544, 13, { align: 'right', style: 'red' });
-    for (let i = 0; i < 4; i++) g.drawImage(i < S.boss.hp ? props.heart : props.heartEmpty, 552 + i * 19, 6);
+    plate(g, 517 - label.length * 8, 3, label.length * 8 + 119, 26, 0.5);
+    drawText(g, label, 525, 13, { align: 'right', style: 'red' });
+    for (let i = 0; i < 5; i++) g.drawImage(i < S.boss.hp ? props.heart : props.heartEmpty, 533 + i * 19, 6);
   }
 }
 export function drawMessages(g, S) {
@@ -43,7 +43,7 @@ export function drawMessages(g, S) {
   const s = S.shout;
   if (s) { const k = Math.min(1, s.t / 8), life = s.long ? 110 : 64; if (s.t < life - 14 || s.t % 4 < 2) bigText(g, s.text, 320, 118, 'fire', s.text.length > 16 ? 1 : k < 1 ? 1 : 2); }
 }
-export function drawThumbs(g, input) {
+export function drawThumbs(g, input, S) {
   if (input.device !== 'touch') return;
   const s = input.touch.stick, ring = (x, y, r, a, c = '#ffffff') => { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.globalAlpha = 1; };
   const bx = s ? s.x0 : 56, by = s ? s.y0 : 300;
@@ -53,6 +53,12 @@ export function drawThumbs(g, input) {
   g.globalAlpha = 0.8; g.fillStyle = '#ffffff';
   for (let i = 0; i < 9; i++) g.fillRect(JUMP_PAD.x - i, JUMP_PAD.y - 10 + i, i * 2 + 1, 1);
   g.fillRect(JUMP_PAD.x - 3, JUMP_PAD.y - 1, 7, 11);
+  // The roll: an arrow chasing its tail
+  const busy = S.p?.roll;
+  ring(ROLL_PAD.x, ROLL_PAD.y, ROLL_PAD.r, busy ? 0.5 : 0.24, '#50c8ff'); ring(ROLL_PAD.x, ROLL_PAD.y, ROLL_PAD.r - 4, 0.12);
+  g.globalAlpha = 0.85; g.strokeStyle = g.fillStyle = '#ffffff'; g.lineWidth = 3;
+  g.beginPath(); g.arc(ROLL_PAD.x, ROLL_PAD.y, 10, -2.4, 2.1); g.stroke();
+  g.beginPath(); g.moveTo(ROLL_PAD.x - 13, ROLL_PAD.y + 9); g.lineTo(ROLL_PAD.x - 2, ROLL_PAD.y + 3); g.lineTo(ROLL_PAD.x - 2, ROLL_PAD.y + 15); g.fill();
   g.fillRect(PAUSE_PAD.x - 6, PAUSE_PAD.y - 6, 4, 13); g.fillRect(PAUSE_PAD.x + 2, PAUSE_PAD.y - 6, 4, 13);
   g.globalAlpha = 1;
 }

@@ -18,7 +18,7 @@ const MIX = {
   hat: { v: 0.12, ring: true, e: 0 }, open: { v: 0.12, ring: true, e: 0 }, crash: { v: 0.2, ring: true, e: 0.2 }, sleigh: { v: 0.12, ring: true, e: 0.25 },
   pizz: { v: 0.32, ring: true, e: 0.25 }, flute: { v: 0.2, a: 0.03, r: 0.1, e: 0.45 }, steel: { v: 0.3, ring: true, e: 0.35 }, shake: { v: 0.13, ring: true, e: 0 }, clave: { v: 0.1, ring: true, e: 0.2 },
 };
-const FX = { move: 0.2, confirm: 0.34, deny: 0.3, jet: 0.6, slam: 0.75, laugh: 0.85, jump: 0.2, land: 0.3, stomp: 0.5, honk: 0.34, crack: 0.5, candy: 0.2, heal: 0.34, fuel: 0.4, ouch: 0.6, splash: 0.5, glass: 0.65, boing: 0.5, door: 0.5, squeak: 0.3, star: 0.34, throw: 0.3, alert: 0.16, pop: 0.4, burn: 0.3, roll: 0.75 };
+const FX = { move: 0.2, confirm: 0.34, deny: 0.3, jet: 0.6, slam: 0.75, laugh: 0.85, jump: 0.2, land: 0.3, stomp: 0.5, honk: 0.34, crack: 0.5, candy: 0.2, heal: 0.34, fuel: 0.4, ouch: 0.6, splash: 0.5, glass: 0.65, boing: 0.5, door: 0.5, squeak: 0.3, star: 0.34, throw: 0.3, tumble: 0.42, alert: 0.16, pop: 0.4, burn: 0.3, roll: 0.75 };
 
 /** Wire up a context (live or offline) and return its playback functions. */
 export function createMixer(ctx, samples) {

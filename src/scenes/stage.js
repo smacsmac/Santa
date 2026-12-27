@@ -82,7 +82,7 @@ export class Stage {
     }
     const s = input.stick;
     this.next = input.hit('ok') || input.hit('jump') || input.pointer.tapped;
-    if (!this.script) this.ctl = { x: s.x, y: s.y, jump: input.down('jump'), press: input.hit('jump') };
+    if (!this.script) this.ctl = { x: s.x, y: s.y, jump: input.down('jump'), press: input.hit('jump'), roll: input.hit('roll') };
     this.step();
   }
   step() {
@@ -97,7 +97,7 @@ export class Stage {
     const p = this.p;
     for (const q of this.things) if (q.kind === 'platform') q.update(this);
     p.update(this, this.ctl);
-    for (const q of this.things) if (q.kind !== 'platform' && !q.gone && (q.kind === 'cue' || q.kind === 'boulder' || Math.abs(q.x - p.x) < 760)) q.update(this);
+    for (const q of this.things) if (q.kind !== 'platform' && !q.gone && (q.kind === 'cue' || q.kind === 'boulder' || q.kind === 'bars' || q === this.boss || Math.abs(q.x - p.x) < 760)) q.update(this);
     this.things = this.things.filter((q) => !q.gone);
     this.game.sound.loop('burn', p.thrust ? 0.8 : 0);
     if (this.follow) this.scamper(this.follow);
@@ -113,7 +113,7 @@ export class Stage {
     this.cam += clamp((clamp(want, this.lock === null ? this.left : 0, this.full - 640) - this.cam) * 0.09, -5, 5);
   }
   /** The mouse trots along for a while. */
-  scamper(m) { const p = this.p, d = p.x - 34 - m.x; m.y += clamp(p.y + 2 - m.y, -1, 1); m.key = m.y; m.run = Math.abs(d) > 6; if (m.run) { m.x += clamp(d, -2.9, 2.9); m.face = Math.sign(d); } if (this.pitAt(m.x)) m.hop = Math.min(26, (m.hop ?? 0) + 6); else m.hop = Math.max(0, (m.hop ?? 0) - 4); if (p.x > 7500) this.follow = null; }
+  scamper(m) { const p = this.p, d = p.x - 34 - m.x; m.y += clamp(p.y + 2 - m.y, -1, 1); m.key = m.y; m.run = Math.abs(d) > 6; if (m.run) { m.x += clamp(d, -2.9, 2.9); m.face = Math.sign(d); } if (this.pitAt(m.x)) m.hop = Math.min(26, (m.hop ?? 0) + 6); else m.hop = Math.max(0, (m.hop ?? 0) - 4); if (p.x > VAULT - 180) this.follow = null; }
   /** Play a cut-scene to its end at once. */
   skip() {
     const { sound } = this.game;
@@ -149,13 +149,16 @@ export class Stage {
   }
   danger(p) { return !!(this.pitAt(p.x - 24) || this.pitAt(p.x + 24)) && p.ground?.floor; }
   solid(p) {
-    for (const q of this.things) if (q.block && p.z < q.z + 26 && p.z > q.z - 40 && Math.abs(p.y - q.y) < 12) { const d = p.x - q.x; if (Math.abs(d) < 27) { p.x = q.x + (d < 0 ? -27 : 27); p.vx = 0; } }
+    for (const q of this.things) if (q.block && p.z < q.z + 26 && p.z > q.z - 40 && Math.abs(p.y - q.y) < 12) { const d = p.x - q.x; if (Math.abs(d) < 27) { p.x = q.x + (d < 0 ? -27 : 27); p.vx = 0; } } else if (q.grate && q.z < p.z + p.tall && p.z < q.top) { const m = q.at(p.y), d = p.x - m; if (Math.abs(d) < 15) { p.x = m + (d < 0 ? -15 : 15); p.vx = 0; } }
   }
+  /** Is there something just overhead, too low to stand up under? */
+  low(p) { return this.things.some((q) => q.grate && q.z < p.z + 56 && q.z >= p.z + 26 && p.z < q.top && Math.abs(p.x - q.at(p.y)) < 24); }
   hurt(from) {
     const p = this.p;
     if (p.inv > 0 || this.script || this.lost) return;
-    p.inv = 120;
+    p.inv = 105;
     p.stun = 24;
+    p.roll = 0;
     p.vz = 4.2;
     p.vx = (p.x < from ? -1 : 1) * 2.1;
     p.ground = null;
@@ -175,7 +178,7 @@ export class Stage {
     if (this.script) { Object.assign(p, { x: p.safe.x, z: p.safe.z, ground: p.safe.ground, vz: 0 }); return; }
     if (p.inv < 60) this.lose(); // knocked into the hole: one heart is enough
     if (this.lost) return;
-    Object.assign(p, { ...p.safe, vx: 0, vz: 0, inv: 130, stun: 0, squat: 0, pit: null });
+    Object.assign(p, { ...p.safe, vx: 0, vz: 0, inv: 120, stun: 0, squat: 0, roll: 0, pit: null });
     if (this.ball) this.ball.x = Math.min(this.ball.x, p.x - 330);
     this.cam = clamp(p.x - 300, this.left, this.full - 640);
   }
@@ -228,7 +231,8 @@ export class Stage {
   /** Advice at the top of the screen; `now` replaces whatever was there. */
   hint(str, life = 220, now = false) { if (now) this.hints = []; this.hints.push({ text: str, life, t: 0 }); }
   how(what) {
-    const touch = this.game.input.device === 'touch';
+    const { device } = this.game.input, touch = device === 'touch';
+    if (what === 'roll') return tr(touch ? 'SMALL BUTTON: ROLL' : device === 'pad' ? 'B: ROLL' : 'C: ROLL');
     return tr({ move: ['ARROWS: MOVE', 'LEFT THUMB: MOVE'], jump: ['SPACE: JUMP', 'BUTTON: JUMP'], fly: ['HOLD JUMP TO FLY', 'HOLD JUMP TO FLY'], soar: ['ARROWS: FLY', 'LEFT THUMB: FLY'] }[what][touch ? 1 : 0]);
   }
   pop(str, x, y) { this.pops.push({ str, x, y, t: 0 }); }
@@ -257,7 +261,7 @@ export class Stage {
     if (this.card) this.drawCard(g);
     if (this.script && this.clock % 80 < 56) { const d = this.game.input.device; drawText(g, tr(d === 'pad' ? 'START: SKIP' : d === 'touch' ? '' : 'ENTER: SKIP'), 630, 346, { align: 'right', style: 'dim' }); }
     if (this.lost > 24) this.drawLost(g);
-    if (this.paused) drawPause(g, this); else if (!this.lost) drawThumbs(g, this.game.input);
+    if (this.paused) drawPause(g, this); else if (!this.lost) drawThumbs(g, this.game.input, this);
   }
   drawWorld(g) {
     const cam = Math.round(this.cam), j = this.shakeSoft && !this.game.calm && this.t % 4 < 2 ? 1 : 0;

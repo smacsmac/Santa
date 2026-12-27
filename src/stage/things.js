@@ -4,6 +4,7 @@ import { sprite, turned, spot } from './draw.js';
 import { glow } from '../core/fx.js';
 import { slab } from '../art/props.js';
 import { tr } from '../core/lang.js';
+import { TURBO } from './player.js';
 
 const near = (p, e, rx, up = 62, down = 10) => Math.abs(p.x - e.x) < rx && p.z - down < e.z && p.z + up > e.z;
 const TAU = Math.PI * 2;
@@ -14,12 +15,12 @@ export const candy = (x, z, y = 304) => ({
   update(S) { if (near(S.p, this, 20)) { this.gone = true; S.candy(1); S.twinkle(this.x, this.y - this.z - 8); S.sound('candy'); } },
   draw(g, S) { const f = S.art.props.candy; spot(g, this.x, this.y, 10, 0.18); sprite(g, f[Math.floor(S.t / 6 + this.x * 0.02) % 6], this.x, this.y - this.z + Math.sin(S.t * 0.06 + this.x * 0.03) * 1.5); },
 });
-/** Hot cocoa: rocket fuel. */
+/** Hot cocoa: a few seconds of flying without limits. */
 export const cocoa = (x, z, y = 304) => ({
   kind: 'cocoa', x, y, z, key: y,
   update(S) {
     if (this.wait) { this.wait--; return; }
-    if (near(S.p, this, 24, 66, 16)) { S.p.fuel = 100; S.sound('fuel'); S.pop('+', this.x, this.y - this.z - 24); S.twinkle(this.x, this.y - this.z - 12); this.wait = 600; }
+    if (near(S.p, this, 24, 66, 16)) { S.p.fuel = 100; S.p.turbo = TURBO; S.sound('fuel'); S.pop(tr('TURBO!'), this.x, this.y - this.z - 24); S.twinkle(this.x, this.y - this.z - 12); this.wait = 420; }
   },
   draw(g, S) { if (this.wait) return; const Y = this.y - this.z + Math.sin(S.t * 0.07) * 2; spot(g, this.x, this.y, 16, 0.2); glow(g, this.x, Y - 12, 24, 0xffa040, 0.35 + 0.1 * Math.sin(S.t * 0.1)); sprite(g, S.art.props.cocoa[Math.floor(S.t / 9) % 4], this.x, Y); },
 });
@@ -35,7 +36,7 @@ export const fruit = (x, y, z, kind, vx = 0) => ({
   },
   draw(g, S) { spot(g, this.x, this.y, 18, 0.35); glow(g, this.x, this.y - this.z - 10, 22, 0xffe080, 0.3); sprite(g, S.art.props.fruit[kind], this.x, this.y - this.z); },
 });
-/** Wooden crate: land on it to break it open. */
+/** Wooden crate: land on it, or roll into it, to break it open. */
 export const crate = (x, y = 304, z = 0, inside = 'fruit') => ({
   kind: 'crate', x, y, z, key: y, block: true, hop: 0,
   smash(S) {
@@ -49,7 +50,8 @@ export const crate = (x, y = 304, z = 0, inside = 'fruit') => ({
   update(S) {
     const p = S.p;
     if (this.hop) this.hop--;
-    if (p.vz < 0 && Math.abs(p.x - this.x) < 28 && Math.abs(p.y - this.y) < 24 && p.z < this.z + 38 && p.z > this.z + 16) { p.bounce(5.4); this.smash(S); }
+    if (p.vz < 0 && Math.abs(p.x - this.x) < 28 && Math.abs(p.y - this.y) < 24 && p.z < this.z + 38 && p.z > this.z + 16) { p.bounce(5.4); this.smash(S); return; }
+    if (p.roll && Math.abs(p.x + p.way * 6 - this.x) < 36 && Math.abs(p.y - this.y) < 16 && Math.abs(p.z - this.z) < 24) { S.shake(3); this.smash(S); }
   },
   draw(g, S) { spot(g, this.x, this.y - this.z - 1, 46, 0.4); sprite(g, S.art.props.crate[0], this.x, this.y - this.z + 6); },
 });
@@ -133,7 +135,7 @@ export const faller = (kind, x, top = 224) => ({
     if (this.state !== 2) return;
     this.vz -= 0.3;
     this.z += this.vz;
-    if (Math.abs(p.x - x) < 17 && Math.abs(p.y - this.y) < 15 && this.z < p.z + 56 && this.z > p.z - 6) S.hurt(x);
+    if (Math.abs(p.x - x) < 17 && Math.abs(p.y - this.y) < 15 && this.z < p.z + p.tall && this.z > p.z - 6) S.hurt(x);
     if (this.z <= 0) {
       this.gone = true;
       if (S.pitAt(x)) return;
@@ -157,8 +159,8 @@ export const press = (x, period = 190, phase = 0) => ({
     this.z = c < 60 ? c * 2.5 : c < period - 52 ? 150 : c < period - 40 ? 150 - 150 * ((c - period + 52) / 12) ** 2 : 0;
     const falling = this.z < was - 1;
     if (Math.abs(p.x - x) < 44) {
-      if (falling && this.z < p.z + 58 && this.z > p.z - 30) S.hurt(x);
-      else if (this.z < p.z + 58) { p.x = x + (p.x < x ? -44 : 44); p.vx = 0; }
+      if (falling && this.z < p.z + p.tall + 2 && this.z > p.z - 30) S.hurt(x);
+      else if (this.z < p.z + p.tall + 2) { p.x = x + (p.x < x ? -44 : 44); p.vx = 0; }
     }
     if (was > 0 && this.z === 0 && Math.abs(x - S.cam - 320) < 380) { S.sound('slam'); S.shake(5); for (const d of [-1, 1]) for (let i = 0; i < 5; i++) S.fx.add({ kind: 'smoke', x: x + d * 34, y: this.y - 4, vx: d * (1 + Math.random() * 1.6), vy: -Math.random() * 0.6, r: 3, life: 30, a: 0.35, color: '#c0c8d8' }); }
   },
@@ -187,7 +189,7 @@ export const boulder = (x, stop) => ({
     S.shakeSoft = d < 420 ? 1 : 0;
     S.game.sound.loop('roll', Math.max(0, Math.min(1, 1.35 - d / 420)));
     if (S.t % 3 === 0) S.fx.add({ kind: 'snow', x: this.x - 40 + Math.random() * 60, y: 330, vx: -1 + Math.random() * 2, vy: -1.6 - Math.random() * 1.6, r: 2, life: 30 });
-    for (const t of S.things) if (Math.abs(t.x - this.x) < 60 && !t.gone) { if (t.block) t.smash(S); else if (t.foe && !t.out) S.knock(t, 3); }
+    for (const t of S.things) if (Math.abs(t.x - this.x) < 60 && !t.gone) { if (t.block || t.grate) t.smash(S); else if (t.foe && !t.out) S.knock(t, 3); }
     if (Math.abs(d) < 58 && p.z < 118 && !p.inv) { S.hurt(this.x); this.x -= 210; }
     if (this.x > stop) { this.fall = true; S.game.sound.loop('roll', 0); }
   },
@@ -202,5 +204,41 @@ export const bar = (x, y, S) => ({
     for (const [c, dx, w] of [['#0a0c1c', -1, 6], ['#4c5c88', 0, 4], ['#a8bce0', 1, 1]]) { g.fillStyle = c; g.fillRect(X + dx, Math.min(t, Y - 1), w, Math.max(0, Y - t)); }
   },
 });
+const GRATES = { prison: ['#0a0c1c', '#4c5c88', '#a8bce0'], works: ['#3c0c18', '#f0ece4', '#ffffff'], bamboo: ['#2c200c', '#b08c38', '#ecd47c'] };
+/**
+ * Half-closed gate across the whole floor: too low to walk under, just right for a roll.
+ * With a `period` it also slams shut and opens again. `top` is how high it reaches.
+ */
+export const grate = (x, theme = 'prison', period = 0, phase = 0, top = 999) => {
+  const GAP = 31, G = {
+    kind: 'grate', grate: true, x, y: 304, z: GAP, key: 0, top, slip: phase,
+    at: (y) => x + (y - 304) * 0.3,
+    smash(S) { this.gone = true; S.sound('crack'); S.shake(6); for (let i = 0; i < 9; i++) S.bit(S.art.props.plank[i % 3], x + (Math.random() - 0.5) * 30, 300 - Math.random() * 120, 1 + Math.random() * 4, -2 - Math.random() * 3, i); },
+    update(S) {
+      if (!period) return;
+      const p = S.p, was = this.z;
+      if (p.roll && this.z >= 27 && Math.abs(p.x - this.at(p.y)) < 60) { this.slip--; return; } // never on top of him
+      const c = (((S.t + this.slip) % period) + period) % period, shut = period * 0.56;
+      this.z = c < shut ? GAP : c < shut + 9 ? GAP * (1 - (c - shut) / 9) : c < period - 34 ? 0 : GAP * ((c - period + 34) / 34);
+      this.shiver = c > shut - 26 && c < shut;
+      if (was > 0 && this.z === 0 && Math.abs(x - S.cam - 320) < 330) { S.sound('land'); S.shake(2); }
+    },
+    draw() {},
+  };
+  const bars = Array.from({ length: 10 }, (_, i) => 264 + i * 8).map((y, i) => ({
+    kind: 'bars', x: G.at(y), y, z: 0, key: y, update() { if (G.gone) this.gone = true; },
+    draw(g, S) {
+      const X = Math.round(this.x + (G.shiver ? Math.sin(S.t * 1.7) : 0)), foot = Math.round(y - G.z), head = Math.max(theme === 'bamboo' ? 0 : 34, Math.round(y - top)), C = GRATES[theme], post = theme === 'bamboo' && (i === 0 || i === 9);
+      g.globalAlpha = 0.34; g.fillStyle = '#04040c'; g.fillRect(X - 3, y - 2, 12, 7); g.globalAlpha = 1;
+      const end = post ? y : foot, h = Math.max(0, end - head);
+      for (const [c, dx, w] of [[C[0], -1, 6], [C[1], 0, 4], [C[2], 1, 1]]) { g.fillStyle = c; g.fillRect(X + dx, head, w, h); }
+      if (theme === 'works') { g.fillStyle = '#e03048'; for (let q = foot - 10; q > head; q -= 12) { g.fillRect(X, q, 2, 6); g.fillRect(X + 2, q - 2, 2, 6); } } else if (theme === 'bamboo') { g.fillStyle = C[0]; for (let q = end - 14 - (i % 3) * 5; q > head; q -= 22) g.fillRect(X, q, 4, 1); }
+      // Warning rail along the lower edge
+      g.fillStyle = '#140c1c'; g.fillRect(X - 2, foot - 13, 8, 10); g.fillStyle = i % 2 ? '#f8c030' : '#282038'; g.fillRect(X - 1, foot - 12, 7, 8); g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(X - 1, foot - 12, 7, 1);
+      if (theme === 'bamboo') { g.fillStyle = C[0]; g.fillRect(X - 2, head + 6, 8, 6); g.fillStyle = C[1]; g.fillRect(X - 1, head + 7, 7, 4); }
+    },
+  }));
+  return [G, ...bars];
+};
 /** Sprites that only decorate: palms, hut, boat. */
 export const decor = (x, y, paint, key = y) => ({ kind: 'decor', x, y, z: 0, key, update() {}, draw(g, S) { paint(g, S, x, y); } });
