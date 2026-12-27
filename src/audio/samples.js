@@ -68,7 +68,7 @@ function ho(pitch, dur) {
     const b = filter(src.slice(), 'band', f, q);
     for (let i = 0; i < b.length; i++) out[i] += b[i] * g;
   }
-  return normalise(out.map((v) => Math.tanh(v * 5)));
+  return normalise(out.map((v) => Math.tanh(v * 2)));
 }
 
 /** { data, base: pitch in Hz it was made at, loop: [start, end] in seconds } */
@@ -117,7 +117,7 @@ export function buildSamples() {
   s.jet = { data: normalise(filter(make(1.5, (t) => white() * Math.min(1, t / 0.05) * Math.exp(-t * 1.9) + 0.5 * Math.sin(TAU * 52 * t + white() * 0.5) * Math.exp(-t * 2.4)), 'low', (t) => 500 + 3800 * Math.exp(-t * 2.4) * Math.min(1, t / 0.08), 1.3)) };
   s.slam = { data: normalise(make(0.9, (t) => Math.tanh(3 * Math.sin(TAU * (38 * t + 4 * (1 - Math.exp(-t * 18)))) * Math.exp(-t * 4.5) + white() * 1.2 * Math.exp(-t * 14)))) };
   const laugh = new Float32Array(RATE * 1.75);
-  [[0, 132, 0.36], [0.42, 122, 0.36], [0.84, 112, 0.72]].forEach(([at, p, dur]) => laugh.set(ho(p, dur), Math.round(at * RATE)));
+  [[0, 158, 0.34], [0.4, 146, 0.34], [0.8, 136, 0.74]].forEach(([at, p, dur]) => laugh.set(ho(p, dur), Math.round(at * RATE)));
   s.laugh = { data: laugh };
   return s;
 }

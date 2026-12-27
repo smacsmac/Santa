@@ -39,9 +39,8 @@ export class Select {
     if (input.hit('ok') || (p.tapped && over >= 0)) {
       if (this.cursor > 0) { this.deny = 40; sound.play('deny'); return; }
       this.chosen = 1;
-      this.game.shake(8);
       sound.duck(0.35, 1.6);
-      sound.play('slam');
+      sound.play('confirm');
       sound.play('laugh');
     }
   }

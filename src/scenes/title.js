@@ -135,7 +135,7 @@ export class Title {
   drawMenu(g) {
     const { t } = this;
     if (this.mode === 'press') {
-      if (t % 64 < 42) drawText(g, 'PRESS START', 320, 194, { size: 2, style: 'gold' });
+      if (t % 64 < 42) drawText(g, 'PRESS START', 320, 175, { size: 2, style: 'gold' });
       return;
     }
     ITEMS.forEach((it, i) => {

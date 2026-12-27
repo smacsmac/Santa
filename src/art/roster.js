@@ -48,7 +48,7 @@ export function panels() {
     return p;
   };
   const border = (c, hi) => new Pix(B.w, B.h).fill(quad(0).grow(1).sub(inside), INK).fill(frame, (x, y) => (frame.get(x - 1, y) && frame.get(x, y - 1) ? c : hi)).canvas();
-  const santa = paint(santaPortrait(), [0x58101c, 0xc03c20], 0xff8c38).canvas();
+  const santa = paint(santaPortrait(), [0x0c3440, 0x2c8060], 0xf8d878).canvas();
   const locked = SHADOWS.map((draw) => {
     const f = new Pix(PORTRAIT_W, PORTRAIT_H), m = draw(new Mask(PORTRAIT_W, PORTRAIT_H));
     f.shade(m, ramp([0x05050e, 0x0a0a1a, 0x101228], 4), { R: 14, light: [-0.6, -0.6, 0.4], dither: 0.8, outline: 0x05040c, rim: { dir: [-0.8, -0.5], color: 0x4858a8, w: 2, k: 0.55, a: 0.8 } });

@@ -15,7 +15,7 @@ export class Backdrop {
     this.smoke = new Particles();
     this.stars = Array.from({ length: 26 }, () => ({ x: rand(0, W) | 0, y: rand(2, 170) | 0, p: rand(0, 6.3), s: rand(0.02, 0.06) }));
     this.walkers = [];
-    [90, 250, 330, 420, 560].forEach((x, i) => this.spawn(i, x));
+    [90, 290, 420, 500, 190, 380, undefined, 560].forEach((x, i) => this.spawn(i, x));
     this.meteor = null;
     this.drones = null;
     this.bolt = { a: 0, x: 200, next: 420 };
@@ -23,7 +23,7 @@ export class Backdrop {
   /** Send villager i across the street, optionally from a given place. */
   spawn(i, x) {
     const v = this.art.people[i], dir = Math.random() < 0.5 ? 1 : -1;
-    this.walkers[i] = { v, dir, x: x ?? (dir > 0 ? -24 : W + 24), y: 322 + ((i * 7) % 18), step: rand(0, 8), pause: 0, wait: x === undefined ? rand(60, 420) : 0 };
+    this.walkers[i] = { v, dir, x: x ?? (dir > 0 ? -36 : W + 36), y: [336, 323, 328, 338, 332, 325, 340, 321][i], step: rand(0, 8), pause: 0, wait: x === undefined ? rand(60, 420) * (v.slides ? 4 : 1) : 0 };
   }
   update() {
     const t = ++this.t;
@@ -39,10 +39,10 @@ export class Backdrop {
       if (w.wait > 0) { w.wait--; return; }
       // Now and then somebody stops to look at the sky
       if (w.pause > 0) { w.pause--; return; }
-      if (Math.random() < 0.0012) w.pause = rand(50, 150);
+      if (w.v.slides) { if (t % 2 === 0) this.smoke.add({ kind: 'snow', x: w.x - w.dir * 10, y: w.y - 2, vx: -w.dir * rand(0, 0.8), vy: -rand(0.4, 1.3), r: 1, life: 18 }); } else if (Math.random() < 0.0012) w.pause = rand(50, 150);
       w.x += w.dir * w.v.speed;
       w.step += w.v.speed * 0.24;
-      if (w.x < -30 || w.x > W + 30) this.spawn(i);
+      if (w.x < -40 || w.x > W + 40) this.spawn(i);
     });
 
     // Shooting star, enemy patrol, distant lightning: each on its own slow clock
@@ -85,7 +85,7 @@ export class Backdrop {
       g.fill();
     }
     g.globalCompositeOperation = 'source-over';
-    this.smoke.draw(g);
+    this.smoke.draw(g, ['smoke']);
     g.drawImage(art.mountains.canvas, 0, 0);
     const pulse = 0.34 + 0.16 * Math.sin(t * 0.035);
     for (const l of lights) glow(g, l.x, l.y, 9, 0xff3818, pulse);
@@ -112,6 +112,15 @@ export class Backdrop {
   drawVillage(g) {
     const { art, t } = this, { bulbs, streetLight } = art.village;
     g.drawImage(art.village.canvas, 0, 0);
+    // The manor's cat watches the street from its warm window
+    const blink = t % 260 < 8, tail = Math.round(Math.sin(t * 0.04) * 2);
+    g.fillStyle = '#3c1c20';
+    g.fillRect(14, 287, 9, 7);
+    g.fillRect(12, 282, 8, 6);
+    g.fillRect(12, 280, 2, 2);
+    g.fillRect(18, 280, 2, 2);
+    g.fillRect(23, 285 + tail, 2, 8 - tail);
+    if (!blink) { g.fillStyle = '#c8f890'; g.fillRect(14, 284, 1, 1); g.fillRect(17, 284, 1, 1); }
     // Fairy lights chase each other, three colours at a time
     const beat = Math.floor(t / 26);
     for (const b of bulbs) {
@@ -135,13 +144,15 @@ export class Backdrop {
       const img = w.v.frames[level][w.pause > 0 ? 0 : Math.floor(w.step) % FRAMES], x = Math.round(w.x), y = Math.round(w.y);
       g.globalAlpha = 0.4;
       g.fillStyle = '#080618';
-      g.fillRect(x - 7, y - 1, 14, 2);
-      g.fillRect(x - 5, y - 2, 10, 4);
+      g.fillRect(x - w.v.half, y - 1, w.v.half * 2, 2);
+      g.fillRect(x - w.v.half + 2, y - 2, w.v.half * 2 - 4, 4);
       g.globalAlpha = 1;
-      if (w.dir > 0) g.drawImage(img, x - 16, y - 38);
-      else { g.save(); g.translate(x + 17, y - 38); g.scale(-1, 1); g.drawImage(img, 0, 0); g.restore(); }
+      const mid = Math.floor(img.width / 2) - 1;
+      if (w.dir > 0) g.drawImage(img, x - mid, y - 38);
+      else { g.save(); g.translate(x + mid + 1, y - 38); g.scale(-1, 1); g.drawImage(img, 0, 0); g.restore(); }
       if (w.v.lantern) glow(g, x + w.dir * 10, y - 12, 22, 0xffa840, 0.42 + 0.06 * Math.sin(t * 0.21));
     }
+    this.smoke.draw(g, ['snow']);
     this.mid.draw(g);
   }
   drawFront(g) {

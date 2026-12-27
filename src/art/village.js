@@ -199,6 +199,41 @@ export function village() {
     p.set(x - 2, y - 2, 0xffffff);
   };
 
+  // --- Sweet things -----------------------------------------------------------------
+  const candy = (c) => ramp([mix(c, 0x180a28, 0.55), c, mix(c, 0xffffff, 0.55)], 7);
+  /** A small warm light, so sweets up on the roofs do not vanish in the dark. */
+  const treat = (x, y) => lamps.push({ x, y, r: 24, c: 0xffd0b0, k: 0.75 });
+  const sprinkle = (x, y, w, h, n, seed) => { const q = rng(seed); for (let i = 0; i < n; i++) p.rect(Math.round(x + q() * w), Math.round(y + q() * h), 2, 1, CANDY_COLORS[Math.floor(q() * 6)]); };
+  const donut = (x, y, R, c, seed) => {
+    const ring = M().ellipse(x, y, R).sub(M().ellipse(x, y, R * 0.32));
+    p.shade(ring, candy(0xd89048), { R: R * 0.5, light: SUN, outline: INK });
+    const ice = M().ellipse(x, y - 0.6, R * 0.86).sub(M().ellipse(x, y, R * 0.42));
+    p.shade(ice, candy(c), { R: R * 0.4, light: SUN, bias: 0.06 });
+    const q = rng(seed);
+    for (let i = 0; i < R * 1.6; i++) { const a = q() * 6.283, d = R * (0.52 + q() * 0.24); p.rect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d), i % 2 ? 2 : 1, i % 2 ? 1 : 2, CANDY_COLORS[(i * 5) % 6]); }
+  };
+  const macaron = (x, y, w, c) => {
+    p.shade(M().ellipse(x, y, w, 3.6).ellipse(x, y + 5, w, 3.4), candy(c), { R: 3, light: SUN, outline: INK });
+    p.rect(Math.round(x - w + 1), y + 2, w * 2 - 2, 2, 0xfff4e4);
+  };
+  const cupcake = (x, base, w, c, seed) => {
+    const h = w * 0.62;
+    p.shade(M().poly([[x - w * 0.42, base - h], [x + w * 0.42, base - h], [x + w * 0.32, base], [x - w * 0.32, base]]), candy(0xf0c070), { R: 3, light: SUN, outline: INK, tex: (i) => ((i - Math.round(x)) % 3 === 0 ? -0.2 : 0) });
+    const top = M().ellipse(x, base - h, w * 0.55, w * 0.26).ellipse(x, base - h - w * 0.26, w * 0.4, w * 0.24).ellipse(x, base - h - w * 0.48, w * 0.24, w * 0.2);
+    p.shade(top, candy(c), { R: w * 0.24, light: SUN, bias: 0.08, outline: INK });
+    p.path([[x - w * 0.4, base - h - w * 0.12], [x + w * 0.38, base - h - w * 0.2]], mix(c, 0x401030, 0.3));
+    sprinkle(x - w * 0.34, base - h - w * 0.4, w * 0.6, w * 0.5, w * 0.5, seed);
+    p.shade(M().ellipse(x, base - h - w * 0.76, Math.max(2, w * 0.13)), candy(0xe02840), { R: 3, light: SUN, outline: INK });
+  };
+  const lollipop = (x, base, h, R, c) => {
+    p.shade(M().rect(x - 1, base - h, 3, h), SNOW, { R: 2, light: SUN, outline: INK });
+    const cy = base - h - R + 3;
+    p.fill(M().ellipse(x + 0.5, cy, R + 1.2), INK);
+    p.fill(M().ellipse(x + 0.5, cy, R), (i, j) => { const d = Math.hypot(i - x, j - cy); return Math.floor(Math.atan2(j - cy, i - x) / 6.283 + d / (R * 0.52) + 9) % 2 ? c : 0xfff4ec; });
+    p.rect(x - Math.round(R * 0.5), cy - Math.round(R * 0.55), 2, 2, 0xffffff);
+    p.rect(x - 3, base - h + 5, 3, 3, c).rect(x + 2, base - h + 5, 3, 3, c).rect(x - 1, base - h + 6, 3, 2, 0xfff4ec);
+  };
+
   /** Long side of a roof: rows of biscuit tiles under a coat of snow. */
   const roofSide = (x0, x1, top, bottom, inset, tiles, seed) => {
     const m = M().poly([[x0 + inset, top], [x1 - inset, top], [x1, bottom], [x0, bottom]]);
@@ -241,10 +276,6 @@ export function village() {
   };
   cottage(254, 34, 22, 20, COOKIE_DARK, 1);
   cottage(394, 36, 24, 22, COOKIE_DARK, 4);
-  roofSide(292, 338, 268, 284, 5, CHOCO, 8);
-  block(M().rect(296, 285, 38, 18), PINK, 8);
-  window_(301, 289, 7, 7, { warm: 0.6 });
-  window_(320, 289, 7, 7, { warm: 0.6 });
   // Clock tower of the chapel
   block(M().rect(349, 248, 24, 55), COOKIE, 15);
   p.shade(M().poly([[345, 249], [361, 205], [377, 249]]), CHOCO, { R: 6, light: SUN, outline: INK });
@@ -269,6 +300,11 @@ export function village() {
   window_(35, 278, 13, 16);
   string(-2, 270, 54, 270, 5);
   string(58, 262, 114, 262, 5);
+  donut(48, 246, 10, 0xf078a8, 5);
+  treat(46, 246);
+  treat(14, 224);
+  [0xf0a0b8, 0xa0dcb0, 0xf8d878].forEach((c, i) => macaron(5 + i * 10, 221, 5, c));
+  lollipop(122, 312, 28, 6, 0xe83878);
   for (let x = 4; x < 52; x += 9) gumdrop(x, 308, CANDY_COLORS[(x * 3) % 6], 3);
 
   // --- Left of centre: toy shop, half timbered --------------------------------------------
@@ -284,6 +320,9 @@ export function village() {
     if (Math.abs(x - 173) <= 29 + (y - 266) * 0.55) p.set(x, y, Math.floor((u - 139) / 9) % 2 ? RED[4] : SNOW[7]);
   }
   string(142, 262, 204, 262, 4);
+  cupcake(173, 312, 17, 0xf490b8, 3);
+  cupcake(173, 217, 21, 0xf8a8c8, 8);
+  treat(173, 203);
 
   // --- Right: bakery and tall house --------------------------------------------------------
   chimney(592, 212, 40, 13);
@@ -298,6 +337,10 @@ export function village() {
   window_(600, 280, 26, 16);
   string(536, 262, 590, 262, 5);
   string(592, 271, 644, 271, 5);
+  donut(618, 246, 11, 0x9c5c40, 12);
+  treat(618, 244);
+  treat(623, 226);
+  [0xc8a0e8, 0xf0a0b8, 0xa0dcb0].forEach((c, i) => macaron(613 + i * 10, 223, 5, c));
   for (let x = 598; x < 640; x += 9) gumdrop(x, 308, CANDY_COLORS[(x * 5) % 6], 3);
 
   const g4 = gable(448, 58, 312, 66, 48, MINT, 51);
@@ -307,6 +350,9 @@ export function village() {
   peppermint(g4.cx, 217, 5);
   p.shade(M().rect(446, 260, 62, 4), SNOW, { R: 2, light: SUN, outline: INK });
   string(448, 266, 506, 266, 4);
+  lollipop(477, 312, 14, 5, 0x38a8e0);
+  cupcake(477, 199, 21, 0xf8d0e0, 21);
+  treat(477, 185);
 
   // --- Christmas tree on the square ---------------------------------------------------------
   const tx = 232, tb = 308;
@@ -329,10 +375,33 @@ export function village() {
     p.rect(x + (w >> 1) - 1, 313 - h, 2, h, b).rect(x + (w >> 1) - 3, 311 - h, 2, 2, b).rect(x + (w >> 1) + 1, 311 - h, 2, 2, b);
   }
 
+  // --- Dessert stand in the middle of the square -----------------------------------------------
+  const kx = 289, kw = 60, kb = 311;
+  p.shade(M().rect(kx + 2, kb - 40, 3, 40).rect(kx + kw - 5, kb - 40, 3, 40), WOOD, { R: 2, light: SUN, outline: INK });
+  p.fill(M().rect(kx + 5, kb - 34, kw - 10, 20), 0x5c2c3c);
+  [[8, 0xf490b8], [21, 0x98e0c8], [34, 0xf8d878], [47, 0xc8a0e8]].forEach(([dx, c], i) => cupcake(kx + dx + 3, kb - 15, 11, c, 40 + i));
+  block(M().rect(kx, kb - 15, kw, 15), PINK, 61, { R: 5 });
+  p.shade(M().rect(kx - 2, kb - 16, kw + 4, 3), SNOW, { R: 2, light: SUN, bias: 0.1, outline: INK });
+  [[11, 0xf0a0b8], [30, 0xa0dcb0], [49, 0xf8d878]].forEach(([dx, c]) => { // hearts on the counter
+    p.fill(M().ellipse(kx + dx - 1.6, kb - 8, 2.4).ellipse(kx + dx + 2, kb - 8, 2.4).poly([[kx + dx - 4, kb - 7], [kx + dx + 4.6, kb - 7], [kx + dx + 0.3, kb - 2.4]]), 0xfff4ec);
+    p.fill(M().ellipse(kx + dx - 1.2, kb - 7.6, 1.5).ellipse(kx + dx + 1.6, kb - 7.6, 1.5).poly([[kx + dx - 2.6, kb - 7], [kx + dx + 3.2, kb - 7], [kx + dx + 0.3, kb - 3.8]]), RED[4]);
+  });
+  p.fill(M().poly([[kx + 1, kb - 48], [kx + kw - 1, kb - 48], [kx + kw + 5, kb - 36], [kx - 5, kb - 36]]).grow(1), INK);
+  for (let y = kb - 48; y < kb - 33; y++) for (let x = kx - 5; x < kx + kw + 5; x++) {
+    const k = Math.min(1, (y - kb + 48) / 12), half = 29 + k * 6, u = (x + 0.5 - kx - 30) / half;
+    if (Math.abs(u) > 1) continue;
+    const band = Math.floor((u + 1) * 4.5), edge = ((u + 1) * 4.5) % 1;
+    if (y >= kb - 36 && (edge - 0.5) ** 2 * 12 > 3.2 - (y - kb + 36)) continue; // scalloped hem
+    p.set(x, y, mix(band % 2 ? 0xf490b8 : 0xfff4ec, 0x502040, k * 0.18));
+  }
+  cupcake(kx + 30, kb - 47, 24, 0xf490b8, 77);
+  lamps.push({ x: kx + 16, y: kb - 28, r: 30, c: 0xffc080, k: 0.9 }, { x: kx + 44, y: kb - 28, r: 30, c: 0xffc080, k: 0.9 }, { x: kx + 30, y: kb - 56, r: 24, c: 0xffc0a0, k: 0.7 }, { x: kx + 30, y: kb + 6, r: 40, c: 0xffb070, k: 0.5, floor: true });
+
   // --- Snowman by the square -------------------------------------------------------------------
   for (const [y, q] of [[306, 9], [294, 7], [284, 5.4]]) p.shade(M().ellipse(424, y, q, q * 0.95), SNOW, { R: q, light: SUN, bias: 0.05, outline: INK });
   p.rect(419, 275, 11, 2, INK).rect(421, 268, 7, 7, INK).rect(421, 273, 7, 2, RED[4]);
   p.rect(421, 283, 2, 2, INK).rect(426, 283, 2, 2, INK).line(424, 286, 418, 287, 0xf08030).line(424, 285, 420, 286, 0xf08030);
+  p.rect(418, 286, 2, 2, 0xf8a0b0).rect(428, 286, 2, 2, 0xf8a0b0);
   p.rect(418, 288, 12, 3, RED[4]).rect(427, 291, 3, 6, RED[3]).set(424, 295, INK);
   p.line(417, 294, 409, 288, WOOD[3]).line(431, 294, 439, 287, WOOD[3]);
 
@@ -353,7 +422,8 @@ export function village() {
   lamp(382, 316);
   lamp(517, 314);
   // Garland of lights across the square
-  string(282, 262, 379, 262, 13, 9);
+  string(282, 250, 319, 233, 5, 8);
+  string(319, 233, 379, 250, 7, 8);
 
   // --- Lighting pass --------------------------------------------------------------------------------
   const ambient = [0.2, 0.235, 0.46]; // moonlight
@@ -396,6 +466,14 @@ export function foreground() {
     for (let y = Math.round(top); y < H; y++) m.a[y * W + x] = 1;
   }
   p.shade(m, ramp([0x0c1030, 0x1c2454, 0x384888, 0x6078b4], 7), { R: 6, light: SUN, bias: -0.05, dither: 0.7 });
+  // Lollipops and gumdrops along the fence
+  for (const [x, R, c] of [[36, 8, 0xa83868], [605, 8, 0x3870a8]]) {
+    p.rect(x - 2, 330, 4, 26, 0x05040e).rect(x - 1, 330, 2, 26, 0x9ca8d8);
+    p.fill(new Mask(W, H).ellipse(x, 325, R + 1), 0x05040e);
+    p.fill(new Mask(W, H).ellipse(x, 325, R), (i, j) => (Math.floor(Math.atan2(j - 325, i - x) / 6.283 + Math.hypot(i - x, j - 325) / 4.2 + 9) % 2 ? c : 0xa8a8d0));
+  }
+  for (const [x, c] of [[4, 0x388858], [70, 0xb08838], [82, 0xa83868], [560, 0x7848a0], [572, 0x388858], [636, 0xb08838]])
+    p.shade(new Mask(W, H).ellipse(x, 351, 5, 5).rect(x - 5, 351, 10, 5), ramp([mix(c, 0x05040e, 0.6), c, mix(c, 0xffffff, 0.35)], 6), { R: 4, light: SUN, outline: 0x05040e });
   // Candy-cane fence posts
   for (const [x, h] of [[18, 26], [52, 23], [588, 23], [622, 26]]) {
     const y = 356, c = new Mask(W, H).stroke(curve([[x, y], [x, y - h], [x + 3, y - h - 6], [x + 9, y - h - 5], [x + 10, y - h + 1]], false), 2.6);

@@ -1,6 +1,6 @@
 // Santa in flight: jetpack on his back, snowball cannon in his hands. Faces left.
-import { Pix, Mask, curve, lerp, rng } from '../core/pix.js';
-import { INK, RED, SKIN, NOSE, FUR, STEEL, BRASS, LEATHER, BLACK } from './palette.js';
+import { Pix, Mask, curve, lerp, ramp, rng } from '../core/pix.js';
+import { INK, RED, SKIN, NOSE, FUR, BEARD, BEARD_LINE, STEEL, BRASS, LEATHER, BLACK } from './palette.js';
 
 export const HERO_W = 150, HERO_H = 140;
 /** Where flames leave the jetpack, and their direction, for the particle effects. */
@@ -9,7 +9,7 @@ export const HERO_JET_DIR = { x: 0.86, y: 0.51 };
 export const HERO_MUZZLE = { x: 8, y: 73 };
 
 const KEY = [-0.45, -0.75, 0.55]; // moonlight from above
-const FIRE = { dir: [0.6, 0.75], color: 0xff8a30, w: 3, k: 0.5, a: 0.85 };
+const FIRE = { dir: [0.6, 0.75], color: 0xffa040, w: 2, k: 0.5, a: 0.8 };
 
 export function santaHero() {
   const W = HERO_W, H = HERO_H, p = new Pix(W, H), M = () => new Mask(W, H);
@@ -21,7 +21,7 @@ export function santaHero() {
     for (let i = 0; i <= n; i++) m.ellipse(lerp(x0, x1, i / n), lerp(y0, y1, i / n), w + r() * 0.9, w + r() * 0.9);
     S(m, FUR, { R: w + 1, ...o });
   };
-  const lock = (pts, w, bias = 0) => S(M().stroke(curve(pts, false, 6), (t) => w * lerp(1, 0.1, t ** 1.5)), FUR, { R: w, bias, outline: 0x4a5488, rim: undefined });
+  const lock = (pts, w, bias = 0) => S(M().stroke(curve(pts, false, 6), (t) => w * lerp(1, 0.25, t ** 1.5)), BEARD, { R: w, bias, outline: BEARD_LINE, rim: undefined });
 
   // --- Far leg, trailing ------------------------------------------------------
   S(M().capsule(86, 94, 11, 104, 108, 9).capsule(104, 108, 9, 122, 104, 7), RED, { bias: -0.28, R: 9 });
@@ -79,6 +79,17 @@ export function santaHero() {
   p.path([[57, 79], [57, 85]], INK).path([[61, 78], [61, 86]], INK);
   S(M().poly([[56, 88], [61, 88], [64, 96], [58, 96]]), BLACK, { R: 3 });
 
+  // --- Knitted scarf, streaming behind him ---------------------------------------------
+  const knit = ramp([0x0c3c34, 0x1c6c50, 0x34a06c, 0x7cd498], 7);
+  const wool = (pts, w) => {
+    const m = M().stroke(curve(pts, false, 8), w);
+    S(m, knit, { R: 4, rim: undefined, tex: (x, y) => ((x + y) % 3 === 0 ? -0.1 : 0) });
+    p.fill(m, (x) => (Math.floor(x / 5) % 3 === 0 ? ((x) & 1 ? 0xf4ecd8 : 0xd8d0c4) : -1));
+  };
+  wool([[72, 48], [88, 40], [102, 42], [114, 34], [128, 34]], (t) => 3.6 + t * 1.2);
+  for (const y of [31, 34, 37]) p.line(131, y, 135, y - 1, 0xf4ecd8);
+  wool([[50, 60], [62, 60], [74, 52]], 4.6);
+
   // --- Head ---------------------------------------------------------------------
   // Hat tail streaming behind
   S(shape([[58, 8], [74, 10], [88, 18], [98, 17], [104, 22], [95, 28], [82, 28], [70, 26]]), RED, { R: 7, bias: -0.12 });
@@ -88,30 +99,32 @@ export function santaHero() {
   S(shape([[36, 26], [38, 13], [48, 5], [62, 5], [74, 13], [76, 28]]), RED, { R: 13, bias: -0.06 });
   // Beard behind the jaw, blown back by the wind
   for (let i = 0; i < 6; i++) lock([[64 - i * 2, 40 + i], [70 - i * 2, 50 + i * 2], [80 - i * 4, 57 + i * 3]], 6, -0.12);
-  const face = shape([[38, 26], [66, 28], [68, 44], [54, 52], [42, 48], [37, 40]]);
-  S(face, SKIN, { R: 12, bias: -0.02, rim: undefined });
-  p.fill(M().poly([[37, 27], [68, 29], [66, 38], [50, 37], [38, 35]]).and(face), SKIN[2]);
-  // Eyes and brows
-  for (const [x, w] of [[40, 5], [51, 7]]) {
-    p.rect(x - 1, 35, w + 2, 5, INK).rect(x, 36, w, 3, 0xf4faff).rect(x + 1, 36, 3, 3, 0x2c80d0).rect(x + 2, 36, 1, 3, 0x040814);
+  const face = shape([[36, 24], [66, 26], [68, 44], [54, 52], [41, 49], [35, 40]]);
+  S(face, SKIN, { R: 13, bias: 0.1, rim: undefined });
+  p.fill(M().poly([[34, 27], [68, 29], [67, 34], [36, 33]]).and(face), SKIN[4]);
+  // Rosy cheeks
+  p.shade(M().ellipse(57.5, 43, 5.4, 3.6).ellipse(36.5, 43, 2.6, 3).and(face), NOSE, { R: 5, light: KEY, bias: 0.16 });
+  // Friendly eyes under soft white brows
+  for (const [x, w] of [[40, 3], [50, 4]]) {
+    p.rect(x - 1, 35, w + 2, 1, 0x4a2430).rect(x, 36, w, 4, 0xfcfeff).rect(x, 36, 3, 4, 0x2c70b8).rect(x, 37, 2, 2, 0x0a1430).rect(x, 36, 1, 1, 0xffffff);
+    S(M().stroke(curve([[x - 2, 33], [x + 1, 31.4], [x + w + 2, 33]], false), 1.5), BEARD, { R: 2, bias: 0.1, rim: undefined, outline: undefined });
   }
-  S(M().poly([[37, 28], [47, 34], [47, 37], [37, 33]]), FUR, { R: 3, rim: undefined });
-  S(M().poly([[62, 28], [49, 34], [49, 37], [62, 34]]), FUR, { R: 3, rim: undefined });
-  S(M().ellipse(43, 42, 5.4, 4.6), NOSE, { R: 5, bias: 0.05, rim: undefined, outline: SKIN[0] });
-  p.rect(41, 39, 2, 1, 0xfff0d8);
-  // Beard and moustache
-  for (let i = 5; i >= 0; i--) lock([[42 + i * 4, 48], [44 + i * 4.6, 57], [50 + i * 6, 66 - i * 0.8]], 5.5, i > 3 ? -0.1 : 0.04);
-  p.fill(M().ellipse(47, 50, 4, 2.4), INK).rect(45, 49, 5, 2, 0xf4f0e0);
-  lock([[45, 46], [54, 47], [64, 53]], 4.4, 0.05);
-  lock([[44, 46], [39, 48], [35, 53]], 3.6, 0.1);
+  for (const [x, y] of [[57, 37], [58, 36], [58, 39]]) p.set(x, y, SKIN[3]);
+  S(M().ellipse(43, 43, 4.6, 4.2), NOSE, { R: 5, bias: 0.14, rim: undefined, outline: SKIN[2] });
+  p.rect(41, 40, 2, 2, 0xfff0e0);
+  // Beard, smile and a moustache with curled ends
+  for (let i = 5; i >= 0; i--) lock([[42 + i * 4, 49], [43 + i * 4.8, 57], [49 + i * 6, 65 - i * 0.8], [54 + i * 6, 65 - i]], 6, i > 3 ? -0.08 : 0.04);
+  p.fill(shape([[40, 50, 1], [47, 51], [55, 50, 1], [52, 56], [47, 57.5], [42, 55]]), 0x7c1c30).rect(43, 51, 9, 2, 0xfffcf4).rect(45, 55, 5, 2, 0xf07880);
+  lock([[45, 47], [53, 49.5], [60, 49], [64, 45]], 3.6, 0.08);
+  lock([[43, 47], [38, 49.5], [34, 48], [33, 45]], 3.2, 0.12);
   // Temple hair, brim and goggles
   lock([[67, 31], [70, 38], [74, 46]], 5, -0.05);
   fluff(37, 26, 75, 29, 4.8);
   S(M().poly([[36, 17], [76, 19], [76, 24], [36, 22]]), LEATHER, { R: 3, rim: undefined });
   for (const [x, w] of [[42, 6], [56, 7.5]]) {
     S(M().ellipse(x, 18, w, 6.5), BRASS, { R: 4, rim: undefined });
-    p.fill(M().ellipse(x, 18, w - 2.5, 4), (a, b) => (b < 17 ? 0x3a1238 : b < 20 ? 0xc83a2c : 0xffa040));
-    p.line(x - 2, 18, x + 1, 15, 0xffe8c8);
+    p.fill(M().ellipse(x, 18, w - 2.5, 4), (a, b) => (b < 17 ? 0x1c4c84 : b < 20 ? 0x3c90cc : 0x90d8f4));
+    p.line(x - 2, 18, x + 1, 15, 0xf4fdff);
   }
   return p;
 }
