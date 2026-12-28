@@ -75,7 +75,7 @@ export function crewBoat(g, S, t, b = { crew: [...S.saved], heroes: S.quest.hero
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, 240, 200);
   b.crew.forEach((n, i) => { const f = art.elves[n].cheer; sprite(g, f[(Math.floor(t / 7) + i) % 4], 92 + i * 24, 134); });
-  b.heroes.forEach((kind, i) => sprite(g, art[`${HEROES[kind].art}Jet`].cheer[(Math.floor(t / 14) + i) % 2], 30 + i * 36, 140, false, SANTA.cx, SANTA.foot));
+  b.heroes.forEach((kind, i) => sprite(g, art[`${HEROES[kind].art}Jet`].cheer[(Math.floor(t / 14) + i) % 2], 40 + i * 36, 140, false, SANTA.cx, SANTA.foot));
   g.drawImage(art.props.boat, 4, 2);
   if (b.mouse) sprite(g, art.mouse.walk[0], 206, 126);
 }

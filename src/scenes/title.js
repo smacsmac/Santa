@@ -3,7 +3,7 @@ import { drawText } from '../core/font.js';
 import { tr } from '../core/lang.js';
 import { saved } from '../core/save.js';
 import { Particles, glow } from '../core/fx.js';
-import { HERO_NOZZLES, HERO_JET_DIR, HERO_MUZZLE } from '../art/hero.js';
+import { HERO_NOZZLE, HERO_JET_DIR } from '../art/hero.js';
 
 const LOGO = { x: 74, y: 2 };
 const HOVER = { x: 464, y: 146 };
@@ -44,7 +44,7 @@ export class Title {
       for (let i = 0; i < 90; i++) this.fx.add({ kind: 'snow', x: 100 + Math.random() * 430, y: 100 + Math.random() * 46, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 3, r: 1 + (Math.random() * 2 | 0), life: 40 + Math.random() * 40 });
     }
     const s = this.santa();
-    if (s.visible) for (const n of HERO_NOZZLES) this.fx.jet(s.x + n.x, s.y + n.y, HERO_JET_DIR.x, HERO_JET_DIR.y, s.power);
+    if (s.visible && t % 3 === 0) this.fx.add({ kind: 'spark', x: s.x + HERO_NOZZLE.x + HERO_JET_DIR.x * 30, y: s.y + HERO_NOZZLE.y + HERO_JET_DIR.y * 30, vx: HERO_JET_DIR.x * (2 + Math.random() * 2), vy: HERO_JET_DIR.y * 2 + (Math.random() - 0.5) * 2, r: 1, life: 22 + Math.random() * 20 });
 
     if (this.picked) { if (++this.picked > 34) game.go(ITEMS[this.cursor].go, ITEMS[this.cursor].with); return; }
 
@@ -92,13 +92,13 @@ export class Title {
 
     const s = this.santa();
     if (s.visible) {
-      const nx = s.x + 124, ny = s.y + 98;
-      glow(g, nx, ny, 58, 0xff7820, 0.42 + 0.08 * Math.sin(t * 0.9));
-      this.fx.draw(g, ['fire', 'spark']);
-      g.drawImage(art.hero, s.x, s.y);
-      for (const n of HERO_NOZZLES) glow(g, s.x + n.x, s.y + n.y, 14, 0xffd070, 0.75);
-      // Frosty breath from the cannon
-      if (t % 5 === 0) this.fx.add({ kind: 'smoke', x: s.x + HERO_MUZZLE.x, y: s.y + HERO_MUZZLE.y, vx: -0.35 - Math.random() * 0.3, vy: 0.1, r: 1.6, life: 46, a: 0.4, color: '#b8dcff' });
+      const { hero } = art, nx = s.x + HERO_NOZZLE.x, ny = s.y + HERO_NOZZLE.y, f = hero.flames[s.power > 1.2 ? 1 : 0][Math.floor(t / 4) % 6];
+      glow(g, nx + HERO_JET_DIR.x * 22, ny + HERO_JET_DIR.y * 22, 58, 0xff7820, 0.5 + 0.1 * Math.sin(t * 0.9));
+      this.fx.draw(g, ['spark']);
+      g.drawImage(f.canvas, Math.round(nx - f.x), Math.round(ny - f.y));
+      g.drawImage(hero.frames[Math.floor(t / 9) % 6], s.x, s.y);
+      // Three stars keep him company
+      for (const [i, [x, y]] of [[142, 14], [156, 54], [150, 106]].entries()) if (Math.sin(t * 0.05 + i * 2) > -0.86) g.drawImage(hero.star, s.x + x, Math.round(s.y + y + Math.sin(t * 0.06 + i * 2.1) * 3));
     }
     this.fx.draw(g, ['snow', 'smoke']);
     if (t >= T_READY) this.drawMenu(g);

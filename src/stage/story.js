@@ -44,7 +44,7 @@ export const STORY = {
       S.dark = 0;
       return;
     }
-    Object.assign(p, { x: 106, y: 272, z: 15, pose: 'sit', manual: true, noShadow: true });
+    Object.assign(p, { x: 106, y: 272, z: 21, pose: 'sit', manual: true, noShadow: true });
     yield* wait(200);
     S.card = null;
     for (let i = 0; i < 50; i++) { S.dark = 1 - i / 50; yield; }
@@ -129,7 +129,8 @@ export const STORY = {
     S.left = VAULT;
     p.fuel = 100;
     S.hint(S.how('fly'), 240);
-    S.hint(tr('TOUCH DOWN TO RECHARGE'), 260);
+    S.hint(tr('LET GO FOR A MOMENT: IT FILLS UP!'), 260);
+    S.hint(tr('SHORT PUFFS FLY FURTHER!'), 240);
   },
   *boss(S) {
     const p = S.p, me = santa(S), w = S.boss;
@@ -298,6 +299,7 @@ export const STORY = {
     const her = voice(q);
     yield* say(S, her, 'THANK YOU! I KEPT THESE HIDDEN.');
     q.jet = true;
+    q.fuel = 100;
     q.pose = 'raise';
     q.saber = S.quest.colors.princess;
     if (q.saber === p.saber) q.saber = S.quest.colors.princess = p.saber === 7 ? 6 : 7;
@@ -305,7 +307,7 @@ export const STORY = {
     S.sound('ignite');
     S.shake(6);
     S.shout = { text: tr('THE PRINCESS JOINS YOU!'), t: 0, long: true };
-    for (let i = 0; i < 100; i++) { q.lit = p.lit = 50; if (i === 20) { S.sound('jet'); } if (i > 20 && i < 60) S.flame.jet(q.x - q.face * 13, q.y - 26, 0, 1, 0.6); yield; }
+    for (let i = 0; i < 100; i++) { q.lit = p.lit = 50; if (i === 20) { S.sound('jet'); } q.burn = i > 20 && i < 60 ? 0.7 : 0; yield; }
     q.pose = 'idle';
     yield* say(S, her, 'I JUMP HIGH. TRY TO KEEP UP!');
     yield* say(S, me, 'HO HO! THEN LET US FIND A BOAT.');
@@ -379,7 +381,7 @@ export const STORY = {
     if (two) { // she takes the short way up
       const x1 = two.x;
       S.sound('jump'); S.sound('jet');
-      for (let i = 0; i < 40; i++) { const k = i / 40; two.x = x1 + (b.x - 50 - x1) * k; two.y = LANE + 18 * k; two.z = 52 * k + Math.sin(k * Math.PI) * 90; two.anim = ['jet', i >> 2]; S.flame.jet(two.x - 13, two.y - two.z - 30, -0.2, 1, 0.7); yield; }
+      for (let i = 0; i < 40; i++) { const k = i / 40; two.x = x1 + (b.x - 50 - x1) * k; two.y = LANE + 18 * k; two.z = 52 * k + Math.sin(k * Math.PI) * 90; two.anim = ['jet', i >> 2]; two.burn = 1; yield; }
       S.sound('land');
       two.hidden = true;
       b.heroes.push(two.kind);

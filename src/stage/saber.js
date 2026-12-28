@@ -38,7 +38,7 @@ export function drawSaber(g, S, p, hx, hy, deg, tick) {
 }
 function trail(g, S, p, tick) {
   const down = p.stroke % 2, k = Math.min(1, tick / 9), e = 1 - (1 - k) ** 2, from = down ? 128 : -58, to = down ? -58 : 118, head = from + (to - from) * e, tail = from + (to - from) * Math.max(0, e - 0.75 + (tick > 9 ? (tick - 9) * 0.1 : 0));
-  const x = p.x + p.face * 7, y = p.y - p.z - 40, N = 14;
+  const x = p.x + p.face * 7, y = p.y - p.z - 34, N = 14;
   g.globalCompositeOperation = 'lighter';
   for (const [r0, r1, al] of [[24, 62, 0.4], [44, 61, 0.55]]) {
     for (let i = 0; i < N; i++) {

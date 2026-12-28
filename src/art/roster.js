@@ -1,7 +1,6 @@
 // Slanted portrait panels for the character select screen.
 import { Pix, Mask, curve, ramp, mix, bayer, clamp } from '../core/pix.js';
-import { santaPortrait, PORTRAIT_W, PORTRAIT_H } from './portrait.js';
-import { princessPortrait } from './princess.js';
+import { santaPortrait, princessPortrait, PORTRAIT_W, PORTRAIT_H } from './portrait.js';
 import { INK } from './palette.js';
 
 export const PANEL = { w: 97, h: 210, skew: 28 }; // horizontal pitch, height, lean

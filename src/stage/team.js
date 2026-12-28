@@ -1,7 +1,6 @@
 // Two heroes at once: the friend the computer plays, the ride back to the
 // other one after getting lost, and what a sabre does to whatever is in reach.
-import { sprite } from './draw.js';
-import { glow } from '../core/fx.js';
+import { sprite, exhaust } from './draw.js';
 import { SANTA } from '../art/santa.js';
 import { HEROES, FULL } from './player.js';
 
@@ -81,6 +80,7 @@ export function riding(S, h) {
   h.face = Math.sign(dx) || h.face;
   h.vx = h.vz = 0;
   h.thrust = h.jet && !bubble(h);
+  h.burn = h.thrust ? 1 : 0;
   h.pose = null;
   h.anim = [h.thrust ? 'fly' : 'apex', Math.floor(h.t / 4)];
   if (D > 26 || L.globe) return;
@@ -96,8 +96,8 @@ export function riding(S, h) {
 const bubble = (h) => h.globe.why === 'hearts' || !h.jet || !h.ai;
 /** A hero inside a snow globe, or simply on the way under their own steam. */
 export function drawRide(g, S, h) {
-  const { img } = h.frame(S), X = Math.round(h.x), Y = Math.round(h.y - h.z), round = bubble(h);
-  if (h.thrust) { S.flame.jet(h.x - h.face * 26, Y - 24, -h.face, 0.5, 0.6); glow(g, h.x - h.face * 24, Y - 24, 36, 0xff8030, 0.5); }
+  const { img, set, name, i } = h.frame(S), X = Math.round(h.x), Y = Math.round(h.y - h.z), round = bubble(h);
+  if (h.thrust) exhaust(g, S, set, name, i, X, Y, h.face, 2);
   if (round) { g.fillStyle = 'rgba(150,210,255,0.24)'; g.beginPath(); g.arc(X, Y - 36, 45, 0, 7); g.fill(); }
   sprite(g, img, X, Y, h.face < 0, SANTA.cx, SANTA.foot);
   if (!round) return;

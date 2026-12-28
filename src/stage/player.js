@@ -1,9 +1,8 @@
 // A hero under someone's control: walking, rolling, jumping, flying, fencing.
 // x runs along the level, z is height above the floor. Everybody walks on one
 // line, LANE pixels down the screen: left, right and up are all there is.
-import { sprite, spot } from './draw.js';
+import { sprite, spot, exhaust } from './draw.js';
 import { SANTA } from '../art/santa.js';
-import { glow } from '../core/fx.js';
 import { drawSaber } from './saber.js';
 
 export const LANE = 304, CEILING = 208, TURBO = 210, FULL = 5;
@@ -13,9 +12,13 @@ export const HEROES = {
   princess: { name: 'PRINCESS', jump: 8.3, art: 'princess' }, // springs almost half as high again
 };
 const GRAVITY = 0.36;
-// The jetpack is a quick burst: a full tank burns in a second and a half, and
-// fills up again in one second, but only with both boots on the ground.
-const BURN = 1.1, FILL = 1.7, SETTLE = 10;
+// The jetpack is alive: a full tank burns in a second and a half, and fills up
+// again in one second with both boots on the ground. Let go in mid-air and,
+// after a moment, it breathes in too; but every breath up there tires it, so
+// the tank holds a little less each time (`cap`) until they land. Holding on
+// gives under three seconds aloft, a good rhythm more than twice that, never for ever.
+const BURN = 1.1, FILL = 1.7, SETTLE = 10, BREATH = 1.2, PAUSE = 7, TIRE = 1;
+const KICK = 1, KICK_COST = 3; // an engine that has had its rest starts with a jolt
 const ROLL = 27, REST = 15; // ticks rolling, then ticks before the next one
 const SWING = 17; // ticks one stroke of the sabre takes
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -25,7 +28,7 @@ export class Player {
   constructor(x, kind = 'santa') {
     Object.assign(this, {
       kind, x, y: LANE, z: 0, vx: 0, vz: 0, face: 1, ground: GROUND, hearts: FULL, ache: 0, ctl: {},
-      jet: false, fuel: 0, turbo: 0, still: 0, thrust: false, flying: false, rising: false,
+      jet: false, fuel: 0, cap: 100, idle: 99, burn: 0, spark: 0, breathing: false, turbo: 0, still: 0, thrust: false, flying: false, rising: false,
       saber: null, swing: 0, stroke: 0, lit: 0, blade: 0,
       inv: 0, stun: 0, hold: 0, mute: 0, muted: 0, squat: 0, soft: 0, buffer: 0, coyote: 0, step: 0, roll: 0, way: 1, rest: 0, want: 0, leap: 0, pose: null, t: 0,
     });
@@ -44,7 +47,7 @@ export class Player {
     if (this.inv > 0) this.inv--;
     if (this.soft > 0) this.soft--;
     if (this.rest > 0) this.rest--;
-    if (this.turbo > 0) { this.turbo--; this.fuel = 100; if (this.t % 5 === 0) S.twinkle(this.x + (Math.random() - 0.5) * 36, this.y - this.z - Math.random() * 60); }
+    if (this.turbo > 0) { this.turbo--; this.fuel = this.cap = 100; if (this.t % 5 === 0) S.twinkle(this.x + (Math.random() - 0.5) * 36, this.y - this.z - Math.random() * 60); }
     if (this.stun > 0) { this.stun--; c = { x: 0 }; }
     // Back from a fall: a moment to catch their breath, and a direction that is
     // still held down from before does not count until it is pressed again
@@ -97,7 +100,7 @@ export class Player {
       else {
         this.z = g.z;
         if (!g.move && !S.danger(this)) this.safe = { x: g.floor ? this.x : clamp(this.x, g.x + Math.min(30, g.w / 2), g.x + g.w - Math.min(30, g.w / 2)), z: this.z, ground: g };
-        if (this.jet && ++this.still > SETTLE) this.fuel = Math.min(100, this.fuel + FILL);
+        if (this.jet && ++this.still > SETTLE) { this.cap = 100; this.fuel = Math.min(100, this.fuel + FILL); }
       }
     }
     if (!this.ground) this.still = 0;
@@ -106,10 +109,13 @@ export class Player {
     // Knees bend for a moment, then up they go
     if (this.squat) { if (--this.squat === 0) { this.vz = HEROES[this.kind].jump; this.ground = null; this.coyote = 0; this.rising = true; S.sound('jump'); S.dust(this.x, this.y - this.z, 4); } } else if (this.buffer && this.coyote) { this.squat = 4; this.buffer = 0; }
 
-    this.thrust = false;
+    this.thrust = this.breathing = false;
     if (!this.ground && !this.squat) this.fly(S, c);
+    this.fade();
     this.pose4();
   }
+  /** The flame grows and shrinks a little behind the button. */
+  fade() { this.burn += clamp((this.thrust ? 1 : 0) - this.burn, -0.2, 0.34); if (this.spark > 0) this.spark--; }
   fly(S, c) {
     const z0 = this.z;
     if (this.rising && !c.jump && this.vz > 2.8 && !this.leap) this.vz = 2.8; // short tap, short hop
@@ -117,11 +123,26 @@ export class Player {
     if (this.jet && c.jump && this.vz < 1.6) this.flying = true;
     if (this.jet && c.jump && this.flying) {
       if (this.fuel > 0) {
+        if (this.idle >= PAUSE && this.fuel > 8) { // whoomph
+          this.vz = this.vz < 0 ? this.vz * 0.6 + KICK : this.vz + 0.4;
+          if (!this.turbo) this.fuel -= KICK_COST;
+          this.spark = 11;
+          S.sound('puff');
+          S.puff(this.x - this.face * 16, this.y - this.z - 6, 3);
+        }
+        this.idle = 0;
         this.thrust = true;
         this.roll = 0;
         if (!this.turbo) this.fuel = Math.max(0, this.fuel - BURN);
         this.vz = Math.min(this.vz + (this.vz < 0 ? 1.05 : 0.64), Math.max(3.3, this.vz));
-      } else if (this.t % 7 === 0) S.puff(this.x - this.face * 14, this.y - this.z - 30, 2);
+      } else if (this.t % 7 === 0) S.puff(this.x - this.face * 16, this.y - this.z - 10, 2);
+    }
+    if (!this.thrust) this.idle++;
+    if (this.jet && !c.jump && this.idle > PAUSE && this.fuel < this.cap) {
+      const sip = Math.min(BREATH, this.cap - this.fuel);
+      this.fuel += sip;
+      this.cap = Math.max(0, this.cap - sip * TIRE);
+      this.breathing = true;
     }
     this.vz = Math.max(this.vz - GRAVITY, -7.4);
     this.z += this.vz;
@@ -151,16 +172,16 @@ export class Player {
     let name = 'idle', f = this.t / 9;
     if (this.stun > 0) name = 'hurt';
     else if (this.leap > 0 && !this.ground && this.vz > -5.4) { name = 'roll'; f = 800 - this.t * 0.36; } else if (this.swing) { name = this.stroke % 2 ? 'cut' : 'lift'; f = Math.min(3, (SWING - this.swing) / 3.4); } else if (this.roll) { name = 'roll'; f = ((ROLL - this.roll) * 8 * 1.5) / ROLL; } else if (this.squat) { name = 'crouch'; f = this.squat > 2 ? 0 : 1; } else if (!this.ground) {
-      if (this.thrust) { name = 'jet'; f = this.t / 4; } else if (this.vz > 1.2) { name = 'rise'; f = this.vz > 4 ? 0 : 1; } else if (this.vz > -1.8) name = 'apex'; else { name = 'fall'; f = this.vz > -4.6 ? 0 : 1; }
+      if (this.thrust || (this.burn > 0.3 && this.vz > -2)) { name = v > 2.1 && Math.sign(this.vx) === this.face ? 'dash' : 'jet'; f = this.t / 4; } else if (this.vz > 1.2) { name = 'rise'; f = this.vz > 4 ? 0 : 1; } else if (this.vz > -1.8) name = 'apex'; else { name = 'fall'; f = this.vz > -4.6 ? 0 : 1; }
     } else if (this.soft) { name = 'crouch'; f = this.soft > 4 ? 1 : 0; } else if (v > 1.9) { name = 'run'; this.step += v / 6.4; f = this.step; } else if (v > 0.25) { name = 'walk'; this.step += v / 4.6; f = this.step; }
     if (this.roll === 1 && !this.stun) f = this.t / 3;
     if (this.pose) { name = this.pose; f = this.t / (name === 'sit' ? 14 : name === 'cheer' ? 12 : 5); }
     this.anim = [name, Math.floor(f)];
   }
-  /** The frame to show: { img, hand: [x, y, blade angle] } */
+  /** The frame to show: { img, hand: [x, y, blade angle], and where it came from } */
   frame(S) {
     const set = S.art[HEROES[this.kind].art + (this.jet ? 'Jet' : '')], name = set[this.anim?.[0]] ? this.anim[0] : 'idle', list = set[name], n = list.length, i = (((this.anim?.[1] ?? 0) % n) + n) % n;
-    return { img: list[i], hand: set.hands[name]?.[i] };
+    return { img: list[i], hand: set.hands[name]?.[i], set, name, i };
   }
   draw(g, S) {
     if (!this.hidden) this.paint(g, S);
@@ -168,9 +189,12 @@ export class Player {
   paint(g, S) {
     const below = S.support(this.x, 999, -999, this.z), Y = this.y - this.z;
     if (below && !this.noShadow) spot(g, this.x, this.y - below.z, 34, 0.42 - Math.min(0.26, (this.z - below.z) / 500));
-    if (this.jet && this.thrust) { S.flame.jet(this.x - this.face * 13, Y - 30, -this.face * 0.22, 1, 0.72); S.flame.jet(this.x - this.face * 17, Y - 31, -this.face * 0.22, 1, 0.62); glow(g, this.x - this.face * 14, Y - 18, 40, 0xff8030, 0.6); }
     if (!this.second) S.flame.draw(g);
-    const { img, hand } = this.frame(S);
+    const { img, hand, set, name, i } = this.frame(S);
+    if (this.jet && this.burn > 0.12) { // it splutters when the tank runs low
+      exhaust(g, S, set, name, i, this.x, Y, this.face, this.burn * 2.2 - 0.2 + (this.spark ? 1 : 0) - (this.fuel < 16 && this.t % 8 < 3 ? 1.6 : 0));
+      if (this.t % 3 === 0) S.flame.add({ kind: 'spark', x: this.x - this.face * 16 + (Math.random() - 0.5) * 8, y: Y + 10, vx: -this.face * Math.random() * 1.4, vy: 1.4 + Math.random() * 2, r: 0.8, life: 16 + Math.random() * 14 });
+    }
     if (this.inv > 0 && this.stun <= 0 && !this.leap && this.t % 8 < 4) g.globalAlpha = 0.35; // safe for a moment after a knock
     sprite(g, img, this.x, Y, this.face < 0, SANTA.cx, SANTA.foot);
     if (this.saber !== null && hand) drawSaber(g, S, this, this.x + (hand[0] - SANTA.cx) * this.face, Y + hand[1] - SANTA.foot, hand[2], SWING - this.swing);

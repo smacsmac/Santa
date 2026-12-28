@@ -1,6 +1,8 @@
 // Little drawing helpers shared by everything in a level.
 import { shadow } from '../art/props.js';
 import { text } from '../core/font.js';
+import { glow } from '../core/fx.js';
+import { SANTA, FLAMES } from '../art/santa.js';
 
 /** Draw a sprite with its anchor (ox, oy) at x, y; mirrored on request. */
 export function sprite(g, img, x, y, flip = false, ox = img.width / 2, oy = img.height) {
@@ -18,6 +20,17 @@ export function turned(g, img, x, y, a) {
   g.rotate(a);
   g.drawImage(img, -img.width / 2, -img.height / 2);
   g.restore();
+}
+/**
+ * The flame under a rocket. set: a hero's frames; name, i: the one being shown
+ * at x, y (their feet); size 0 to 3.
+ */
+export function exhaust(g, S, set, name, i, x, y, face, size, t = S.t) {
+  const at = set.tails[name]?.[i];
+  if (!at || size < 0) return;
+  const { flames } = S.art, list = flames[Math.min(flames.length - 1, Math.round(size))], f = list[Math.max(0, Math.min(list.length - 1, Math.round(at[2] / FLAMES.step) + 2))][Math.floor(t / 3) % 4], X = x + (at[0] - SANTA.cx) * face, Y = y + at[1] - SANTA.foot;
+  glow(g, X - face * at[2] * 0.2, Y + 12, 24 + Math.round(size) * 8, 0xff8030, 0.5);
+  sprite(g, f.canvas, X, Y, face < 0, f.x, f.y);
 }
 /** Contact shadow. */
 export function spot(g, x, y, w, a = 0.4) {

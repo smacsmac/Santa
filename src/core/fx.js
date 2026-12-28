@@ -1,4 +1,4 @@
-// Moving things shared by the scenes: snow, jet flames, smoke, soft light.
+// Moving things shared by the scenes: snow, sparks, smoke, soft light.
 import { css } from './pix.js';
 
 /** Soft round light, for additive drawing. */
@@ -55,18 +55,10 @@ export class Snow {
 
 const FLAME = ['#ffffff', '#fff8b8', '#ffe050', '#ffb020', '#f87018', '#d83018', '#801828', '#40183c'];
 
-/** Pixel particles: flames, sparks and smoke. */
+/** Pixel particles: fire, sparks and smoke. */
 export class Particles {
   constructor() { this.list = []; }
   add(p) { if (this.list.length < 500) this.list.push({ vx: 0, vy: 0, age: 0, life: 30, r: 3, kind: 'fire', ...p }); }
-  /** Jet exhaust from a nozzle, blowing along (dx, dy). */
-  jet(x, y, dx, dy, power = 1) {
-    for (let i = 0; i < 3; i++) {
-      const s = (2.4 + Math.random() * 2.2) * power, j = (Math.random() - 0.5) * 0.7;
-      this.add({ x: x + (Math.random() - 0.5) * 5, y: y + (Math.random() - 0.5) * 4, vx: dx * s + j * dy, vy: dy * s - j * dx, r: 5.2 * power + Math.random() * 1.6, life: 11 + Math.random() * 9 });
-    }
-    if (Math.random() < 0.3) this.add({ x, y, vx: dx * 3.4 + (Math.random() - 0.5) * 1.6, vy: dy * 3.4 + (Math.random() - 0.5) * 1.6, r: 0.8, life: 22 + Math.random() * 22, kind: 'spark' });
-  }
   update() {
     for (const p of this.list) {
       p.age++;

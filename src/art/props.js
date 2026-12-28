@@ -1,7 +1,8 @@
 // Things you can pick up, break, stand on or dodge.
-import { Pix, Mask, curve, ramp, mix, noise, rng, bayer, clamp } from '../core/pix.js';
+import { ramp, mix, noise, rng, clamp } from '../core/pix.js';
 import { studio, tone } from './kit.js';
-import { INK, RED, FUR, STEEL, BRASS, LEATHER, BLACK, SKIN } from './palette.js';
+import { pen, rocket } from './chibi.js';
+import { INK, FUR, STEEL, BRASS } from './palette.js';
 
 const WOOD = ramp([0x2c1810, 0x5c3820, 0x94602f, 0xc48c4c, 0xe8bc7c], 8);
 const ICE = ramp([0x3c6cac, 0x6cb0e0, 0xa8e0f8, 0xe8fcff, 0xffffff], 7);
@@ -74,16 +75,7 @@ export function buildProps() {
   });
   A.button = [0, 4].map((dn) => one(30, 16, ({ M, S }) => { S(M().ellipse(15, 6 + dn, 9, 4).rect(6, 6 + dn, 18, 6 - dn), tone(0xe83848), { R: 4 }); S(M().ellipse(15, 12, 13, 3), STEEL, { R: 3, bias: -0.1 }); }));
   A.key = one(20, 12, ({ p, M, S }) => { S(M().ellipse(5, 6, 4).sub(M().ellipse(5, 6, 1.6)).rect(8, 5, 10, 2).rect(14, 7, 2, 3).rect(17, 7, 1, 2), BRASS, { R: 2 }); });
-  A.pack = one(48, 58, ({ p, M, S }) => { // the jetpack itself
-    for (const [x, b] of [[31, -0.12], [16, 0]]) {
-      S(M().poly([[x - 6, 44], [x + 6, 44], [x + 8, 54], [x - 8, 54]]), BLACK, { bias: b + 0.05 });
-      S(M().rect(x - 8, 17, 16, 28).ellipse(x, 17, 8, 5).ellipse(x, 45, 8, 3), STEEL, { R: 8, bias: b });
-      S(M().poly([[x - 8, 16], [x, 2], [x + 8, 16]]), RED, { R: 5, bias: b });
-      for (const y of [22, 38]) S(M().rect(x - 8, y, 16, 3), BRASS, { R: 3, bias: b }); p.rect(x - 5, 27, 2, 9, 0xffffff);
-    }
-    S(M().rect(13, 27, 21, 8), LEATHER, { R: 3 }); S(M().ellipse(23.5, 31, 5), BRASS, { R: 3 }); p.fill(M().ellipse(23.5, 31, 3), 0xfff8e0).line(23, 31, 25, 28, 0xd02030); // straps and fuel dial
-    S(M().poly([[8, 30], [1, 40], [6, 44], [10, 38]]), RED, { R: 3 }); S(M().poly([[39, 30], [46, 40], [41, 44], [37, 38]]), RED, { R: 3, bias: -0.1 });
-  });
+  { const q = pen(48, 62); rocket(q, [24, 54], [24, 4], 14); A.pack = q.p.canvas(); } // the jetpack itself: a little rocket
   A.stamper = one(76, 220, ({ p, M, S }) => { // great candy press hanging from the ceiling
     S(M().rect(30, 0, 16, 180), STEEL, { R: 7, bias: -0.1 });
     for (let y = 6; y < 170; y += 16) p.rect(30, y, 16, 3, 0xe03848);

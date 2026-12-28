@@ -1,6 +1,6 @@
 // Everything the levels need, painted in a background thread while the player
 // is still in the menus. Where workers are not allowed, it is painted on demand.
-import { santaFrames } from './santa.js';
+import { santaFrames, flameFrames } from './santa.js';
 import { penguinSet, crabSet, fishSet, elfSet, mouseSet } from './foes.js';
 import { buildProps } from './props.js';
 import { placeSteps } from './places.js';
@@ -9,7 +9,7 @@ import { princessFrames } from './princess.js';
 import { buildLevelSamples } from '../audio/samples.js';
 
 export const steps = [
-  (a) => { a.santa = santaFrames(false); },
+  (a) => { a.santa = santaFrames(false); a.flames = flameFrames(); },
   (a) => { a.santaJet = santaFrames(true); },
   (a) => { a.princess = princessFrames(false); a.princessJet = princessFrames(true); },
   (a) => { for (const g of ['guard', 'spike', 'thrower', 'flyer', 'beach', 'digger']) a[g] = penguinSet(g); a.warden = penguinSet('warden', 2.7); },

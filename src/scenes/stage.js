@@ -168,7 +168,7 @@ export class Stage {
     this.p = this.script ? this.team[0] : this.lead;
     const { p } = this;
     this.things = this.things.filter((q) => !q.gone);
-    this.game.sound.loop('burn', this.team.some((h) => h.thrust) ? 0.8 : 0);
+    this.game.sound.loop('burn', Math.max(...this.team.map((h) => (h.jet ? h.burn : 0))) * 0.8);
     this.game.sound.loop('hum', this.team.some((h) => h.blade > 0.5) ? 0.6 : 0);
     if (this.follow) this.scamper(this.follow);
     this.fx.update();

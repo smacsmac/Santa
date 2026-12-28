@@ -28,7 +28,7 @@ Santa s'évade de la prison des manchots, retrouve son jetpack, traverse une fen
 - **Culbute** : elle passe sous les herses et les boules de neige lancées tout droit, et renverse les manchots. Sauter pendant une culbute donne de l'élan.
 - **Caisses** : sauter dessus (ou rouler dedans) les casse, le fruit rend un cœur. **50 bonbons** en rendent un aussi.
 - **Manchots** : on les évite, on leur saute sur la tête ou on les renverse. Avec un casque pointu, seule la culbute marche ; les crabes, eux, pincent quand on roule.
-- **Jetpack** : le réservoir se vide en une seconde et demie de vol et se recharge en une seconde, mais seulement les pieds au sol.
+- **Jetpack** : le réservoir se vide en une seconde et demie de vol et se recharge en une seconde les pieds au sol. En l'air aussi, il reprend son souffle dès qu'on lâche le bouton un instant, mais chaque fois un peu moins (la barre raccourcit jusqu'au prochain atterrissage). Avec le bon rythme, on reste en l'air deux fois plus longtemps. Pendant la grande traversée du ciel, monter consomme et plonger remplit.
 - **Chocolat chaud** : quelques secondes de vol illimité.
 - **5 elfes** sont en cage : un bouton rouge ouvre chaque cage. Ils attendent Santa sur le bateau.
 - **Sabre laser** : neuf couleurs au choix. Il coupe les lianes, allume les cristaux, brise les statues, renverse les manchots et renvoie les boules de neige.

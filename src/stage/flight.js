@@ -1,5 +1,5 @@
 // Out of the window and over the island: the heroes fly freely, the world scrolls.
-import { sprite, turned } from './draw.js';
+import { sprite, turned, exhaust } from './draw.js';
 import { glow, Particles } from '../core/fx.js';
 import { tile } from './scenery.js';
 import { SANTA } from '../art/santa.js';
@@ -13,7 +13,7 @@ export class Flight {
   constructor(S) {
     this.S = S;
     this.t = 0;
-    this.fliers = S.team.map((h, i) => ({ h, x: 120 - i * 50, y: 150 + i * 60, vx: 3, vy: -1, inv: 90, spin: 0, cool: 0, down: 0 }));
+    this.fliers = S.team.map((h, i) => ({ h, x: 120 - i * 50, y: 150 + i * 60, vx: 3, vy: -1, inv: 90, spin: 0, cool: 0, down: 0, throttle: 0.6, dry: false }));
     this.p = this.fliers[0]; // whoever the thing being updated is closest to
     this.list = [];
     this.fx = new Particles();
@@ -31,6 +31,7 @@ export class Flight {
     S.say(this, tr('WHAT? IT IS SUMMER HERE!'), 130);
     yield* rest(110);
     S.hint(S.how('soar'), 150);
+    S.hint(tr('DIVE TO FILL THE TANK!'), 190);
     S.hint(S.how('roll'), 170);
     yield* sweets(12, 150, 50);
     // Over the palms
@@ -99,22 +100,28 @@ export class Flight {
       const l = this.fliers.find((q) => q !== p); p.x += (l.x - 46 - p.x) * 0.05; p.y += (l.y + 6 - p.y) * 0.05;
       return;
     }
-    // No ground to rest on up here: the cups matter. An empty tank means sinking
-    if (!this.landing && !h.ai) h.fuel = Math.max(0, h.fuel - 0.1);
     // Barrel roll: untouchable for half a second, and it knocks penguins away
     if (p.cool > 0) p.cool--;
     if ((c.roll || c.slash) && !p.cool && !S.lost && !this.landing) { p.spin = 30; p.cool = 70; S.sound(h.saber !== null && c.slash ? 'swing' : 'tumble'); }
     if (p.spin > 0) p.spin--;
-    const dry = h.fuel <= 0, up = c.jump ? -1 : c.y ?? 0;
+    // Climbing drinks fuel, diving gives it back: up and down like a swallow.
+    // Run dry and the engine coughs; they glide until it has caught its breath
+    const up = c.jump ? -1 : c.y ?? 0;
+    h.cap = 100;
+    if (!this.landing && !h.ai) h.fuel = clamp(h.fuel + (p.dry ? 0.8 : up < -0.2 ? up * 0.62 : up > 0.2 ? up * 1.1 : -0.05), 0, 100);
+    h.breathing = !this.landing && !h.ai && h.fuel < 100 && (p.dry || up > 0.2);
+    if (!p.dry && h.fuel <= 0) { p.dry = true; S.sound('deny'); S.puffAt(this.fx, p.x - 26, p.y + 10, 4); } else if (p.dry && h.fuel >= 26) { p.dry = false; p.vy = Math.min(p.vy, -1.6); S.sound('puff'); }
+    const { dry } = p;
     p.vx += clamp((c.x ?? 0) * 3 - p.vx, -0.3, 0.3);
-    p.vy += clamp((dry ? Math.max(0.6, up) : up) * 2.9 + (S.lost ? 3 : 0) - p.vy, -0.3, 0.3);
+    p.vy += clamp((dry ? Math.max(0.6, up) : up) * (dry ? 1.7 : 2.9) + (S.lost ? 3 : 0) - p.vy, -0.3, 0.3);
     if (this.landing) { p.vy += 0.4; if (t % 9 < 4) S.puffAt(this.fx, p.x - 26, p.y, 2); }
     p.x = clamp(p.x + p.vx, 50, 560);
     p.y = Math.max(46, p.y + p.vy);
     const floor = this.landing || S.lost ? 460 : WATER - 14;
     if (p.y > floor) { p.y = floor; if (!this.landing && !S.lost) { p.vy = -6; S.sound('splash'); for (let i = 0; i < 16; i++) this.fx.add({ kind: 'snow', x: p.x + (Math.random() - 0.5) * 40, y: WATER, vx: (Math.random() - 0.5) * 4, vy: -2 - Math.random() * 3, r: 2, life: 40 }); if (dry) { h.fuel = 45; this.hit(p, true); } } }
-    const power = dry ? 0 : 0.75 + (c.x > 0 ? 0.2 : 0);
-    if (power && t % 2 === 0) this.fx.jet(p.x - 12, p.y - 5, -1.5, 0.55, power);
+    p.throttle += clamp((dry || this.landing ? 0 : up < -0.2 ? 1 : up > 0.2 ? 0.3 : c.x > 0 ? 0.85 : 0.62) - p.throttle, -0.06, 0.1);
+    if (!dry && t % 3 === 0) this.fx.add({ kind: 'spark', x: p.x - 52, y: p.y + 18, vx: -2.4 - Math.random() * 2, vy: 0.6 + Math.random(), r: 0.8, life: 18 + Math.random() * 14 });
+    if (dry && t % 8 === 0) S.puffAt(this.fx, p.x - 30, p.y + 10, 1);
   }
   /** One thing in the air meets one hero. */
   touch(o, p) {
@@ -154,14 +161,13 @@ export class Flight {
       if (o.kind === 'candy') sprite(g, art.props.candy[Math.floor(o.t / 6) % 6], o.x, o.y + 9);
       else if (o.kind === 'cocoa') { glow(g, o.x, o.y, 30, 0xffa040, 0.45); sprite(g, art.props.cocoa[Math.floor(o.t / 9) % 4], o.x, o.y + 15); } else if (o.kind === 'palm') { const q = art.palms[o.i]; g.drawImage(q.canvas, Math.round(o.x - q.ax), Math.round(o.y - 62)); for (let y = Math.round(o.y - 62) + q.canvas.height - 6; y < 360; y += 27) g.drawImage(q.canvas, q.ax - 12, q.canvas.height - 33, 24, 27, Math.round(o.x) - 12, y, 24, 27); } else if (o.kind === 'bird') { const f = art.flyer; if (o.out) turned(g, f.dizzy[Math.floor(o.t / 5) % 4], o.x, o.y, o.t * 0.2); else sprite(g, f.fly[Math.floor(o.t / 3) % 4], o.x, o.y + 27, true); } else if (o.kind === 'fish') turned(g, art.fish.walk[Math.floor(o.t / 5) % 2], o.x, o.y, clamp(o.vy * 0.14, -1.2, 1.2)); else if (o.kind === 'balloon') { sprite(g, art.props.balloon, o.x, o.y + 14); if (o.out) turned(g, art.guard.dizzy[0], o.x, o.y + 34, o.t * 0.2); else sprite(g, art.guard.jump[0], o.x, o.y + 62, true); }
     }
-    for (const p of this.fliers) if (!p.down) glow(g, p.x - 18, p.y - 2, 36, 0xff8030, 0.5);
     this.fx.draw(g);
     for (const p of [...this.fliers].reverse()) {
       const set = art[`${HEROES[p.h.kind].art}Jet`], pose = p.hurt > 0 || S.lost ? set.hurt[0] : this.landing ? set.fall[1] : set.fly[Math.floor(t / 4) % 4];
       if (p.down) { g.fillStyle = 'rgba(150,210,255,0.3)'; g.beginPath(); g.arc(p.x, p.y, 44, 0, 7); g.fill(); sprite(g, set.apex[0], p.x, p.y + 36, false, SANTA.cx, SANTA.foot); g.strokeStyle = '#e8f8ff'; g.lineWidth = 2; g.beginPath(); g.arc(p.x, p.y, 44, 0, 7); g.stroke(); continue; }
       if (p.inv > 0 && !(p.hurt > 0) && t % 8 < 4) g.globalAlpha = 0.35;
       if (p.spin > 0) sprite(g, set.roll[Math.floor((30 - p.spin) * 0.55) % 8], p.x - 4, p.y + 16, false, SANTA.cx, SANTA.foot);
-      else sprite(g, pose, p.x - 4, p.y + 40, false, SANTA.cx, SANTA.foot);
+      else { if (pose !== set.hurt[0] && p.throttle > 0.14) exhaust(g, S, set, this.landing ? 'fall' : 'fly', this.landing ? 1 : Math.floor(t / 4) % 4, p.x - 4, p.y + 40, 1, p.throttle * 3, t); sprite(g, pose, p.x - 4, p.y + 40, false, SANTA.cx, SANTA.foot); }
       g.globalAlpha = 1;
     }
   }

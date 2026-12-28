@@ -95,7 +95,7 @@ export class Select {
         drawText(g, '?', x + 63, y + 92, { size: 2, style: on ? 'gold' : 'dim' });
         g.drawImage(panels.lock, x + 42, y + 176);
       }
-      if (on && open(i)) this.glint(g, x + (i ? 63 : 86), y + (i ? 22 : 40));
+      if (on && open(i)) this.glint(g, x + (i ? 62 : 49), y + 44);
       if (on && c.ready && c.ready < 44) { g.globalAlpha = c.ready < 8 ? 0.9 : (Math.floor(c.ready / 5) % 2) * 0.28; g.drawImage(panels.white, x, y); g.globalAlpha = 1; }
       // The chosen frame blinks through hot colours; the second player's through cool ones
       const b = Math.floor(t / (here.some((q) => q.ready) ? 3 : 7)) % 4, set = c === cursors[1] || (here.length > 1 && t % 28 < 14) ? panels.borders.cool : panels.borders.blink;
@@ -112,7 +112,7 @@ export class Select {
     drawText(g, tr(touch ? 'BACK' : 'ESC: BACK'), 14, 346, { align: 'left', style: 'dim' });
     if (saved().princess) drawText(g, tr(touch ? 'TOUCH THE SABRE: COLOUR' : 'UP / DOWN: SABRE COLOUR'), 626, 346, { align: 'right', style: 'dim' });
   }
-  /** Light catching goggles and jewels every few seconds. */
+  /** Light catching the star and the jewel every few seconds. */
   glint(g, gx, gy) {
     const s = (this.t + 60) % 170;
     if (s > 22) return;

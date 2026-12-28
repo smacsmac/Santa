@@ -4,6 +4,7 @@ import { sprite, spot } from './draw.js';
 import { glow } from '../core/fx.js';
 import { hilt } from './saber.js';
 import { LANE } from './player.js';
+import { SANTA } from '../art/santa.js';
 
 /** Flickering light on the wall. */
 function flame(g, S, x, y, k = 1) {
@@ -98,7 +99,7 @@ export const cell = (x) => ({
   update() { this.t++; },
   draw(g, S) {
     const set = S.art.princess, list = set[this.pose] ?? set.idle;
-    if (this.shut !== 'empty') { spot(g, x, 284, 34, 0.4); sprite(g, list[Math.floor(this.t / 14) % list.length], x, 284, this.face < 0, 48, 100); }
+    if (this.shut !== 'empty') { spot(g, x, 284, 34, 0.4); sprite(g, list[Math.floor(this.t / 14) % list.length], x, 284, this.face < 0, SANTA.cx, SANTA.foot); }
     if (this.lift < 166) { // the gate slides up into the arch
       const img = S.art.props.jail, cut = Math.max(0, Math.round(this.lift) - 4);
       g.drawImage(img, 0, cut, img.width, img.height - cut, x - 65, 292 - img.height - Math.round(this.lift) + cut, img.width, img.height - cut);

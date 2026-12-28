@@ -1,8 +1,9 @@
 // Scenery for the prologue: the frozen prison, the toy works and the island.
 // Rooms are painted in daylight colours, then lit lamp by lamp.
-import { Pix, Mask, curve, ramp, mix, noise, fbm, rng, bayer, clamp, lerp } from '../core/pix.js';
+import { Pix, Mask, curve, ramp, mix, noise, fbm, rng, bayer, clamp } from '../core/pix.js';
 import { studio, tone } from './kit.js';
-import { INK, RED, FUR, STEEL, BRASS, SKIN, BEARD } from './palette.js';
+import { pen, santaHead } from './chibi.js';
+import { INK, FUR, STEEL, BRASS } from './palette.js';
 
 export const VH = 360, FLOOR = 262, FRONT = 344, ROOM = 480;
 const LIGHT = [-0.35, -0.8, 0.5];
@@ -68,8 +69,9 @@ export function room(w, ambient) {
       S(M().rect(x - 17, y, 34, 44), tone(0xd8c090), { R: 2, bias: 0.05 });
       p.rect(x - 12, y + 4, 24, 5, 0x7c2020);
       for (let i = 0; i < 5; i++) p.rect(x - 10 + i * 4, y + 5, 2, 3, 0xd8c090);
-      p.fill(M().ellipse(x, y + 25, 8, 9), 0xf4f4f8).fill(M().ellipse(x, y + 21, 5.4, 4.4), 0xf0b080).fill(M().poly([[x - 8, y + 18], [x + 2, y + 10], [x + 8, y + 18]]), 0xc83030).rect(x - 8, y + 17, 17, 3, 0xf4f4f8);
-      p.rect(x - 3, y + 21, 2, 1, INK).rect(x + 2, y + 21, 2, 1, INK).rect(x - 1, y + 23, 3, 2, 0xe07060).rect(x - 11, y + 37, 22, 2, 0x5c4030);
+      const q = pen(32, 30, { k: 0.5 });
+      santaHead(q, 18, 17);
+      p.blit(q.p, x - 16, y + 8).rect(x - 11, y + 38, 22, 2, 0x5c4030);
     },
     iceWindow(x, y, ww, hh) {
       const m = M().rect(x, y, ww, hh).ellipse(x + ww / 2, y, ww / 2, ww / 2.4);

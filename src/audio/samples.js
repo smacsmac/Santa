@@ -159,6 +159,7 @@ export function buildLevelSamples() {
   const buzz = (t, f) => { let v = 0; for (let h = 1; h < 9; h++) v += Math.sin(TAU * f * h * t + h) / h ** 0.8; return v * (0.75 + 0.25 * sin(12, t)) + sin(f / 2, t); };
   s.hum = { loop: [0, 1], data: seam(filter(make(1.15, (t) => buzz(t, 92)), 'low', 900, 0.8)) };
   s.swing = { data: normalise(filter(make(0.3, (t) => { const u = Math.sin((Math.PI * t) / 0.3); return buzz(t * (1 + 0.5 * u), 96) * u + white() * 0.35 * u * u; }), 'band', (t) => 380 + 1500 * Math.sin((Math.PI * t) / 0.3), 0.9)) };
+  s.puff = { data: normalise(filter(make(0.24, (t) => white() * Math.exp(-t * 13) * Math.min(1, t / 0.006) + Math.sin(6.283 * t * (150 - 260 * t)) * 0.7 * Math.exp(-t * 16)), 'low', (t) => 320 + 3000 * Math.exp(-t * 18))) };
   s.zap = { data: normalise(make(0.26, (t) => Math.tanh(2 * (white() * (Math.floor(t * 90) % 3 ? 0.35 : 1) + square((t * 130) % 1)) * Math.exp(-t * 15)))) };
   s.ignite = { data: normalise(filter(make(0.75, (t) => buzz(t, 60 + 40 * Math.min(1, t / 0.2)) * Math.min(1, t / 0.03) * Math.min(1, (0.75 - t) / 0.3) + white() * 0.9 * Math.exp(-t * 11)), 'low', (t) => 500 + 5200 * Math.exp(-(((t - 0.14) / 0.12) ** 2)), 1.2)) };
   s.roll = { loop: [0, 1], data: seam(filter(make(1.15, (t) => white() * (0.55 + 0.45 * sin(9, t)) * 2 + 0.6 * sin(41, t)), 'low', 260, 1.1)) };

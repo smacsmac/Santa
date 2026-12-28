@@ -65,7 +65,7 @@ const steps = [
   () => { const v = village.village(); game.art.village = { ...v, canvas: v.pix.canvas() }; },
   () => { game.art.foreground = village.foreground().canvas(); game.art.people = villagers(); },
   () => { const l = logo(); game.art.logo = { santa: l.santa.canvas(), jetpack: l.jetpack.canvas(), shine: new Pix(l.jetpack.w, l.jetpack.h).fill(l.jetpackMask, 0xffffff).canvas() }; },
-  () => { game.art.hero = santaHero().canvas(); game.art.bars = slantedBars(); },
+  () => { game.art.hero = santaHero(); game.art.bars = slantedBars(); },
   () => { const p = panels(); game.art.panels = { ...p, shade: new Pix(PANEL_BOX.w, PANEL_BOX.h).fill(p.shape, 0x04020c).canvas() }; },
   () => { game.sound = new Sound(buildSamples()); },
 ];
