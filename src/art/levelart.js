@@ -4,15 +4,19 @@ import { santaFrames } from './santa.js';
 import { penguinSet, crabSet, fishSet, elfSet, mouseSet } from './foes.js';
 import { buildProps } from './props.js';
 import { placeSteps } from './places.js';
+import { templeSteps } from './temple.js';
+import { princessFrames } from './princess.js';
 import { buildLevelSamples } from '../audio/samples.js';
 
 export const steps = [
   (a) => { a.santa = santaFrames(false); },
   (a) => { a.santaJet = santaFrames(true); },
-  (a) => { for (const g of ['guard', 'spike', 'thrower', 'flyer', 'beach']) a[g] = penguinSet(g); a.warden = penguinSet('warden', 2.7); },
+  (a) => { a.princess = princessFrames(false); a.princessJet = princessFrames(true); },
+  (a) => { for (const g of ['guard', 'spike', 'thrower', 'flyer', 'beach', 'digger']) a[g] = penguinSet(g); a.warden = penguinSet('warden', 2.7); },
   (a) => { a.crab = crabSet(); a.fish = fishSet(); a.mouse = mouseSet(); a.elves = [0x38a058, 0xe05890, 0x4088d8, 0xe08830, 0x9058c8].map(elfSet); },
   (a) => { a.props = buildProps(); },
   ...placeSteps,
+  ...templeSteps,
   (a) => { a.samples = buildLevelSamples(); },
 ];
 

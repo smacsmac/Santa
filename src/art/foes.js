@@ -8,7 +8,7 @@ const NAVY = tone(0x303c68), PLUM = tone(0x4c3468), ORANGE = tone(0xf09028), BEA
 const cycle = (n, fn) => Array.from({ length: n }, (_, i) => fn((i / n) * Math.PI * 2, i));
 
 /**
- * One penguin. s: size, gear: guard | spike | thrower | flyer | beach | warden,
+ * One penguin. s: size, gear: guard | spike | thrower | flyer | beach | digger | warden,
  * mode: walk | sleep | throw | dizzy | fly | jump | cheer
  */
 function penguin({ s = 1.5, gear = 'guard', mode = 'walk', a = 0, w = 64, h = 64 }) {
@@ -68,6 +68,10 @@ function penguin({ s = 1.5, gear = 'guard', mode = 'walk', a = 0, w = 64, h = 64
     E(-0.4, 23.6, 5.8, 3.4, tone(0xc83048));
     S(M().stroke([at(-5.6, 22.4), at(5.6, 22.6)], 1.1 * s), tone(0xf0e8d8), { R: 2 });
     E(-1.4, 27.6, 1.8, 1.8, FUR);
+  } else if (gear === 'digger') { // pith helmet: this one is after the temple's treasure
+    E(-0.2, 22.8, 9, 1.9, tone(0xc8a870));
+    E(-0.2, 25.2, 6, 4.4, tone(0xe0c48c));
+    S(M().stroke([at(-5.8, 23.6), at(5.6, 23.6)], 0.9 * s), tone(0x8c4828), { R: 2, outline: undefined });
   } else if (gear === 'flyer') {
     E(0, 23.4, 5.8, 3, tone(0x38a0a0));
     p.path([at(0, 26), at(0, 29)], INK);

@@ -9,7 +9,7 @@ export const SANTA = { w: 100, h: 108, cx: 48, foot: 100 };
 const RAD = Math.PI / 180, THIGH = 12, SHIN = 11.5, UPPER = 8.5, FORE = 8;
 const CREASE = 0x5c0a1c, GRIME = 0x4a3a38;
 
-const REST = { lean: 2, thigh: [8, -6], knee: [12, 8], arm: [6, -8], elbow: [24, 20], hat: 0, breath: 0, face: 'calm', air: null };
+export const REST = { lean: 2, thigh: [8, -6], knee: [12, 8], arm: [6, -8], elbow: [24, 20], hat: 0, breath: 0, face: 'calm', air: null };
 
 function drawSanta(pose, jet) {
   const o = { ...REST, ...pose }, { p, M, S, shape, path } = studio(SANTA.w, SANTA.h);
@@ -108,21 +108,26 @@ function drawSanta(pose, jet) {
     for (const [x, r] of [[2, 3.6], [8, 3]]) { S(M().ellipse(X + x, Y - 12.4, r), BRASS, { R: 2 }); p.fill(M().ellipse(X + x, Y - 12.4, r - 1.5), 0x50a8dc).set(X + x - 1, Y - 14, 0xffffff); }
   }
   arm(0);
-  if (o.hold) o.hold({ p, M, S, along, X, Y });
+  p.hand = fist(o, along);
   return p;
 }
+/** Centre of the near fist and the angle a blade in it makes (0 forwards, 90 up). */
+export function fist(o, along, upper = UPPER, fore = FORE) {
+  const [sx, sy] = along(-2, 14 + o.breath), a = o.arm[0] * RAD, b = a + o.elbow[0] * RAD;
+  return [Math.round(sx + upper * Math.sin(a) + (fore + 3.4) * Math.sin(b)), Math.round(sy + upper * Math.cos(a) + (fore + 3.4) * Math.cos(b)), o.blade ?? 58];
+}
 
-const cycle = (n, fn) => Array.from({ length: n }, (_, i) => fn((i / n) * Math.PI * 2, i));
+export const cycle = (n, fn) => Array.from({ length: n }, (_, i) => fn((i / n) * Math.PI * 2, i));
 /** Leg angles for a stride: straight while planted, knee lifted while swinging through. */
-const stride = (a, reach, lift) => ({
+export const stride = (a, reach, lift) => ({
   thigh: [reach * Math.sin(a) + 5, reach * Math.sin(a + Math.PI) + 5],
   knee: [a, a + Math.PI].map((q) => 9 + lift * Math.max(0, Math.cos(q + 0.3)) ** 1.3),
 });
 
-const POSES = {
+export const POSES = {
   idle: cycle(8, (a, i) => ({ breath: Math.sin(a) * 0.9, arm: [8 + Math.sin(a) * 2, -6], hat: Math.sin(a) * 0.05, face: i === 6 ? 'blink' : 'calm' })),
   walk: cycle(8, (a) => ({ ...stride(a, 21, 34), lean: 3, arm: [-20 * Math.sin(a), 20 * Math.sin(a)], elbow: [22, 26], hat: Math.sin(a * 2) * 0.08 })),
-  run: cycle(10, (a) => ({ ...stride(a, 36, 62), lean: 9, arm: [-42 * Math.sin(a) - 4, 42 * Math.sin(a) - 4], elbow: [66, 70], hat: 0.45 + Math.sin(a * 2) * 0.14 })),
+  run: cycle(10, (a) => ({ ...stride(a, 36, 62), lean: 9, arm: [-42 * Math.sin(a) - 4, 42 * Math.sin(a) - 4], elbow: [66, 70], blade: 150, hat: 0.45 + Math.sin(a * 2) * 0.14 })),
   // Knees sink before a jump and again on landing
   crouch: [
     { lean: 14, thigh: [48, 30], knee: [82, 72], arm: [-34, -44], elbow: [26, 24], hat: 0.1 },
@@ -141,6 +146,10 @@ const POSES = {
   fly: cycle(4, (a) => ({ air: 64, lean: 58, thigh: [-52 + 5 * Math.sin(a), -66], knee: [8, 24 + 8 * Math.sin(a)], arm: [64, 98], elbow: [14, 8], hat: 0.55 + Math.sin(a) * 0.12, duck: 6, nod: 2 })),
   hurt: [{ air: 70, lean: -20, thigh: [44, 12], knee: [30, 46], arm: [-62, 128], elbow: [-20, 24], hat: 0.8, face: 'ouch' }],
   sit: cycle(4, (a) => ({ lean: 7, thigh: [86, 78], knee: [82, 76], arm: [30, 26], elbow: [34, 38], breath: Math.sin(a) * 0.7, duck: 1, hat: 0 })),
+  // Sabre: a stroke down, a stroke up, and held high for all to see
+  cut: [[172, 16, 124, -3], [116, 10, 40, 8], [72, 4, -14, 15], [48, 6, -46, 14]].map(([a, e, blade, lean]) => ({ lean, thigh: [36, -28], knee: [34, 14], arm: [a, -40], elbow: [e, 30], blade, hat: 0.3, face: 'calm' })),
+  lift: [[34, 6, -52, 14], [74, 4, 0, 10], [118, 6, 56, 4], [156, 14, 108, -3]].map(([a, e, blade, lean]) => ({ lean, thigh: [34, -30], knee: [28, 16], arm: [a, -30], elbow: [e, 26], blade, hat: 0.2, face: 'calm' })),
+  raise: cycle(4, (a) => ({ lean: -3, thigh: [12, -12], knee: [8, 6], arm: [176, -24], elbow: [4, 30], blade: 88 + 2 * Math.sin(a), breath: Math.sin(a) * 0.6, hat: 0.35 + 0.1 * Math.sin(a), face: 'smile' })),
   cheer: cycle(2, (a) => ({ arm: [198, 164], elbow: [-14, 8], thigh: [10, -12], knee: [8, 6], face: 'smile', hat: 0.15 * Math.cos(a), breath: Math.cos(a) * 0.6 })),
   down: [{ lean: -8, thigh: [84, 74], knee: [12, 20], arm: [-20, -30], elbow: [10, 8], face: 'ouch', hat: 0.3 }],
 };
@@ -173,13 +182,15 @@ function drawRoll(a, jet) {
   return p;
 }
 
-/** All frames as { name: [canvas...] }, with or without the jetpack. */
+/** All frames as { name: [canvas...], hands: { name: [[x, y, angle]...] } }, with or without the jetpack. */
 export function santaFrames(jet) {
-  const out = {};
+  const out = { hands: {} };
   for (const [name, list] of Object.entries(POSES)) {
-    if (!jet && (name === 'jet' || name === 'fly')) continue;
+    if (!jet && ['jet', 'fly', 'cut', 'lift', 'raise'].includes(name)) continue;
     if (jet && name === 'sit') continue;
-    out[name] = list.map((pose) => drawSanta(pose, jet).canvas());
+    const drawn = list.map((pose) => drawSanta(pose, jet));
+    out.hands[name] = drawn.map((p) => p.hand);
+    out[name] = drawn.map((p) => p.canvas());
   }
   out.roll = cycle(8, (a) => drawRoll(a, jet).canvas());
   return out;

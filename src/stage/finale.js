@@ -3,6 +3,7 @@ import { drawText } from '../core/font.js';
 import { bigText, plate, sprite } from './draw.js';
 import { tile } from './scenery.js';
 import { SANTA } from '../art/santa.js';
+import { HEROES } from './player.js';
 import { glow } from '../core/fx.js';
 import { tr } from '../core/lang.js';
 
@@ -56,6 +57,11 @@ export class Finale {
         rows.forEach(([a, b], i) => { if (t > 860 + i * 25) { drawText(g, a, 230, 86 + i * 20, { align: 'left', style: 'steel' }); drawText(g, b, 410, 86 + i * 20, { align: 'right', style: i === 1 && n === 5 ? 'gold' : 'white' }); } });
         if (n === 5 && t > 950 && t % 40 < 28) drawText(g, tr('PERFECT!'), 320, 156, { style: 'gold' });
       }
+      if (S.quest.first && t > 940) { // what this journey has opened up
+        plate(g, 160, 176, 320, 40, 0.66);
+        drawText(g, tr('PRINCESS UNLOCKED!'), 320, 184, { style: 'gold' });
+        drawText(g, tr('2-PLAYER GAME UNLOCKED!'), 320, 200, { style: 'gold' });
+      }
       if (t > 1000 && t % 64 < 42) drawText(g, tr('PRESS START'), 320, 342, { style: 'gold' });
     }
     if (t < 50) { g.globalAlpha = 1 - t / 50; g.fillStyle = '#05030c'; g.fillRect(0, 0, 640, 360); g.globalAlpha = 1; }
@@ -64,12 +70,12 @@ export class Finale {
 const clock = (ticks) => `${Math.floor(ticks / 3600)}:${String(Math.floor(ticks / 60) % 60).padStart(2, '0')}`;
 
 /** The boat with its passengers, drawn on a small canvas of its own. */
-export function crewBoat(g, S, t, b = { crew: [...S.saved], santa: true, mouse: true }) {
+export function crewBoat(g, S, t, b = { crew: [...S.saved], heroes: S.quest.heroes, mouse: S.quest.first }) {
   const { art } = S;
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, 240, 200);
-  b.crew.forEach((n, i) => { const f = art.elves[n].cheer; sprite(g, f[(Math.floor(t / 7) + i) % 4], 66 + i * 28, 134); });
-  if (b.santa) sprite(g, art.santaJet.cheer[Math.floor(t / 14) % 2], 32, 140, false, SANTA.cx, SANTA.foot);
+  b.crew.forEach((n, i) => { const f = art.elves[n].cheer; sprite(g, f[(Math.floor(t / 7) + i) % 4], 92 + i * 24, 134); });
+  b.heroes.forEach((kind, i) => sprite(g, art[`${HEROES[kind].art}Jet`].cheer[(Math.floor(t / 14) + i) % 2], 30 + i * 36, 140, false, SANTA.cx, SANTA.foot));
   g.drawImage(art.props.boat, 4, 2);
   if (b.mouse) sprite(g, art.mouse.walk[0], 206, 126);
 }

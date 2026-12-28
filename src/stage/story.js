@@ -3,8 +3,10 @@
 import { tr } from '../core/lang.js';
 import { sprite } from './draw.js';
 import { glow } from '../core/fx.js';
-import { GROUND } from './player.js';
-import { VAULT, ARENA, WINDOW, ISLAND, ROOM } from './level.js';
+import { keep, saved } from '../core/save.js';
+import { GROUND, LANE } from './player.js';
+import { hue, tint } from './saber.js';
+import { VAULT, ARENA, WINDOW, ISLAND, DOOR, ALTAR, CELL } from './level.js';
 
 function* wait(n) { for (let i = 0; i < n; i++) yield; }
 /** Someone speaks; carries on by itself, or sooner when a button is pressed. */
@@ -16,23 +18,33 @@ function* say(S, who, text, hold = 0) {
   S.bubble = null;
   yield* wait(5);
 }
-function* walk(S, x, y = S.p.y, speed = 0.62) {
+/** Player one walks to x; the other hero tags along. */
+function* walk(S, x, speed = 0.62) {
   const p = S.p;
-  for (let i = 0; i < 900 && (Math.abs(p.x - x) > 3 || Math.abs(p.y - y) > 3); i++) {
-    S.ctl = { x: Math.abs(p.x - x) > 3 ? Math.sign(x - p.x) * speed : 0, y: Math.abs(p.y - y) > 3 ? Math.sign(y - p.y) * 0.7 : 0 };
-    yield;
-  }
+  for (let i = 0; i < 900 && Math.abs(p.x - x) > 3; i++) { S.ctl = { x: Math.sign(x - p.x) * speed }; yield; }
   S.ctl = {};
-  p.vx = p.vy = 0;
+  p.vx = 0;
 }
-const santa = (S) => ({ head: () => ({ x: S.p.x + S.p.face * 4, y: S.p.y - S.p.z - (S.p.pose === 'sit' ? 58 : 74) }) });
+/** Whoever is speaking: a bubble needs to know where their head is. */
+const voice = (p) => ({ head: () => ({ x: p.x + p.face * 4, y: p.y - p.z - (p.pose === 'sit' ? 58 : 74) }) }), santa = (S) => voice(S.p);
 
 export const STORY = {
   *intro(S) {
     const p = S.p, me = santa(S);
     S.card = { a: tr('PROLOGUE'), b: tr('THE ESCAPE'), t: 0 };
     S.dark = 1;
-    Object.assign(p, { x: 106, y: 272, z: 15, pose: 'sit', ground: { ...GROUND, z: 15 }, noShadow: true });
+    if (!S.quest.first) { // seen before: the door is already open
+      S.gate = 999;
+      S.right = S.full;
+      for (const [i, h] of S.team.entries()) h.x = 200 - i * 40;
+      yield* wait(200);
+      S.card = null;
+      S.music('cells');
+      for (let i = 0; i < 40; i++) { S.dark = 1 - i / 40; yield; }
+      S.dark = 0;
+      return;
+    }
+    Object.assign(p, { x: 106, y: 272, z: 15, pose: 'sit', manual: true, noShadow: true });
     yield* wait(200);
     S.card = null;
     for (let i = 0; i < 50; i++) { S.dark = 1 - i / 50; yield; }
@@ -53,14 +65,14 @@ export const STORY = {
     for (let i = 0; i < 30; i++) { m.hop = Math.abs(Math.sin(i * 0.32)) * 8; yield; }
     m.holds = false;
     S.sound('candy');
-    Object.assign(p, { pose: null, z: 0, y: 276, ground: GROUND, noShadow: false, soft: 14, x: 116 });
+    Object.assign(p, { pose: null, manual: false, z: 0, y: LANE, ground: GROUND, noShadow: false, soft: 14, x: 116 });
     S.sound('land');
     yield* wait(26);
     yield* say(S, me, 'THANK YOU. TIME TO GO HOME!');
     m.run = true;
     m.face = 1;
     S.follow = m;
-    yield* walk(S, 296, 304);
+    yield* walk(S, 296);
     S.sound('candy');
     yield* wait(18);
     S.sound('door');
@@ -87,17 +99,17 @@ export const STORY = {
     S.left = VAULT;
     S.lock = VAULT;
     S.music(null);
-    yield* walk(S, c - 100, 306);
+    yield* walk(S, c - 100);
     p.face = 1;
     yield* say(S, me, 'COULD IT BE...');
     const pack = S.pack;
-    yield* walk(S, c - 46, 300);
+    yield* walk(S, c - 46);
     // It wakes up, floats, and finds its owner
     S.sound('star');
     for (let i = 0; i < 130; i++) { pack.lift = 46 * (1 - Math.cos(Math.min(1, i / 90) * Math.PI)) / 2; pack.glow = Math.min(1, i / 80); if (i % 4 === 0) S.twinkle(c + (Math.random() - 0.5) * 60, 220 - pack.lift + (Math.random() - 0.5) * 50); if (i === 70) S.sound('jet'); yield; }
     for (let i = 0; i < 24; i++) { S.flash = i / 24; pack.x += (p.x - pack.x) * 0.1; yield; }
     pack.gone = true;
-    p.jet = true;
+    p.jet = S.quest.jet = true;
     p.fuel = 100;
     p.pose = 'cheer';
     S.sting('found');
@@ -109,8 +121,8 @@ export const STORY = {
     S.music('works');
     S.right = S.full = ARENA.right;
     // A first loop around the room
-    S.ctl = { x: 0, y: 0, jump: true, press: true }; yield;
-    for (let i = 0; i < 74; i++) { S.ctl = { x: i < 30 ? 0.3 : -0.2, y: 0, jump: i % 50 < 34 }; yield; }
+    S.ctl = { x: 0, jump: true, press: true }; yield;
+    for (let i = 0; i < 74; i++) { S.ctl = { x: i < 30 ? 0.3 : -0.2, jump: i % 50 < 34 }; yield; }
     S.ctl = {};
     while (!p.ground) yield;
     S.lock = null;
@@ -123,9 +135,9 @@ export const STORY = {
     const p = S.p, me = santa(S), w = S.boss;
     S.left = ARENA.left;
     S.lock = ARENA.left;
-    S.checkpoint = 'boss';
+    S.reach('boss');
     S.music(null);
-    yield* walk(S, ARENA.left + 170, 304);
+    yield* walk(S, ARENA.left + 170);
     p.face = 1;
     const him = { head: () => ({ x: w.x + 8, y: w.y - w.z - 92 }) };
     S.sound('honk');
@@ -144,6 +156,7 @@ export const STORY = {
     w.look = 'dizzy';
     w.z = 0;
     while (!p.ground) yield;
+    p.leap = 0;
     yield* wait(40);
     S.sting('win');
     // The Warden spins away across his own ice
@@ -153,7 +166,7 @@ export const STORY = {
     for (let i = 0; i < 90; i++) { w.x += dir * Math.min(6, i * 0.2); if (i % 2) S.fx.add({ kind: 'snow', x: w.x - dir * 30, y: w.y - 4, vx: 0, vy: -1 - Math.random(), r: 2, life: 24 }); yield; }
     w.gone = true;
     yield* say(S, me, 'MERRY CHRISTMAS, WARDEN!');
-    yield* walk(S, WINDOW.x - 150, 290);
+    yield* walk(S, WINDOW.x - 150);
     p.face = 1;
     yield* say(S, me, 'AND NOW... THE WINDOW!');
     // Straight through the glass
@@ -162,12 +175,14 @@ export const STORY = {
     for (let i = 0; i < 46; i++) { S.ctl = { x: i < 12 ? -0.3 : 0.2, jump: p.y - p.z > 176 }; yield; }
     S.sound('jet');
     p.manual = true;
-    const x0 = p.x, z0 = p.z, y0 = p.y;
+    const two = S.team[1], x0 = p.x, z0 = p.z, y0 = p.y;
+    if (two) Object.assign(two, { manual: true, pose: 'fly', ground: null, thrust: true });
+    const w0 = two && { x: two.x, z: two.z };
     p.pose = 'fly';
-    for (let i = 0; i < 26; i++) { const k = (i / 26) ** 2; p.x = x0 + (WINDOW.x - x0) * k; p.z = z0 + (y0 - WINDOW.y - 44 - z0) * k; p.thrust = true; yield; }
+    for (let i = 0; i < 26; i++) { const k = (i / 26) ** 2; p.x = x0 + (WINDOW.x - x0) * k; p.z = z0 + (y0 - WINDOW.y - 44 - z0) * k; p.thrust = true; if (two) { const q = Math.min(1, k * 1.1); two.x = w0.x + (WINDOW.x - 26 - w0.x) * q; two.z = w0.z + (y0 - WINDOW.y - 60 - w0.z) * q; } yield; }
     S.sound('glass');
     S.shake(16);
-    p.hidden = true;
+    for (const h of S.team) h.hidden = true;
     S.hole = true;
     for (let i = 0; i < 46; i++) S.shard(WINDOW.x + (Math.random() - 0.5) * 170, WINDOW.y + (Math.random() - 0.5) * 100);
     for (let i = 0; i < 46; i++) { S.flash = i < 6 ? 1 : Math.max(0, 0.9 - (i - 6) * 0.05); yield; }
@@ -176,20 +191,172 @@ export const STORY = {
   },
   *landing(S) {
     const p = S.p, me = santa(S);
-    Object.assign(p, { x: ISLAND + 110, y: 304, z: 250, vz: -2, ground: null });
+    Object.assign(p, { x: ISLAND + 110, z: 250, vz: -2, ground: null });
+    if (S.team[1]) Object.assign(S.team[1], { x: ISLAND + 60, z: 290, vz: -2, ground: null });
     S.flash = 1;
-    for (let i = 0; !p.ground && i < 300; i++) { S.flash = Math.max(0, 1 - i / 20); S.ctl = { x: 0.35, y: 0 }; if (i % 3 === 0) S.puff(p.x - 12, p.y - p.z - 30, 1); yield; }
+    for (let i = 0; !p.ground && i < 300; i++) { S.flash = Math.max(0, 1 - i / 20); S.ctl = { x: 0.35 }; if (i % 3 === 0) S.puff(p.x - 12, p.y - p.z - 30, 1); yield; }
     S.flash = 0;
     S.ctl = {};
     S.shake(6);
     yield* wait(50);
+    if (!S.quest.first) return;
     yield* say(S, me, 'WARM SAND... HOW STRANGE.');
     yield* say(S, me, 'I NEED A BOAT.');
+  },
+  /** Into the temple. */
+  *enter(S) {
+    const p = S.p, me = santa(S);
+    S.lock = DOOR - 320;
+    yield* walk(S, DOOR - 90);
+    yield* wait(24);
+    yield* say(S, me, 'A TEMPLE? ON A BEACH?');
+    yield* say(S, me, 'I HEAR SOMEONE CALLING IN THERE.');
+    yield* walk(S, DOOR);
+    S.music(null);
+    for (let i = 0; i < 46; i++) { p.manual = true; p.y = LANE - i * 0.7; p.anim = ['walk', Math.floor(i / 6)]; S.dark = i / 46; yield; }
+    S.goto('temple');
+  },
+  /** The moment: a sabre rises out of the light and takes the colour you choose. */
+  *sabre(S) {
+    const p = S.p, me = santa(S), a = S.altar;
+    S.left = ALTAR - 320;
+    S.lock = ALTAR - 320;
+    S.music(null);
+    yield* walk(S, ALTAR - 104);
+    p.face = 1;
+    yield* wait(20);
+    yield* say(S, me, 'WHAT IS THAT LIGHT?');
+    yield* walk(S, ALTAR - 44, 0.4);
+    S.sound('star');
+    for (let i = 0; i < 90; i++) { a.lift = 22 * (1 - Math.cos((i / 90) * Math.PI)); a.power = i / 90; S.shakeSoft = i > 40 ? 1 : 0; if (i % 3 === 0) S.twinkle(ALTAR + (Math.random() - 0.5) * 90, 210 + (Math.random() - 0.5) * 80); yield; }
+    S.shakeSoft = 0;
+    const color = yield* pick(S, p);
+    // It flies into his hand
+    for (let i = 0; i < 20; i++) { S.flash = i / 20; yield; }
+    a.empty = true;
+    S.quest.saber = true;
+    p.saber = color;
+    p.blade = 0;
+    Object.assign(p, { pose: 'raise', lit: 0 });
+    S.music(null);
+    for (let i = 20; i >= 0; i--) { S.flash = i / 20; yield; }
+    yield* wait(26);
+    S.sound('ignite');
+    S.sting('saber');
+    S.shake(10);
+    S.shout = { text: tr('THE LIGHT SABRE!'), t: 0, long: true };
+    const beam = S.add({ kind: 'beam', x: p.x, y: 0, z: 0, key: LANE - 30, k: 0, update() { this.k = Math.min(1, this.k + 0.04); }, draw(g, S2) { const c = hue(color, S2.t); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 12; i++) { const q = (i / 12) * Math.PI * 2 + S2.t * 0.008, L = 420 * this.k, x = p.x + 10, y = LANE - 104; g.fillStyle = `rgba(${c >> 16},${(c >> 8) & 255},${c & 255},${0.13 + (i % 2) * 0.05})`; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(q - 0.09) * L, y + Math.sin(q - 0.09) * L); g.lineTo(x + Math.cos(q + 0.09) * L, y + Math.sin(q + 0.09) * L); g.fill(); } g.globalCompositeOperation = 'source-over'; glow(g, p.x + 10, LANE - 110, 90, tint(color, S2.t), 0.6 * this.k); } });
+    for (let i = 0; i < 170; i++) { p.lit = 60; if (i % 2 === 0) S.twinkle(p.x + (Math.random() - 0.5) * 120, LANE - 60 - Math.random() * 120); yield; }
+    beam.gone = true;
+    p.pose = null;
+    yield* say(S, me, 'OH... THIS WILL BE USEFUL.');
+    S.music('temple');
+    // Two strokes to get the feel of it
+    for (let k = 0; k < 2; k++) { S.ctl = { x: 0, slash: true }; yield; S.ctl = {}; yield* wait(22); }
+    S.things.find((q) => q.kind === 'slab')?.unlock(S);
+    S.lock = null;
+    S.hint(S.how('slash'), 260, true);
+  },
+  /** Somebody else has been waiting to go home. */
+  *meet(S) {
+    const p = S.p, me = santa(S), c = S.jail;
+    S.left = CELL - 330;
+    S.lock = CELL - 320;
+    yield* walk(S, CELL - 130);
+    p.face = 1;
+    yield* wait(20);
+    yield* say(S, c, 'PSST! OVER HERE!');
+    c.pose = 'idle';
+    S.sound('jump');
+    yield* wait(16);
+    yield* say(S, me, 'A PRINCESS? IN A CELL?');
+    yield* say(S, c, 'THE PENGUINS TOOK MY SHIP!');
+    yield* say(S, me, 'STAND BACK, MY FRIEND.');
+    yield* walk(S, CELL - 84);
+    p.face = 1;
+    S.ctl = { x: 0, slash: true }; yield;
+    S.ctl = {};
+    yield* wait(7);
+    S.sound('zap'); S.sound('crack');
+    S.shake(8);
+    for (let i = 0; i < 26; i++) S.fx.add({ kind: 'spark', x: CELL - 46 + (Math.random() - 0.5) * 14, y: 246, vx: (Math.random() - 0.5) * 6, vy: -Math.random() * 5, r: 2, life: 40 });
+    c.shut = 'open';
+    S.bit(S.art.props.lock, CELL - 46, 242, 1.6, -4, 0);
+    yield* wait(24);
+    S.sound('door');
+    while (c.lift < 166) { c.lift += 2.6 + c.lift * 0.03; yield; }
+    // She has been ready for this for a long time
+    c.shut = 'empty';
+    S.quest.heroes.push('princess');
+    const q = S.enlist('princess', CELL);
+    Object.assign(q, { x: CELL, face: -1, blade: 0, manual: true, pose: 'cheer', saber: null, jet: false });
+    S.p = p;
+    keep({ princess: true });
+    S.sting('princess');
+    for (let i = 0; i < 70; i++) { if (i % 3 === 0) S.twinkle(q.x + (Math.random() - 0.5) * 70, q.y - Math.random() * 90); yield; }
+    q.pose = 'idle';
+    const her = voice(q);
+    yield* say(S, her, 'THANK YOU! I KEPT THESE HIDDEN.');
+    q.jet = true;
+    q.pose = 'raise';
+    q.saber = S.quest.colors.princess;
+    if (q.saber === p.saber) q.saber = S.quest.colors.princess = p.saber === 7 ? 6 : 7;
+    keep({ colors: { ...S.quest.colors } });
+    S.sound('ignite');
+    S.shake(6);
+    S.shout = { text: tr('THE PRINCESS JOINS YOU!'), t: 0, long: true };
+    for (let i = 0; i < 100; i++) { q.lit = p.lit = 50; if (i === 20) { S.sound('jet'); } if (i > 20 && i < 60) S.flame.jet(q.x - q.face * 13, q.y - 26, 0, 1, 0.6); yield; }
+    q.pose = 'idle';
+    yield* say(S, her, 'I JUMP HIGH. TRY TO KEEP UP!');
+    yield* say(S, me, 'HO HO! THEN LET US FIND A BOAT.');
+    q.pose = null;
+    q.manual = false;
+    // The wall opens on the beach
+    const out = S.things.find((t) => t.on === 0 && t.kind === 'decor');
+    S.sound('door');
+    for (let i = 0; i < 50; i++) { out.on = i / 50; S.shakeSoft = 1; yield; }
+    S.shakeSoft = 0;
+    S.right = S.full;
+    S.lock = null;
+    yield* walk(S, out.x, 0.9);
+    S.music(null);
+    for (let i = 0; i < 30; i++) { S.flash = i / 30; yield; }
+    S.goto('outside');
+  },
+  /** Back on the beach, and the door shuts behind them for good. */
+  *outside(S) {
+    const f = S.things.find((t) => t.kind === 'facade'), [p, q] = S.team;
+    S.flash = 1;
+    S.lock = DOOR - 320;
+    S.cam = DOOR - 320;
+    f.open = 1;
+    p.x = DOOR;
+    q.x = DOOR - 12;
+    for (const h of S.team) Object.assign(h, { manual: true, hidden: h !== p });
+    for (let i = 0; i < 40; i++) { S.flash = Math.max(0, 1 - i / 24); p.y = LANE - (40 - i) * 0.7; p.anim = ['walk', Math.floor(i / 6)]; yield; }
+    p.y = LANE;
+    p.manual = false;
+    yield* walk(S, DOOR + 70);
+    q.hidden = false;
+    for (let i = 0; i < 34; i++) { q.y = LANE - (34 - i) * 0.8; q.anim = ['walk', Math.floor(i / 6)]; yield; }
+    q.y = LANE;
+    q.manual = false;
+    S.sound('door');
+    for (let i = 60; i >= 0; i--) { f.open = i / 60; S.shakeSoft = 1; yield; }
+    S.shakeSoft = 0;
+    S.sound('slam');
+    S.shake(8);
+    for (let i = 0; i < 12; i++) S.dust(DOOR + (Math.random() - 0.5) * 90, 268, 2);
+    yield* say(S, voice(q), 'FRESH AIR AT LAST!');
+    S.lock = null;
+    S.reach('outside');
+    S.hint(tr('PLAYER 2 CAN JOIN AT ANY TIME!'), 300);
+    S.hint(tr('2ND GAMEPAD OR NUMPAD'), 260);
   },
   *boat(S) {
     const p = S.p, me = santa(S), b = S.boat;
     S.lock = Math.min(S.boatX - 380, S.full - 640);
-    yield* walk(S, ISLAND + 9 * ROOM + 410, 303);
+    yield* walk(S, S.boatX - 150);
     p.face = 1;
     yield* say(S, me, 'A BOAT! JUST WHAT WE NEED.');
     // Everyone he freed is already on deck
@@ -203,12 +370,39 @@ export const STORY = {
     p.manual = true;
     S.sound('jump');
     const x0 = p.x, y0 = p.y;
+    const two = S.team[1];
+    if (two) { two.manual = true; two.anim = ['idle', 0]; }
     for (let i = 0; i < 44; i++) { const k = i / 44; p.x = x0 + (b.x - 84 - x0) * k; p.y = y0 + (322 - y0) * k; p.z = 8 + 44 * k + Math.sin(k * Math.PI) * 60; p.anim = [k < 0.4 ? 'rise' : k < 0.7 ? 'apex' : 'fall', 0]; yield; }
     S.sound('land');
     p.hidden = true;
-    b.santa = true;
+    b.heroes.push(p.kind);
+    if (two) { // she takes the short way up
+      const x1 = two.x;
+      S.sound('jump'); S.sound('jet');
+      for (let i = 0; i < 40; i++) { const k = i / 40; two.x = x1 + (b.x - 50 - x1) * k; two.y = LANE + 18 * k; two.z = 52 * k + Math.sin(k * Math.PI) * 90; two.anim = ['jet', i >> 2]; S.flame.jet(two.x - 13, two.y - two.z - 30, -0.2, 1, 0.7); yield; }
+      S.sound('land');
+      two.hidden = true;
+      b.heroes.push(two.kind);
+    }
     yield* wait(50);
     for (let i = 0; i < 190; i++) { b.x += Math.min(3, i * 0.02); if (i % 5 === 0) S.splash(b.x - 90, 326); S.dark = Math.max(0, (i - 130) / 60); yield; }
+    keep({ done: true, resume: null });
     S.goto('finale');
+    keep({ resume: null });
   },
 };
+
+/** Nine blades fan out like a rainbow; the scene waits until one is chosen. */
+function* pick(S, h) {
+  const k = S.picker = { i: saved().colors[h.kind] ?? 5, t: 0, x: h.x, kind: h.kind };
+  S.next = false;
+  S.sound('ignite');
+  while (!(S.next && k.t > 30)) { k.t++; S.next = false; yield; }
+  S.sound('confirm');
+  for (k.done = 1; k.done < 26; k.done++) { k.t++; yield; }
+  S.picker = null;
+  S.next = false;
+  S.quest.colors[h.kind] = k.i;
+  keep({ colors: { ...saved().colors, [h.kind]: k.i } });
+  return k.i;
+}

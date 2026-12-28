@@ -6,6 +6,7 @@ import { INK, RED, FUR, STEEL, BRASS, SKIN, BEARD } from './palette.js';
 
 export const VH = 360, FLOOR = 262, FRONT = 344, ROOM = 480;
 const LIGHT = [-0.35, -0.8, 0.5];
+const RUIN = ramp([0x241a10, 0x54422a, 0x8c7448, 0xc0a468, 0xecd898], 10);
 const STONE = ramp([0x141a34, 0x2c3860, 0x4a5c90, 0x6c84b8, 0x98b0d8], 10);
 const PANEL = ramp([0x101c28, 0x203c48, 0x386070, 0x588898, 0x88b4bc], 10);
 const SNOW = ramp([0x5c78b4, 0x8cacdc, 0xc4dcf4, 0xecf8ff, 0xffffff], 8);
@@ -13,7 +14,7 @@ const WOOD = ramp([0x24140e, 0x4c2e1c, 0x7c5030, 0xa87848, 0xd0a068], 8);
 const COPPER = ramp([0x2c1210, 0x6c3020, 0xb06038, 0xe09c60, 0xffd8a0], 8);
 
 /** A room under construction: walls, floor and lamps, plus the usual fittings. */
-function room(w, ambient) {
+export function room(w, ambient) {
   const k = studio(w, VH, LIGHT), { p, M, S, path } = k, glow = new Pix(w, VH), lamps = [];
   const lamp = (x, y, r, c, a, floor = false) => lamps.push({ x, y, r, c, a, floor });
   const R = {
@@ -103,7 +104,7 @@ function stoneShell(R, seed) {
   S(M().rect(-4, 22, w + 8, 14), WOOD, { R: 5, bias: -0.08, tex: (x, y) => (noise(x * 0.04, y * 0.6, 4) - 0.5) * 0.3 });
   R.icicles(-2, w + 4, 35, 24, seed);
 }
-function flagstones(R, colors = STONE, frost = true) {
+export function flagstones(R, colors = STONE, frost = true) {
   const { p, w } = R, rows = [262, 274, 290, 312, 344];
   for (let y = FLOOR; y < VH; y++) for (let x = 0; x < w; x++) {
     if (y >= FRONT) { // front edge of the floor slab
@@ -421,7 +422,7 @@ function hut() {
 }
 /** Shaft shown wherever the floor is missing. */
 export function pit(w, theme) {
-  const p = new Pix(w, VH - FLOOR), C = theme === 'works' ? IRON : STONE;
+  const p = new Pix(w, VH - FLOOR), C = theme === 'works' ? IRON : theme === 'temple' ? RUIN : STONE;
   for (let y = 0; y < p.h; y++) for (let x = 0; x < w; x++) {
     if (theme === 'beach') { p.set(x, y, mix(0x1c94c0, 0x0c5c9c, clamp(y / p.h + bayer(x, y) * 0.2))); continue; }
     // A broken floor: ragged lips with a lit rim, and brick fading quickly into the dark

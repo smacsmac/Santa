@@ -125,7 +125,10 @@ const block = (w, d, t, top, front, trim) => one(w + 4, d + t + 6, (k) => { trim
 const planks = { topOpt: { tex: (x, y) => ((y - 2) % 7 === 6 ? -0.35 : (noise(x * 0.06, y, 8) - 0.5) * 0.24) }, frontOpt: { tex: (x) => (x % 24 === 2 ? -0.4 : 0) } };
 const snowTop = { after: ({ p, M, S }, w, d) => { const m = M(); for (let x = 2; x < w + 2; x++) for (let y = 2; y < d + 4 + noise(x * 0.16, 3, w) * 7; y++) m.a[y * p.w + x] = 1; S(m, FUR, { R: 4, bias: 0.02 }); } };
 const STONE = ramp([0x1c2440, 0x34406c, 0x54649a, 0x7c90c0, 0xa8bcdc], 8), IRON = ramp([0x1c1c2c, 0x3c4054, 0x646c84, 0x98a0b4, 0xd0d8e4], 8);
+const SAND = ramp([0x2c1c14, 0x5c4028, 0x946c3c, 0xc89c58, 0xecd08c, 0xfff0c0], 8);
 const SLABS = {
+  stone: (w) => block(w, 26, 16, SAND, SAND, { topOpt: { tex: (x, y) => (noise(x * 0.1, y * 0.2, 4) - 0.5) * 0.24 }, after: ({ p, M, S }, W0, d) => { for (let x = 12; x < W0 - 6; x += 18) p.rect(x, d + 7, 8, 2, SAND[1]).rect(x + 3, d + 5, 2, 6, SAND[1]); const r = rng(w); for (let x = 6; x < W0; x += 15) S(M().ellipse(x + r() * 6, d + 3 + r() * 5, 5, 3, r() - 0.5), tone(0x58a848), { R: 3 }); } }),
+  float: (w) => block(w, 26, 12, SAND, SAND, { topOpt: { tex: (x, y) => ((x + y * 2) % 23 === 0 ? -0.18 : 0) }, after: ({ p }, W0, d) => { for (let x = 8; x < W0 - 6; x += 12) p.rect(x, d + 7, 6, 3, 0x40e8d0).rect(x, d + 7, 6, 1, 0xd0fff8); } }),
   ledge: (w) => block(w, 26, 14, STONE, STONE, snowTop),
   girder: (w) => block(w, 26, 13, IRON, IRON, {
     topOpt: { tex: (x, y) => ((x + y) % 6 === 0 ? 0.14 : (x - y + 600) % 6 === 0 ? -0.12 : 0) },

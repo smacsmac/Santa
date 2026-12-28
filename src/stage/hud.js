@@ -1,19 +1,37 @@
 // Hearts, sweets, friends and fuel, plus thumb controls on touch screens.
 import { drawText } from '../core/font.js';
 import { plate, bigText } from './draw.js';
-import { JUMP_PAD, ROLL_PAD, PAUSE_PAD } from '../core/input.js';
+import { JUMP_PAD, ROLL_PAD, SABER_PAD, PAUSE_PAD } from '../core/input.js';
+import { css, mix } from '../core/pix.js';
+import { glow } from '../core/fx.js';
 import { tr } from '../core/lang.js';
 import { TURBO } from './player.js';
+import { SABERS, hue, tint, rod } from './saber.js';
 
-export function drawHud(g, S) {
-  const { art, t } = S, { props } = art;
-  const friends = S.saved.size || S.zone !== 'fortress' || S.p.x > 2800;
-  plate(g, 3, 3, friends ? 280 : 168, 26, 0.5);
-  if (S.p.jet) plate(g, 3, 30, 142, 28, 0.5);
+/** Five hearts from x on; the one just lost flickers. */
+function hearts(g, S, h, x) {
+  const { props } = S.art;
   for (let i = 0; i < 5; i++) {
-    const full = i < S.hearts, beat = full && S.hearts === 1 && t % 40 < 8 ? 1 : 0, lost = i === S.hearts && S.ache > 0;
-    g.drawImage(full || (lost && t % 6 < 3) ? props.heart : props.heartEmpty, 8 + i * 20, 7 - beat);
+    const full = i < h.hearts, beat = full && h.hearts === 1 && S.t % 40 < 8 ? 1 : 0, lost = i === h.hearts && h.ache > 0;
+    g.drawImage(full || (lost && S.t % 6 < 3) ? props.heart : props.heartEmpty, x + i * 20, 7 - beat);
   }
+}
+/** Fuel gauge, with a cup of cocoa next to it. */
+function tank(g, S, h, x) {
+  const { t } = S, turbo = h.turbo > 0, f = turbo ? h.turbo / TURBO : h.fuel / 100, low = !turbo && f < 0.25 && t % 20 < 10;
+  plate(g, x, 30, 142, 28, 0.5);
+  g.drawImage(S.art.props.cocoa[0], x + 3, 28);
+  g.fillStyle = '#08041a'; g.fillRect(x + 30, 41, 106, 11);
+  g.fillStyle = low ? '#701828' : '#2c2848'; g.fillRect(x + 32, 43, 102, 7);
+  const w = Math.round(102 * f);
+  g.fillStyle = low ? '#ff5040' : turbo ? ['#40d8f0', '#58f0a0', '#f8e050', '#ff80b0'][(t >> 2) & 3] : f >= 1 ? '#58c850' : '#f0a030'; g.fillRect(x + 32, 43, w, 7);
+  g.fillStyle = low ? '#ffb0a0' : turbo ? '#ffffff' : f >= 1 ? '#c0f8a0' : '#ffe080'; g.fillRect(x + 32, 44, w, 2);
+}
+export function drawHud(g, S) {
+  const { art, t } = S, { props } = art, [p, two] = S.team, pair = two && !two.ai;
+  const friends = S.saved.size || S.zone !== 'fortress' || p.x > 2800;
+  plate(g, 3, 3, friends ? 280 : 168, 26, 0.5);
+  hearts(g, S, p, 8);
   g.drawImage(props.candy[0], 114, 8);
   drawText(g, String(S.sweets), 136, 14, { align: 'left', style: 'white' });
   if (friends) for (let i = 0; i < 5; i++) {
@@ -21,21 +39,56 @@ export function drawHud(g, S) {
     g.drawImage(art.elves[i].idle[0], 6, 2, 24, 26, 176 + i * 20, 3, 24, 26);
     g.globalAlpha = 1;
   }
-  if (S.p.jet) {
-    const turbo = S.p.turbo > 0, f = turbo ? S.p.turbo / TURBO : S.p.fuel / 100, low = !turbo && f < 0.25 && t % 20 < 10;
-    g.drawImage(props.cocoa[0], 6, 28);
-    g.fillStyle = '#08041a'; g.fillRect(33, 41, 106, 11);
-    g.fillStyle = low ? '#701828' : '#2c2848'; g.fillRect(35, 43, 102, 7);
-    const w = Math.round(102 * f);
-    g.fillStyle = low ? '#ff5040' : turbo ? ['#40d8f0', '#58f0a0', '#f8e050', '#ff80b0'][(t >> 2) & 3] : f >= 1 ? '#58c850' : '#f0a030'; g.fillRect(35, 43, w, 7);
-    g.fillStyle = low ? '#ffb0a0' : turbo ? '#ffffff' : f >= 1 ? '#c0f8a0' : '#ffe080'; g.fillRect(35, 44, w, 2);
-  }
-  if (S.bossOn && S.boss) {
-    const label = tr('THE WARDEN');
-    plate(g, 517 - label.length * 8, 3, label.length * 8 + 119, 26, 0.5);
-    drawText(g, label, 525, 13, { align: 'right', style: 'red' });
-    for (let i = 0; i < 5; i++) g.drawImage(i < S.boss.hp ? props.heart : props.heartEmpty, 533 + i * 19, 6);
-  }
+  if (p.jet) tank(g, S, p, 3);
+  if (pair) {
+    const touch = S.game.input.device === 'touch' ? 34 : 0;
+    plate(g, 495 - touch, 3, 142, 26, 0.5);
+    drawText(g, '2P', 509 - touch, 13, { style: 'gold' });
+    hearts(g, S, two, 530 - touch);
+    if (two.jet) tank(g, S, two, 495 - touch);
+  } else if (two && !two.globe && !S.flight && t % 900 < 200 && !S.script && S.quest.first === false) drawText(g, tr('PLAYER 2: PRESS A BUTTON'), S.game.input.device === 'touch' ? 590 : 630, 13, { align: 'right', style: 'dim' });
+  if (S.bossOn && S.boss) bossBar(g, S);
+  // Player tags, so nobody loses sight of who is who
+  if (pair && !S.flight && !S.script) for (const [i, h] of S.team.entries()) drawText(g, i ? '2P' : '1P', h.x - Math.round(S.cam), h.y - h.z - (h.globe ? 96 : 92), { style: i ? 'gold' : 'red' });
+}
+/** One long red line, the way end-of-level villains have always had it. */
+function bossBar(g, S) {
+  const { boss: b, t } = S, w = 380, x = 320 - w / 2, y = 336, k = (v) => Math.round((w * v) / 100);
+  drawText(g, tr('THE WARDEN'), 320, y - 13, { style: 'white' });
+  g.fillStyle = '#08041a'; g.fillRect(x - 5, y - 3, w + 10, 18);
+  g.fillStyle = '#c89030'; g.fillRect(x - 4, y - 2, w + 8, 16);
+  g.fillStyle = '#ffe890'; g.fillRect(x - 4, y - 2, w + 8, 1);
+  g.fillStyle = '#08041a'; g.fillRect(x - 2, y, w + 4, 12);
+  g.fillStyle = '#38101c'; g.fillRect(x, y + 1, w, 10);
+  g.fillStyle = '#ffd890'; g.fillRect(x, y + 1, k(b.shown), 10);
+  const c = b.flat && t % 4 < 2 ? ['#ffffff', '#ffffff', '#ffffff'] : ['#ff7868', '#e01c30', '#980c24'];
+  g.fillStyle = c[1]; g.fillRect(x, y + 1, k(b.hp), 10);
+  g.fillStyle = c[0]; g.fillRect(x, y + 1, k(b.hp), 3);
+  g.fillStyle = c[2]; g.fillRect(x, y + 9, k(b.hp), 2);
+}
+/** The rainbow of blades, opened like a fan above whoever is choosing. */
+const FAN = { y: 262, r0: 34, len: 104 }, fanX = 320, spread = (i) => (-162 + i * 18) * (Math.PI / 180);
+export function pickerAt(x, y) {
+  const d = Math.hypot(x - fanX, y - FAN.y), a = (Math.atan2(y - FAN.y, x - fanX) * 180) / Math.PI;
+  return d < 26 || d > 190 || a > 0 && a < 176 ? -1 : Math.max(0, Math.min(SABERS.length - 1, Math.round(((a > 0 ? a - 360 : a) + 162) / 18)));
+}
+export function drawPicker(g, S) {
+  const k = S.picker, open = Math.min(1, k.t / 26), gone = k.done ? k.done / 26 : 0;
+  g.fillStyle = `rgba(6,3,20,${0.74 * open * (1 - gone * 0.6)})`;
+  g.fillRect(0, 0, 640, 360);
+  const c = hue(k.i, S.t);
+  glow(g, fanX, FAN.y, 150, tint(k.i, S.t), 0.3 * open);
+  SABERS.forEach((_, i) => {
+    const on = i === k.i, a = -Math.PI / 2 + (spread(i) + Math.PI / 2) * (1 - (1 - open) ** 3), len = (on ? FAN.len + 34 + Math.sin(k.t * 0.12) * 4 : FAN.len) * open * (on ? 1 : 1 - gone);
+    g.globalAlpha = on ? 1 : 0.72 * (1 - gone);
+    rod(g, fanX + Math.cos(a) * FAN.r0, FAN.y + Math.sin(a) * FAN.r0, a, len, i, S.t + i * 9, on ? 1.2 : 0.5);
+    g.globalAlpha = 1;
+  });
+  g.drawImage(S.art.props.hilt, fanX - 6, FAN.y - 14 + Math.sin(k.t * 0.07) * 2);
+  if (k.t < 20) return;
+  drawText(g, tr('CHOOSE YOUR COLOUR'), 320, 30, { size: 2, style: 'gold' });
+  drawText(g, tr(SABERS[k.i][0]), 320, 292, { size: 2, style: 'white' });
+  if (!k.done) { const s = Math.sin(k.t * 0.14) * 2; for (const d of [-1, 1]) { g.fillStyle = css(mix(c, 0xffffff, 0.5)); for (let i = 0; i < 8; i++) g.fillRect(Math.round(320 + d * (110 + s + i)), 300 - 8 + i, 1, 17 - i * 2); } drawText(g, S.how('pick'), 320, 326, { style: S.t % 60 < 42 ? 'steel' : 'dim' }); }
 }
 export function drawMessages(g, S) {
   const h = S.hints[0];
@@ -53,6 +106,12 @@ export function drawThumbs(g, input, S) {
   g.globalAlpha = 0.8; g.fillStyle = '#ffffff';
   for (let i = 0; i < 9; i++) g.fillRect(JUMP_PAD.x - i, JUMP_PAD.y - 10 + i, i * 2 + 1, 1);
   g.fillRect(JUMP_PAD.x - 3, JUMP_PAD.y - 1, 7, 11);
+  if (input.armed) { // the sabre
+    ring(SABER_PAD.x, SABER_PAD.y, SABER_PAD.r, S.p?.swing ? 0.5 : 0.24, '#50f080'); ring(SABER_PAD.x, SABER_PAD.y, SABER_PAD.r - 4, 0.12);
+    g.globalAlpha = 0.9; g.fillStyle = '#ffffff';
+    for (let i = 0; i < 16; i++) g.fillRect(SABER_PAD.x - 6 + i, SABER_PAD.y + 6 - i, 3, 3);
+    for (let i = 0; i < 5; i++) g.fillRect(SABER_PAD.x - 12 + i, SABER_PAD.y + 12 - i, 4, 4);
+  }
   // The roll: an arrow chasing its tail
   const busy = S.p?.roll;
   ring(ROLL_PAD.x, ROLL_PAD.y, ROLL_PAD.r, busy ? 0.5 : 0.24, '#50c8ff'); ring(ROLL_PAD.x, ROLL_PAD.y, ROLL_PAD.r - 4, 0.12);

@@ -1,17 +1,14 @@
 // Slanted portrait panels for the character select screen.
 import { Pix, Mask, curve, ramp, mix, bayer, clamp } from '../core/pix.js';
 import { santaPortrait, PORTRAIT_W, PORTRAIT_H } from './portrait.js';
+import { princessPortrait } from './princess.js';
 import { INK } from './palette.js';
 
 export const PANEL = { w: 97, h: 210, skew: 28 }; // horizontal pitch, height, lean
 export const PANEL_BOX = { w: PANEL.w + PANEL.skew + 6, h: PANEL.h + 6 };
 
-/** The five heroes still to come, as shapes in the dark. */
+/** The four heroes still to come, as shapes in the dark. */
 const SHADOWS = [
-  // Elf: pointed ears and a long bent cap
-  (m) => m.ellipse(66, 96, 30, 34).poly([[40, 84], [8, 66], [38, 106]]).poly([[92, 84], [124, 66], [94, 106]])
-    .poly(curve([[34, 82, 1], [44, 44], [70, 20], [104, 28], [116, 52], [98, 48], [96, 82, 1]])).ellipse(116, 58, 8)
-    .poly(curve([[10, 216, 1], [18, 160], [50, 134], [82, 134], [114, 160], [122, 216, 1]])),
   // Reindeer: antlers and a long muzzle
   (m) => m.poly(curve([[42, 80], [66, 66], [90, 80], [88, 116], [82, 146], [66, 154], [50, 146], [44, 116]]))
     .poly(curve([[44, 84], [14, 82], [20, 98], [42, 102]])).poly(curve([[88, 84], [118, 82], [112, 98], [90, 102]]))
@@ -49,7 +46,9 @@ export function panels() {
   };
   const border = (c, hi) => new Pix(B.w, B.h).fill(quad(0).grow(1).sub(inside), INK).fill(frame, (x, y) => (frame.get(x - 1, y) && frame.get(x, y - 1) ? c : hi)).canvas();
   const santa = paint(santaPortrait(), [0x0c3440, 0x2c8060], 0xf8d878).canvas();
-  const locked = SHADOWS.map((draw) => {
+  const lady = princessPortrait(), princess = paint(lady, [0x281040, 0x9c3c8c], 0xffd0f0).canvas();
+  const outline = (m) => { for (let i = 0; i < m.a.length; i++) m.a[i] = lady.d[i * 4 + 3] ? 1 : 0; return m; }; // the princess too, until she is found
+  const locked = [outline, ...SHADOWS].map((draw) => {
     const f = new Pix(PORTRAIT_W, PORTRAIT_H), m = draw(new Mask(PORTRAIT_W, PORTRAIT_H));
     f.shade(m, ramp([0x05050e, 0x0a0a1a, 0x101228], 4), { R: 14, light: [-0.6, -0.6, 0.4], dither: 0.8, outline: 0x05040c, rim: { dir: [-0.8, -0.5], color: 0x4858a8, w: 2, k: 0.55, a: 0.8 } });
     return paint(f, [0x10102c, 0x1c1c48], 0x2c3068).canvas();
@@ -60,8 +59,8 @@ export function panels() {
   L.shade(M().rect(2, 11, 16, 11), ramp([0x6c3810, 0xd08820, 0xffe070], 7), { R: 4, outline: INK });
   L.rect(9, 14, 2, 5, INK).rect(8, 14, 4, 2, INK);
   return {
-    faces: [santa, ...locked], lock: L.canvas(), shape: quad(0),
-    borders: { idle: border(0x3c4478, 0x6c78b0), blink: [border(0xf02838, 0xff9080), border(0xffc020, 0xfff0a0), border(0xffffff, 0xffffff), border(0xffc020, 0xfff0a0)] },
+    faces: [santa, princess], dark: [null, ...locked], lock: L.canvas(), shape: quad(0),
+    borders: { idle: border(0x3c4478, 0x6c78b0), blink: [border(0xf02838, 0xff9080), border(0xffc020, 0xfff0a0), border(0xffffff, 0xffffff), border(0xffc020, 0xfff0a0)], cool: [border(0x2868f0, 0x90c0ff), border(0x30d8e8, 0xc0ffff), border(0xffffff, 0xffffff), border(0x30d8e8, 0xc0ffff)] },
     white: new Pix(B.w, B.h).fill(inside, 0xffffff).canvas(),
   };
 }

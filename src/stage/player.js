@@ -1,42 +1,75 @@
-// Santa under the player's control: walking in depth, rolling, jumping, flying.
-// x runs along the level, y is depth on the floor, z is height above it.
+// A hero under someone's control: walking, rolling, jumping, flying, fencing.
+// x runs along the level, z is height above the floor. Everybody walks on one
+// line, LANE pixels down the screen: left, right and up are all there is.
 import { sprite, spot } from './draw.js';
 import { SANTA } from '../art/santa.js';
 import { glow } from '../core/fx.js';
+import { drawSaber } from './saber.js';
 
-export const YMIN = 270, YMAX = 336, CEILING = 208, TURBO = 210;
-const GRAVITY = 0.36, JUMP = 7;
+export const LANE = 304, CEILING = 208, TURBO = 210, FULL = 5;
+/** What sets the heroes apart. */
+export const HEROES = {
+  santa: { name: 'SANTA', jump: 7, art: 'santa' },
+  princess: { name: 'PRINCESS', jump: 8.3, art: 'princess' }, // springs almost half as high again
+};
+const GRAVITY = 0.36;
 // The jetpack is a quick burst: a full tank burns in a second and a half, and
 // fills up again in one second, but only with both boots on the ground.
 const BURN = 1.1, FILL = 1.7, SETTLE = 10;
 const ROLL = 27, REST = 15; // ticks rolling, then ticks before the next one
+const SWING = 17; // ticks one stroke of the sabre takes
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const GROUND = { floor: true, z: 0 };
 
 export class Player {
-  constructor(x, y = 304) {
-    Object.assign(this, { x, y, z: 0, vx: 0, vy: 0, vz: 0, face: 1, ground: GROUND, jet: false, fuel: 0, inv: 0, stun: 0, squat: 0, soft: 0, buffer: 0, coyote: 0, step: 0, roll: 0, way: 1, rest: 0, want: 0, turbo: 0, still: 0, pose: null, thrust: false, flying: false, rising: false, t: 0 });
+  constructor(x, kind = 'santa') {
+    Object.assign(this, {
+      kind, x, y: LANE, z: 0, vx: 0, vz: 0, face: 1, ground: GROUND, hearts: FULL, ache: 0, ctl: {},
+      jet: false, fuel: 0, turbo: 0, still: 0, thrust: false, flying: false, rising: false,
+      saber: null, swing: 0, stroke: 0, lit: 0, blade: 0,
+      inv: 0, stun: 0, hold: 0, mute: 0, muted: 0, squat: 0, soft: 0, buffer: 0, coyote: 0, step: 0, roll: 0, way: 1, rest: 0, want: 0, leap: 0, pose: null, t: 0,
+    });
   }
-  /** How high he reaches: rolling, he fits under things. */
+  /** How high they reach: rolling, they fit under things. */
   get tall() { return this.roll ? 26 : 56; }
-  /** c: { x, y, jump (held), press (new), roll (new) } */
+  get key() { return this.y + (this.second ? 0.1 : 0.2); }
+  /** c: { x, jump (held), press (new), roll (new), slash (new) } */
   update(S, c) {
     this.t++;
-    c = { x: 0, y: 0, ...c };
-    if (this.manual) { if (this.pose) this.pose4(); return; } // a cut-scene moves him by hand
+    this.ctl = c = { x: 0, ...c };
+    if (this.ache > 0) this.ache--;
+    this.blade = clamp(this.blade + (this.lit > 0 || this.swing ? 0.2 : -0.08), 0, 1);
+    if (this.lit > 0) this.lit--;
+    if (this.manual) { if (this.pose) this.pose4(); return; } // a cut-scene moves them by hand
     if (this.inv > 0) this.inv--;
     if (this.soft > 0) this.soft--;
     if (this.rest > 0) this.rest--;
     if (this.turbo > 0) { this.turbo--; this.fuel = 100; if (this.t % 5 === 0) S.twinkle(this.x + (Math.random() - 0.5) * 36, this.y - this.z - Math.random() * 60); }
-    if (this.stun > 0) { this.stun--; c = { x: 0, y: 0 }; }
+    if (this.stun > 0) { this.stun--; c = { x: 0 }; }
+    // Back from a fall: a moment to catch their breath, and a direction that is
+    // still held down from before does not count until it is pressed again
+    if (this.hold > 0) { this.hold--; c = { x: 0 }; }
+    if (this.mute) { if (Math.sign(this.ctl.x) !== this.mute || --this.muted <= 0) this.mute = 0; else c = { ...c, x: 0 }; }
+    if (this.leap > 0) { this.leap--; c = { x: 0 }; }
+    if (c.slash && !this.saber) c = { ...c, roll: true }; // nothing to swing yet
     this.want = c.roll ? 9 : Math.max(0, this.want - 1);
     this.buffer = c.press ? 9 : Math.max(0, this.buffer - 1);
     if (!c.jump) this.flying = false; else if (c.press && !this.ground && !this.coyote) this.flying = true;
+
+    // The sabre: down, then up, then down again
+    if (this.swing > 0) { this.swing--; S.strike(this, SWING - this.swing); }
+    if (c.slash && this.saber !== null && this.swing < 5 && !this.stun && !this.roll) {
+      this.swing = SWING;
+      this.stroke++;
+      this.lit = 100;
+      S.sound('swing');
+    }
 
     // Head over heels
     if (this.want && this.ground && !this.roll && !this.rest && !this.squat && !this.stun) {
       this.want = 0;
       this.roll = ROLL;
+      this.swing = 0;
       this.way = Math.abs(c.x) > 0.3 ? Math.sign(c.x) : this.face;
       this.face = this.way;
       S.sound('tumble');
@@ -47,43 +80,39 @@ export class Player {
       if (--this.roll === 0) { if (low) this.roll = 1; else this.rest = REST; } // stay tucked until there is room
       if (this.buffer && this.coyote && !low) { this.roll = 0; this.rest = 6; } // a jump out of the roll carries its speed
       this.vx = this.way * Math.max(3.4, 5.2 - (ROLL - this.roll) * 0.07);
-      this.vy += clamp(c.y * 1.2 - this.vy, -0.2, 0.2);
       if (this.ground && this.t % 5 === 0) S.dust(this.x - this.way * 12, this.y - this.z, 1);
-    } else if (!this.stun) { // Along the floor
-      const top = this.thrust ? 3.3 : this.ground ? 2.7 : 2.9, acc = this.ground ? 0.3 : 0.2;
+    } else if (!this.stun && !this.leap) { // Along the floor
+      const top = (this.thrust ? 3.3 : this.ground ? 2.7 : 2.9) * (this.swing && this.ground ? 0.55 : 1), acc = this.ground ? 0.3 : 0.2;
       this.vx += clamp(c.x * top - this.vx, -acc, acc);
-      this.vy += clamp(c.y * 1.6 - this.vy, -0.3, 0.3);
-      if (Math.abs(c.x) > 0.1) this.face = Math.sign(c.x);
+      if (Math.abs(c.x) > 0.1 && !this.swing) this.face = Math.sign(c.x);
     }
     this.x = clamp(this.x + this.vx, S.left + 16, S.right - 16);
-    this.y = clamp(this.y + this.vy, YMIN, YMAX);
-    if (S.solid) S.solid(this);
+    S.solid(this);
 
     // What is underfoot?
     const g = this.ground;
     if (g) {
       if (g.dx) this.x += g.dx;
-      if (g.floor ? S.pitAt(this.x) : this.x < g.x - 7 || this.x > g.x + g.w + 7) this.ground = null;
+      if (g.floor ? S.pitAt(this.x) : g.gone || this.x < g.x - 7 || this.x > g.x + g.w + 7) this.ground = null;
       else {
         this.z = g.z;
-        if (!g.floor) this.y = clamp(this.y, g.y + 6, g.y + 23);
-        if (!g.move && !S.danger?.(this)) this.safe = { x: this.x, y: this.y, z: this.z, ground: g };
+        if (!g.move && !S.danger(this)) this.safe = { x: g.floor ? this.x : clamp(this.x, g.x + Math.min(30, g.w / 2), g.x + g.w - Math.min(30, g.w / 2)), z: this.z, ground: g };
         if (this.jet && ++this.still > SETTLE) this.fuel = Math.min(100, this.fuel + FILL);
       }
     }
     if (!this.ground) this.still = 0;
     this.coyote = this.ground ? 7 : Math.max(0, this.coyote - 1);
 
-    // Knees bend for a moment, then up he goes
-    if (this.squat) { if (--this.squat === 0) { this.vz = JUMP; this.ground = null; this.coyote = 0; this.rising = true; S.sound('jump'); S.dust(this.x, this.y - this.z, 4); } } else if (this.buffer && this.coyote) { this.squat = 4; this.buffer = 0; }
+    // Knees bend for a moment, then up they go
+    if (this.squat) { if (--this.squat === 0) { this.vz = HEROES[this.kind].jump; this.ground = null; this.coyote = 0; this.rising = true; S.sound('jump'); S.dust(this.x, this.y - this.z, 4); } } else if (this.buffer && this.coyote) { this.squat = 4; this.buffer = 0; }
 
     this.thrust = false;
     if (!this.ground && !this.squat) this.fly(S, c);
-    this.pose4(S);
+    this.pose4();
   }
   fly(S, c) {
     const z0 = this.z;
-    if (this.rising && !c.jump && this.vz > 2.8) this.vz = 2.8; // short tap, short hop
+    if (this.rising && !c.jump && this.vz > 2.8 && !this.leap) this.vz = 2.8; // short tap, short hop
     if (this.vz <= 0) this.rising = false;
     if (this.jet && c.jump && this.vz < 1.6) this.flying = true;
     if (this.jet && c.jump && this.flying) {
@@ -97,8 +126,6 @@ export class Player {
     this.vz = Math.max(this.vz - GRAVITY, -7.4);
     this.z += this.vz;
     if (this.z > CEILING) { this.z = CEILING; this.vz = Math.min(0, this.vz); }
-    const under = S.support(this.x, 999, -999, z0);
-    if (under && !under.floor && this.vz < 1) this.y += clamp((under.y + 15 - this.y) * 0.16, -2.4, 2.4); // glide over the platform
     const pit = S.pitAt(this.x);
     if (this.z < 0 && this.pit) this.x = clamp(this.x, this.pit.x + 9, this.pit.x + this.pit.w - 9); else this.pit = pit;
     if (this.vz <= 0) {
@@ -106,38 +133,47 @@ export class Player {
       if (g) {
         this.z = g.z;
         this.ground = g;
+        this.leap = 0;
         if (this.vz < -3) { this.soft = 10; S.sound('land'); S.dust(this.x, this.y - this.z, 5); }
         this.vz = 0;
       }
     }
     if (this.z < S.depth) S.fell(this);
   }
-  bounce(v) { this.vz = v; this.ground = null; this.rising = true; this.squat = 0; this.coyote = 0; }
+  bounce(v) { this.vz = v; this.ground = null; this.rising = true; this.squat = 0; this.coyote = 0; this.leap = 0; }
+  /** Kick off something big: a somersault that lands well clear of it. */
+  vault(dir, far = 4, up = 7.6) {
+    this.bounce(up);
+    Object.assign(this, { leap: 90, vx: dir * far, way: dir, face: -dir, roll: 0, swing: 0, flying: false, inv: Math.max(this.inv, 50) });
+  }
   pose4() {
     const v = Math.abs(this.vx);
     let name = 'idle', f = this.t / 9;
     if (this.stun > 0) name = 'hurt';
-    else if (this.roll) { name = 'roll'; f = ((ROLL - this.roll) * 8 * 1.5) / ROLL; } else if (this.squat) { name = 'crouch'; f = this.squat > 2 ? 0 : 1; } else if (!this.ground) {
+    else if (this.leap > 0 && !this.ground && this.vz > -5.4) { name = 'roll'; f = 800 - this.t * 0.36; } else if (this.swing) { name = this.stroke % 2 ? 'cut' : 'lift'; f = Math.min(3, (SWING - this.swing) / 3.4); } else if (this.roll) { name = 'roll'; f = ((ROLL - this.roll) * 8 * 1.5) / ROLL; } else if (this.squat) { name = 'crouch'; f = this.squat > 2 ? 0 : 1; } else if (!this.ground) {
       if (this.thrust) { name = 'jet'; f = this.t / 4; } else if (this.vz > 1.2) { name = 'rise'; f = this.vz > 4 ? 0 : 1; } else if (this.vz > -1.8) name = 'apex'; else { name = 'fall'; f = this.vz > -4.6 ? 0 : 1; }
-    } else if (this.soft) { name = 'crouch'; f = this.soft > 4 ? 1 : 0; } else if (v > 1.9) { name = 'run'; this.step += v / 6.4; f = this.step; } else if (v > 0.25 || Math.abs(this.vy) > 0.3) { name = 'walk'; this.step += Math.max(v, Math.abs(this.vy)) / 4.6; f = this.step; }
+    } else if (this.soft) { name = 'crouch'; f = this.soft > 4 ? 1 : 0; } else if (v > 1.9) { name = 'run'; this.step += v / 6.4; f = this.step; } else if (v > 0.25) { name = 'walk'; this.step += v / 4.6; f = this.step; }
     if (this.roll === 1 && !this.stun) f = this.t / 3;
     if (this.pose) { name = this.pose; f = this.t / (name === 'sit' ? 14 : name === 'cheer' ? 12 : 5); }
     this.anim = [name, Math.floor(f)];
   }
-  get key() { return this.y + 0.2; }
+  /** The frame to show: { img, hand: [x, y, blade angle] } */
+  frame(S) {
+    const set = S.art[HEROES[this.kind].art + (this.jet ? 'Jet' : '')], name = set[this.anim?.[0]] ? this.anim[0] : 'idle', list = set[name], n = list.length, i = (((this.anim?.[1] ?? 0) % n) + n) % n;
+    return { img: list[i], hand: set.hands[name]?.[i] };
+  }
   draw(g, S) {
     if (!this.hidden) this.paint(g, S);
   }
   paint(g, S) {
-    const { art } = S, below = S.support(this.x, 999, -999, this.z);
+    const below = S.support(this.x, 999, -999, this.z), Y = this.y - this.z;
     if (below && !this.noShadow) spot(g, this.x, this.y - below.z, 34, 0.42 - Math.min(0.26, (this.z - below.z) / 500));
-    if (this.jet) {
-      if (this.thrust) { S.flame.jet(this.x - this.face * 13, this.y - this.z - 30, -this.face * 0.22, 1, 0.72); S.flame.jet(this.x - this.face * 17, this.y - this.z - 31, -this.face * 0.22, 1, 0.62); glow(g, this.x - this.face * 14, this.y - this.z - 18, 40, 0xff8030, 0.6); }
-      S.flame.draw(g);
-    }
-    const set = (this.jet ? art.santaJet : art.santa), list = set[this.anim?.[0] ?? 'idle'] ?? set.idle;
-    if (this.inv > 0 && this.stun <= 0 && this.t % 8 < 4) g.globalAlpha = 0.35; // safe for a moment after a knock
-    sprite(g, list[(this.anim?.[1] ?? 0) % list.length], this.x, this.y - this.z, this.face < 0, SANTA.cx, SANTA.foot);
+    if (this.jet && this.thrust) { S.flame.jet(this.x - this.face * 13, Y - 30, -this.face * 0.22, 1, 0.72); S.flame.jet(this.x - this.face * 17, Y - 31, -this.face * 0.22, 1, 0.62); glow(g, this.x - this.face * 14, Y - 18, 40, 0xff8030, 0.6); }
+    if (!this.second) S.flame.draw(g);
+    const { img, hand } = this.frame(S);
+    if (this.inv > 0 && this.stun <= 0 && !this.leap && this.t % 8 < 4) g.globalAlpha = 0.35; // safe for a moment after a knock
+    sprite(g, img, this.x, Y, this.face < 0, SANTA.cx, SANTA.foot);
+    if (this.saber !== null && hand) drawSaber(g, S, this, this.x + (hand[0] - SANTA.cx) * this.face, Y + hand[1] - SANTA.foot, hand[2], SWING - this.swing);
     g.globalAlpha = 1;
   }
 }

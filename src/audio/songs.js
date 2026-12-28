@@ -3,6 +3,7 @@
 //  works       - Deck the Halls (Wales, 16th century), plus an original second theme
 //  island      - Jingle Bells (J. L. Pierpont, 1857), as a calypso
 //  sunset      - Silent Night (F. X. Gruber, 1818)
+//  temple      - We Three Kings (J. H. Hopkins Jr., 1857), as a caravan march
 // Arrangements are original. Times are in eighth notes.
 
 const NAMES = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
@@ -111,9 +112,27 @@ function sunset() {
   }
   return louder(s.end(0), 1.9); // few instruments, so each may speak up
 }
+/** Torchlight and old stones: hand drums, plucked strings, and three kings on their way. */
+function temple() {
+  const s = score(104, 6);
+  const verse = 'B4:2 A4:1 G4:2 E4:1 | F#4:1 G4:1 F#4:1 E4:3', road = 'G4:2 G4:1 G4:2 D4:1 | G4:2 E4:1 G4:3';
+  const line = tune(`${verse} | ${verse} | G4:2 G4:1 A4:2 A4:1 | B4:2 B4:1 D5:1 C5:1 B4:1 | A4:1 B4:1 A4:1 G4:2 F#4:1 | E4:6`), star = tune(`${road} | ${road} | G4:2 G4:1 A4:2 B4:1 | C5:2 B4:1 A4:2 B4:1 | ${road}`);
+  const vc = ['Em', ['B', 'Em'], 'Em', ['B', 'Em'], ['G', 'D'], 'G', ['Am', 'B'], 'Em'], rc = ['G', ['C', 'G'], 'G', ['C', 'G'], ['G', 'D'], ['C', 'D'], 'G', ['C', 'G']];
+  const march = (list, v) => {
+    s.each(list, (c, t, l) => { const r = root(c); s.add(t, 'bass', r, 1.8, v); s.add(t + 2, 'bass', r + 7, 0.9, v * 0.7); if (l > 3) { s.add(t + 3, 'bass', r + 12, 1.8, v * 0.85); s.add(t + 5, 'bass', r + 7, 0.9, v * 0.7); } const p = CHORD[c].slice(1).map(n); for (let k = 0; k < l; k++) s.add(t + k, 'pizz', p[[0, 1, 2, 1, 2, 1][k % 6]] + 12, 0.9, v * (k % 3 ? 0.36 : 0.55), { pan: k % 2 ? 0.4 : -0.3 }); });
+    s.drums(list.length, { kick: 'x..o..', tom: '..x.xx', shake: 'xoxxox', clave: 'x..x.x' });
+  };
+  s.pad(['Em', 'Em'], 'choir', 0.5); march(['Em', 'Em', 'Em', ['Am', 'B']], 0.8); s.line(tune('-:6 | -:6 | E5:1 F#5:1 G5:1 B5:3 | A5:1 G5:1 F#5:1 D#5:3'), 'flute', 0.8, 0, { vib: 1 }); s.bar = 4;
+  march(vc, 0.95); s.line(line, 'flute', 1, 12, { vib: 1 }); s.bar = 12;
+  march(vc, 1); s.line(line, 'brass', 0.75); s.line(line, 'flute', 0.5, 12, { vib: 1 }); s.pad(vc, 'strings', 0.45); s.bar = 20;
+  s.pad(['D'], 'choir', 0.7, 12); s.drums(1, { tom: 'xxxxxx', crash: 'x.....' }); s.line(tune('F#4:3 A4:3'), 'brass', 0.8, 12); s.bar = 21;
+  march(rc, 1); s.line(star, 'lead', 0.7, 12, { vib: 1 }); s.line(star, 'bell', 0.6, 24); s.pad(rc, 'choir', 0.55, 12); s.pad(rc, 'strings', 0.4); s.bar = 29;
+  march(rc, 1); s.line(star, 'brass', 0.8, 0); s.line(star, 'bell', 0.6, 12); s.pad(rc, 'choir', 0.6, 12); s.drums(8, { tom: 'xxxxxx' }, 7); s.bar = 37;
+  return louder(s.end(4), 1.25);
+}
 const louder = (song, k) => { for (const e of song.events) e.vel *= k; return song; };
 
-export const SONGS = { cells: () => merry(142, false), boss: () => merry(178, true), works, island, sunset };
+export const SONGS = { cells: () => merry(142, false), boss: () => merry(178, true), works, island, temple, sunset };
 
 const sting = (bpm, parts) => { const s = score(bpm); for (const [line, inst, vel, up = 0] of parts) s.line(tune(line), inst, vel, up); return louder({ events: s.end(0).events, eighth: 60 / bpm / 2 }, 1.7); };
 /** Short phrases for big moments. */
@@ -121,5 +140,8 @@ export const STINGS = {
   found: () => sting(150, [['G4:1 A4:1 B4:1 D5:1 G5:3 F#5:1 G5:8', 'brass', 1], ['G5:1 A5:1 B5:1 D6:1 G6:4 -:1 D6:1 G6:6', 'bell', 0.9], ['G3:4 C4:4 G3:8', 'timpani', 0.9, -12], ['B4:4 C5:3 -:1 B4:8', 'choir', 0.8], ['D5:4 E5:3 -:1 D5:8', 'strings', 0.8]]),
   friend: () => sting(180, [['C5:1 E5:1 G5:1 C6:1 G5:1 C6:3', 'bell', 0.9], ['E5:1 G5:1 C6:1 E6:1 C6:1 E6:3', 'bell', 0.5]]),
   over: () => sting(110, [['E5 D5 C5 B4:6', 'bell', 0.8], ['C4:4 G3:6', 'strings', 0.7]]),
+  // The sabre: the whole orchestra climbs into a wall of light
+  saber: () => sting(120, [['E4:1 B4:1 E5:1 F#5:1 G5:3 F#5:1 | B5:3 A5:1 B5:8', 'brass', 1.1], ['E3:4 C3:4 | G3:4 E3:8', 'brass', 0.8], ['E4:4 E4:4 | D4:4 E4:8', 'choir', 1], ['B4:4 C5:4 | B4:4 B4:8', 'choir', 1], ['G4:4 G4:4 | G4:4 G4:8', 'strings', 1], ['E2:1 E2:1 E2:1 E2:1 C3:1 C3:1 C3:1 C3:1 | D3:1 D3:1 D3:1 D3:1 E2:8', 'timpani', 1], ['-:4 E6:1 G6:1 B6:2 | D6:1 F#6:1 A6:2 E6:1 G6:1 B6:6', 'bell', 0.8], ['E4:1 -:7 | -:4 E4:4', 'crash', 0.9]]),
+  princess: () => sting(150, [['G4:1 C5:1 E5:1 G5:3 E5:1 G5:1 | C6:8', 'flute', 1.2], ['C5:2 E5:2 G5:2 E5:2 | E5:8', 'bell', 0.9], ['C4:4 F4:4 | G4:8', 'strings', 0.9], ['E4:4 A4:4 | C5:8', 'choir', 0.8], ['C3:4 F3:4 | C3:8', 'timpani', 0.7]]),
   win: () => sting(170, [['C5:1 C5:1 C5:1 F5:3 E5:1 F5:1 G5:8', 'brass', 1], ['F5:3 A5:3 C6:2 E6:8', 'bell', 0.8], ['A4:3 C5:5 C5:8', 'strings', 0.8]]),
 };

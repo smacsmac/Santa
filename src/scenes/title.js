@@ -1,14 +1,15 @@
 // Splash screen: logo, Santa hovering over the village, main menu.
 import { drawText } from '../core/font.js';
 import { tr } from '../core/lang.js';
+import { saved } from '../core/save.js';
 import { Particles, glow } from '../core/fx.js';
 import { HERO_NOZZLES, HERO_JET_DIR, HERO_MUZZLE } from '../art/hero.js';
 
 const LOGO = { x: 74, y: 2 };
 const HOVER = { x: 464, y: 146 };
 const ITEMS = [
-  { label: '1P GAME', go: 'select' },
-  { label: '2P GAME', locked: true },
+  { label: '1P GAME', go: 'select', with: { players: 1 } },
+  { label: '2P GAME', go: 'select', with: { players: 2 }, get locked() { return !saved().princess; } }, // it takes two heroes
   { label: 'OPTIONS', go: 'options' },
 ];
 const rowY = (i) => 172 + i * 23;
@@ -29,6 +30,7 @@ export class Title {
     if (menu) { this.mode = 'menu'; this.t = Math.max(this.t, T_READY); this.game.sound.playMusic(); }
     this.deny = 0;
     this.picked = 0;
+    this.game.input?.join();
   }
   update(input) {
     const { game } = this, t = ++this.t;
@@ -44,7 +46,7 @@ export class Title {
     const s = this.santa();
     if (s.visible) for (const n of HERO_NOZZLES) this.fx.jet(s.x + n.x, s.y + n.y, HERO_JET_DIR.x, HERO_JET_DIR.y, s.power);
 
-    if (this.picked) { if (++this.picked > 34) game.go(ITEMS[this.cursor].go); return; }
+    if (this.picked) { if (++this.picked > 34) game.go(ITEMS[this.cursor].go, ITEMS[this.cursor].with); return; }
 
     if (this.mode === 'press') {
       if (!input.any) return;
@@ -152,7 +154,7 @@ export class Title {
     if (this.deny > 0) {
       g.fillStyle = 'rgba(8,4,26,0.82)';
       g.fillRect(196, 240, 248, 16);
-      drawText(g, tr('FINISH THE 1P GAME TO UNLOCK'), 320, 244, { style: 'gold' });
+      drawText(g, tr('SAVE THE PRINCESS FIRST!'), 320, 244, { style: 'gold' });
     }
   }
 }

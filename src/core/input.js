@@ -1,52 +1,63 @@
-// Keyboard, gamepad, mouse and touch, reduced to a few game actions.
-// hit(a): pressed this tick. down(a): still held. stick: where to walk.
+// Keyboard, gamepads, mouse and touch, reduced to a few game actions.
+// Every device keeps its own list, so two players can share one computer.
+// hit(a): pressed this tick. down(a): still held. Add a seat (0 or 1) for one player only.
 
-const KEYS = {
+const MAIN = {
   ArrowUp: ['up'], ArrowDown: ['down'], ArrowLeft: ['left'], ArrowRight: ['right'],
   KeyW: ['up'], KeyS: ['down'], KeyA: ['left'], KeyD: ['right'], // physical keys: ZQSD on a French keyboard
-  Space: ['ok', 'jump'], KeyK: ['jump'], KeyX: ['jump'], KeyC: ['roll'], KeyV: ['roll'], KeyJ: ['roll'],
-  Enter: ['ok', 'start'], NumpadEnter: ['ok', 'start'], Escape: ['back', 'start'], KeyP: ['start'], Backspace: ['back'], KeyM: ['mute'], KeyF: ['full'],
+  Space: ['ok', 'jump'], KeyK: ['jump'], KeyC: ['roll'], KeyV: ['roll'], KeyJ: ['roll'], KeyX: ['slash'], KeyL: ['slash'],
+  Enter: ['ok', 'start'], Escape: ['back', 'start'], KeyP: ['start'], Backspace: ['back'], KeyM: ['mute'], KeyF: ['full'],
 };
-const PAD = { 12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'], 0: ['ok', 'jump'], 3: ['jump'], 9: ['ok', 'start'], 1: ['back', 'roll'], 2: ['roll'], 5: ['roll'] };
-export const JUMP_PAD = { x: 594, y: 300, r: 34 }, ROLL_PAD = { x: 520, y: 326, r: 26 }, PAUSE_PAD = { x: 622, y: 18 };
+/** Player two on the same keyboard. */
+const NUMPAD = {
+  Numpad8: ['up'], Numpad4: ['left'], Numpad6: ['right'], Numpad5: ['down'], Numpad2: ['down'],
+  Numpad0: ['ok', 'jump'], NumpadDecimal: ['back', 'roll'], Numpad3: ['roll'], NumpadEnter: ['ok', 'slash'], NumpadAdd: ['slash'],
+};
+const PAD = { 12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'], 0: ['ok', 'jump'], 3: ['jump'], 9: ['ok', 'start'], 1: ['back', 'roll'], 5: ['roll'], 2: ['slash'], 7: ['slash'] };
+export const JUMP_PAD = { x: 594, y: 300, r: 34 }, ROLL_PAD = { x: 520, y: 326, r: 26 }, SABER_PAD = { x: 530, y: 260, r: 26 }, PAUSE_PAD = { x: 622, y: 18 };
+const isPad = (d) => d.startsWith('pad'), over = (x, y, b) => Math.hypot(x - b.x, y - b.y) < b.r + 8;
 
 export class Input {
   /** toGame converts page coordinates into game pixels. */
   constructor(target, toGame, onGesture) {
-    this.queue = new Set();
-    this.keys = new Map(); // key code => its actions, while held
+    this.devices = { keys: { queue: new Set(), held: new Map() }, numpad: { queue: new Set(), held: new Map() }, touch: { queue: new Set(), held: new Map() } };
     this.any = false;
     this.pointer = { x: -1, y: -1, moved: false, tapped: false };
-    this.pad = {};
     this.playing = false; // true while a level wants thumb controls
-    this.device = 'keys';
+    this.armed = false; // true once there is a sabre to press a button for
+    this.last = 'keys'; // whichever device player one touched last
+    // Seats. While `split` is false every device steers player one.
+    this.split = false;
+    this.duo = false; // two players chosen from the menu, rather than one who is joined on the way
+    this.first = 'keys';
+    this.pads = []; // gamepads in the order they were picked up
     this.touch = { stick: null, jump: new Set() };
     addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       onGesture();
-      const a = KEYS[e.code];
+      const dev = e.code in NUMPAD ? 'numpad' : 'keys', a = NUMPAD[e.code] ?? MAIN[e.code];
       if (a) e.preventDefault();
       if (e.repeat) return;
-      this.device = 'keys';
-      if (a) { a.forEach((v) => this.queue.add(v)); this.keys.set(e.code, a); }
-      if (!a?.includes('mute') && !a?.includes('full') && !/^(Shift|Tab|Caps|F\d)/.test(e.code)) this.any = true;
+      if (a) { this.press(dev, a); this.devices[dev].held.set(e.code, a); }
+      if (!a?.includes('mute') && !a?.includes('full') && !/^(Shift|Tab|Caps|NumLock|F\d)/.test(e.code)) this.any = true;
     });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('keyup', (e) => { this.devices.keys.held.delete(e.code); this.devices.numpad.held.delete(e.code); });
     // Nothing may stay pressed when the window loses the keyboard
-    const letGo = () => { this.keys.clear(); this.touch.stick = null; this.touch.jump.clear(); };
+    const letGo = () => { this.devices.keys.held.clear(); this.devices.numpad.held.clear(); this.touch.stick = null; this.touch.jump.clear(); };
     addEventListener('blur', letGo);
     document.addEventListener('visibilitychange', letGo);
 
     const track = (e) => { const [x, y] = toGame(e.clientX, e.clientY); this.pointer.x = x; this.pointer.y = y; return [x, y]; };
     target.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse') return;
-      this.device = 'touch';
+      this.last = 'touch';
       const [x, y] = track(e);
       if (!this.playing) return;
-      if (x > 588 && y < 44) this.queue.add('start');
+      if (x > 588 && y < 44) this.press('touch', ['start']);
       else if (x < 320) this.touch.stick = { id: e.pointerId, x0: x, y0: y, x, y };
-      else if (Math.hypot(x - ROLL_PAD.x, y - ROLL_PAD.y) < ROLL_PAD.r + 10) this.queue.add('roll');
-      else { this.touch.jump.add(e.pointerId); this.queue.add('jump'); }
+      else if (over(x, y, ROLL_PAD)) this.press('touch', ['roll']);
+      else if (this.armed && over(x, y, SABER_PAD)) this.press('touch', ['slash']);
+      else { this.touch.jump.add(e.pointerId); this.press('touch', ['jump']); }
     });
     target.addEventListener('pointermove', (e) => {
       const [x, y] = track(e), s = this.touch.stick;
@@ -72,35 +83,75 @@ export class Input {
     for (const type of ['touchend', 'click']) target.addEventListener(type, onGesture); // older iPhones
     target.addEventListener('contextmenu', (e) => e.preventDefault());
   }
+  press(dev, actions) {
+    for (const a of actions) this.devices[dev].queue.add(a);
+    if (this.seatOf(dev) === 0) this.last = dev;
+  }
   pollPads() {
+    const here = [];
     for (const p of navigator.getGamepads?.() ?? []) {
       if (!p) continue;
-      const now = {};
-      for (const [i, list] of Object.entries(PAD)) if (p.buttons[i]?.pressed) for (const a of list) now[a] = true;
-      if (p.axes[0] < -0.4) now.left = true;
-      if (p.axes[0] > 0.4) now.right = true;
-      if (p.axes[1] < -0.4) now.up = true;
-      if (p.axes[1] > 0.4) now.down = true;
-      const was = this.pad[p.index] ?? {};
-      for (const a of Object.keys(now)) if (!was[a]) { this.queue.add(a); this.any = true; this.device = 'pad'; }
-      this.pad[p.index] = now;
+      const id = `pad${p.index}`, now = new Map();
+      here.push(id);
+      for (const [i, list] of Object.entries(PAD)) if (p.buttons[i]?.pressed) now.set(i, list);
+      if (p.axes[0] < -0.4) now.set('l', ['left']);
+      if (p.axes[0] > 0.4) now.set('r', ['right']);
+      if (p.axes[1] < -0.4) now.set('u', ['up']);
+      if (p.axes[1] > 0.4) now.set('d', ['down']);
+      const dev = (this.devices[id] ??= { queue: new Set(), held: new Map() }), was = dev.held;
+      dev.held = now;
+      for (const [k, list] of now) if (!was.has(k)) { if (!this.pads.includes(id)) this.pads.push(id); this.press(id, list); this.any = true; }
     }
+    for (const id of Object.keys(this.devices)) if (isPad(id) && !here.includes(id)) { delete this.devices[id]; this.pads = this.pads.filter((d) => d !== id); }
   }
-  hit(action) { return this.queue.has(action); }
-  down(action) {
-    if (action === 'jump' && this.touch.jump.size) return true;
-    for (const list of this.keys.values()) if (list.includes(action)) return true;
-    return Object.values(this.pad).some((p) => p[action]);
+  // --- Who is holding what ---
+  /** Everyone steers player one again. */
+  join() { this.split = this.duo = false; }
+  /** From now on there are two players; whatever player one is using stays theirs. */
+  part(duo = false) {
+    if (this.split) { this.duo ||= duo; return; }
+    this.first = this.last;
+    if (isPad(this.first)) this.pads = [this.first, ...this.pads.filter((d) => d !== this.first)]; else if (!duo) this.pads = [];
+    this.split = true;
+    this.duo = duo;
   }
-  /** Walking direction, each axis from -1 to 1. */
-  get stick() {
-    const s = this.touch.stick, f = (d) => (Math.abs(d) < 7 ? 0 : Math.max(-1, Math.min(1, d / 22)));
+  seatOf(dev) {
+    if (!this.split) return 0;
+    const padFirst = isPad(this.first), n = this.pads.length;
+    if (dev === 'numpad') return 1;
+    if (dev === 'keys' || dev === 'touch') return this.duo && padFirst && n < 2 ? 1 : 0;
+    if (n > 1 && (padFirst || this.duo)) return dev === this.pads[0] ? 0 : 1;
+    return padFirst ? 0 : 1; // a single gamepad goes to whoever is not at the keyboard
+  }
+  of(seat) { const all = Object.entries(this.devices); return (seat === undefined ? all : all.filter(([d]) => this.seatOf(d) === seat)).map(([, v]) => v); }
+  /** 'keys', 'pad' or 'touch': which buttons to name in the hints. */
+  get device() { return isPad(this.last) ? 'pad' : this.last === 'touch' ? 'touch' : 'keys'; }
+  /** Name of what a seat is using, for the select screen. */
+  label(seat) {
+    const pads = this.pads.filter((d) => this.seatOf(d) === seat);
+    if (pads.length) return 'GAMEPAD';
+    return seat ? (this.seatOf('keys') === 1 ? 'KEYBOARD' : 'NUMPAD') : this.last === 'touch' ? 'TOUCH' : 'KEYBOARD';
+  }
+
+  hit(action, seat) { return this.of(seat).some((d) => d.queue.has(action)); }
+  down(action, seat) {
+    if (action === 'jump' && this.touch.jump.size && (seat === undefined || this.seatOf('touch') === seat)) return true;
+    return this.of(seat).some((d) => { for (const list of d.held.values()) if (list.includes(action)) return true; return false; });
+  }
+  /** Did this seat press anything at all this tick? */
+  busy(seat) { return this.of(seat).some((d) => d.queue.size > 0); }
+  /** Direction, each axis from -1 to 1. */
+  stick(seat) {
+    const s = seat === undefined || this.seatOf('touch') === seat ? this.touch.stick : null, f = (d) => (Math.abs(d) < 7 ? 0 : Math.max(-1, Math.min(1, d / 22)));
     if (s) return { x: f(s.x - s.x0), y: f(s.y - s.y0) };
-    return { x: (this.down('right') ? 1 : 0) - (this.down('left') ? 1 : 0), y: (this.down('down') ? 1 : 0) - (this.down('up') ? 1 : 0) };
+    const on = (a) => (this.down(a, seat) ? 1 : 0);
+    return { x: on('right') - on('left'), y: on('down') - on('up') };
   }
+  /** Everything a hero needs to know this tick. */
+  ctl(seat) { return { ...this.stick(seat), jump: this.down('jump', seat), press: this.hit('jump', seat), roll: this.hit('roll', seat), slash: this.hit('slash', seat) }; }
   /** Forget this frame's presses. */
   clear() {
-    this.queue.clear();
+    for (const d of Object.values(this.devices)) d.queue.clear();
     this.any = false;
     this.pointer.moved = this.pointer.tapped = false;
   }
