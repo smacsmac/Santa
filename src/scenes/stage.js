@@ -69,7 +69,7 @@ export class Stage {
     for (const h of this.team) h.safe = { x: p.x, z: 0, ground: GROUND };
     // Friends who are already free are not waiting any more, and whatever lies
     // behind the starting point has already happened
-    this.things = this.things.filter((q) => !((q.kind === 'cage' || q.kind === 'button') && this.saved.has(q.n)) && !(q.kind === 'cue' && q.x <= p.x) && !(q.once && q.x < p.x));
+    this.things = this.things.filter((q) => !((q.kind === 'cage' || q.kind === 'button') && this.saved.has(q.n)) && !(q.kind === 'cue' && q.x <= p.x) && !(q.once && q.x < p.x) && !(q.foe && q !== this.boss && q.x < p.x + 60));
     for (const q of this.things) if (q.kind === 'star' && q.x < p.x) q.lit = true;
     if (this.zone === 'fortress') {
       if (start.jet) { this.right = this.full = ARENA.right; this.left = FACTORY - 200; } else if (quest.first) this.pack = this.add(jetpack(VAULT + 320)); else this.right = this.full = ARENA.right;
@@ -134,7 +134,7 @@ export class Stage {
     if (this.picker) this.choose(input);
     const two = this.team[1];
     if (two) { // a second player may take over, or hand back, at any moment
-      if (two.ai && input.busy(1)) { two.ai = false; two.idle = 0; this.sound('confirm'); if (!this.flight) this.pop(tr('PLAYER 2!'), two.x, two.y - two.z - 80); }
+      if (two.ai && input.busy(1)) { two.ai = false; two.idle = 0; this.sound('confirm'); if (!this.flight) this.pop(tr('PLAYER 2!'), two.x, two.y - two.z - 100); }
       const c = input.ctl(1);
       two.idle = c.x || c.y || c.jump || c.roll || c.slash ? 0 : two.idle + 1;
       if (!two.ai && this.quest.players < 2 && two.idle > 1500) two.ai = true;
@@ -189,11 +189,13 @@ export class Stage {
   strike(p, tick) { strike(this, p, tick); }
   /** The mouse trots along for a while. */
   scamper(m) { const p = this.p, d = p.x - 34 - m.x; m.run = Math.abs(d) > 6; if (m.run) { m.x += clamp(d, -2.9, 2.9); m.face = Math.sign(d); } if (this.pitAt(m.x)) m.hop = Math.min(26, (m.hop ?? 0) + 6); else m.hop = Math.max(0, (m.hop ?? 0) - 4); if (p.x > VAULT - 180) this.follow = null; }
-  /** Colour picker: left and right, or a tap on a blade. */
+  /** Colour picker: left and right, or the pointer on a blade. */
   choose(input) {
     const k = this.picker, step = (input.hit('right') ? 1 : 0) - (input.hit('left') ? 1 : 0), n = SABERS.length, was = k.i, over = input.pointer.moved || input.pointer.tapped ? pickerAt(input.pointer.x, input.pointer.y) : -1;
     if (step) k.i = (k.i + step + n) % n;
-    if (over >= 0) k.i = over; else if (input.pointer.tapped) this.next = false;
+    if (over >= 0) k.i = over;
+    // A finger lights a blade first; a second touch on the same one takes it
+    if (input.device === 'touch') this.next = input.pointer.tapped && over >= 0 && over === was; else if (input.pointer.tapped && over < 0) this.next = false;
     if (k.i !== was) { this.sound('move'); this.sound('swing'); }
   }
   /** Play a cut-scene to its end at once. */
@@ -323,7 +325,7 @@ export class Stage {
   how(what) {
     const { device } = this.game.input, touch = device === 'touch';
     if (what === 'roll') return tr(touch ? 'BLUE BUTTON: ROLL' : device === 'pad' ? 'B: ROLL' : 'C: ROLL');
-    if (what === 'pick') return tr(touch ? 'TOUCH A COLOUR' : device === 'pad' ? 'LEFT / RIGHT, THEN A' : 'ARROWS, THEN SPACE');
+    if (what === 'pick') return tr(touch ? 'TOUCH IT TWICE' : device === 'pad' ? 'LEFT / RIGHT, THEN A' : 'ARROWS, THEN SPACE');
     if (what === 'slash') return tr(touch ? 'GREEN BUTTON: SABRE' : 'X: SABRE');
     return tr({ move: ['ARROWS: MOVE', 'LEFT THUMB: MOVE'], jump: [device === 'pad' ? 'A: JUMP' : 'SPACE: JUMP', 'BUTTON: JUMP'], fly: ['HOLD JUMP TO FLY', 'HOLD JUMP TO FLY'], soar: ['ARROWS: FLY', 'LEFT THUMB: FLY'] }[what][touch ? 1 : 0]);
   }
@@ -354,7 +356,7 @@ export class Stage {
     if (this.card) this.drawCard(g);
     if (this.script && !this.picker && this.clock % 80 < 56) { const d = this.game.input.device; drawText(g, tr(d === 'pad' ? 'START: SKIP' : d === 'touch' ? '' : 'ENTER: SKIP'), 630, 346, { align: 'right', style: 'dim' }); }
     if (this.lost > 24) this.drawLost(g);
-    if (this.paused) drawPause(g, this); else if (!this.lost) drawThumbs(g, this.game.input, this);
+    if (this.paused) drawPause(g, this); else if (!this.lost && !this.script) drawThumbs(g, this.game.input, this);
   }
   drawWorld(g) {
     const cam = Math.round(this.cam), j = this.shakeSoft && !this.game.calm && this.t % 4 < 2 ? 1 : 0;

@@ -99,7 +99,7 @@ function fortress(S) {
   // Two hops, then a long stretch that only a cup of cocoa can cross
   wk(6); hole(o + 60, 860, 'works'); put(arc(o + 80, 130, 5, 50, 50), platform('girder', o + 220, 110, 40), row(o + 240, 3, 52), platform('girder', o + 450, 110, 92), crate(o + 520, 92), cocoa(o + 584, 132), arc(o + 620, 270, 10, 60, 90), flyer(o + 740, 40)); say(430, tr('HOT COCOA: FLY WITHOUT LIMITS!'));
   wk(8); put(star('high', o + 40), platform('girder', o + 130, 130, 96), cage(3, o + 205, 96, 300), platform('girder', o + 350, 90, 168), button(3, o + 396, 168), candy(o + 372, 182), candy(o + 418, 182), guard(o + 270, 60));
-  wk(9); put(row(o + 100, 7), crate(o + 260), grate(o + 340, 'works'), pitcher(o + 520));
+  wk(9); put(row(o + 100, 7), crate(o + 260), grate(o + 340, 'works'), pitcher(o + 450));
   // Candy-cane gates and presses, turn by turn
   wk(10); put(star('pinch', o + 24), grate(o + 110, 'works', 220, 0), press(o + 215, 200, 30), row(o + 150, 2), grate(o + 330, 'works', 220, 110), row(o + 370, 3));
   wk(11); hole(o + 80, 160, 'works'); put(arc(o + 80, 160, 7, 70, 40), star('boss', o + 285), crate(o + 390));

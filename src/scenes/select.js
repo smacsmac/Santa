@@ -108,8 +108,9 @@ export class Select {
       drawText(g, `${i + 1}P`, px(c.at) + PANEL.w / 2 + PANEL.skew + both, Y0 - 14 + Math.round(Math.sin(t * 0.13 + i * 2) * 2), { style: t % 22 < 14 ? (i ? 'steel' : 'gold') : 'white' });
     }
     for (const [i, c] of cursors.entries()) this.plate(g, c, duo ? 170 + i * 300 : 320, i);
-    drawText(g, tr('ESC: BACK'), 14, 346, { align: 'left', style: 'dim' });
-    if (saved().princess) drawText(g, tr('UP / DOWN: SABRE COLOUR'), 626, 346, { align: 'right', style: 'dim' });
+    const touch = this.game.input.device === 'touch';
+    drawText(g, tr(touch ? 'BACK' : 'ESC: BACK'), 14, 346, { align: 'left', style: 'dim' });
+    if (saved().princess) drawText(g, tr(touch ? 'TOUCH THE SABRE: COLOUR' : 'UP / DOWN: SABRE COLOUR'), 626, 346, { align: 'right', style: 'dim' });
   }
   /** Light catching goggles and jewels every few seconds. */
   glint(g, gx, gy) {

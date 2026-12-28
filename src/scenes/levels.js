@@ -62,7 +62,7 @@ export class Levels {
       g.fillStyle = '#0c0820'; g.fillRect(x, y, CARD.w, CARD.h);
       g.save();
       g.beginPath(); g.rect(x, y, CARD.w, CARD.h); g.clip();
-      if (this.game.levelArt?.art) this.view(g, i, x, y); else { drawText(g, tr('LOADING'), x + CARD.w / 2, y + 70, { style: 'dim' }); g.fillStyle = '#343c70'; g.fillRect(x + 84, y + 90, 100, 5); g.fillStyle = '#e83038'; g.fillRect(x + 84, y + 90, Math.round(100 * (this.game.levelArt?.progress ?? 0)), 5); }
+      if (this.game.levelArt?.art) this.view(g, i, x, y); else if (!l.locked) { drawText(g, tr('LOADING'), x + CARD.w / 2, y + 70, { style: 'dim' }); g.fillStyle = '#343c70'; g.fillRect(x + 84, y + 90, 100, 5); g.fillStyle = '#e83038'; g.fillRect(x + 84, y + 90, Math.round(100 * (this.game.levelArt?.progress ?? 0)), 5); }
       if (l.locked) { g.fillStyle = 'rgba(8,4,26,0.6)'; g.fillRect(x, y, CARD.w, CARD.h); g.drawImage(panels.lock, x + CARD.w / 2 - 20, y + 54, 40, 48); drawText(g, tr('COMING SOON'), x + CARD.w / 2, y + 116, { size: 2, style: on && this.deny ? 'red' : 'white' }); }
       g.fillStyle = 'rgba(8,4,26,0.7)'; g.fillRect(x, y + CARD.h - 34, CARD.w, 34);
       drawText(g, tr(l.tag), x + 10, y + CARD.h - 28, { align: 'left', style: 'steel' });
@@ -70,7 +70,7 @@ export class Levels {
       g.restore();
     });
     if (this.menu) this.rows.forEach((s, i) => drawText(g, tr(s), cardX(0) + CARD.w / 2, rowY(i), { size: 2, style: i !== this.row ? 'steel' : this.picked ? (t % 6 < 3 ? 'gold' : 'white') : t % 22 < 14 ? 'gold' : 'white' }));
-    drawText(g, tr('ESC: BACK'), 14, 346, { align: 'left', style: 'dim' });
+    drawText(g, tr(this.game.input.device === 'touch' ? 'BACK' : 'ESC: BACK'), 14, 346, { align: 'left', style: 'dim' });
   }
   /** A little of the level itself, moving behind the glass. */
   view(g, i, x, y) {

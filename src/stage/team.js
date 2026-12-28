@@ -23,6 +23,7 @@ export function strike(S, p, tick) {
 /** What a sensible friend would do now: stay close, mind the gaps, help with the penguins. */
 export function think(S, h) {
   const L = S.team.find((q) => q !== h), c = { x: 0, jump: false, press: false, roll: false, slash: false };
+  if (h.manual) { h.lost = h.under = 0; return c; }
   const side = h.side ??= -1;
   if (Math.abs(L.vx) > 1.2) h.side = -L.face; // walk behind, whichever way that is
   const d = L.x + side * 46 - h.x, far = Math.abs(d), dir = Math.sign(d) || 1, air = !h.ground;
