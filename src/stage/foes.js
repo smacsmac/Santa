@@ -226,6 +226,7 @@ export const warden = (x) => ({
     this.wait = n > 20 ? 80 : 40;
     this.vx = 0;
     if (n > 20) this.turn = -1;
+    if (S.quest.hard && n > 20) { const s = Math.sign(S.p.x - this.x) || 1; S.add(slider(s > 0 ? S.right + 40 : S.left - 40)); } // help arrives, on its belly
   },
   cut(S) { if (S.bossOn && !this.inv && !S.script) this.wound(S, 10); },
   update(S) {

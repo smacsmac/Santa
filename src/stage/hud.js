@@ -53,9 +53,9 @@ export function drawHud(g, S) {
   if (pair && !S.flight && !S.script) for (const [i, h] of S.team.entries()) drawText(g, i ? '2P' : '1P', h.x - Math.round(S.cam), h.y - h.z - (h.globe ? 96 : 92), { style: i ? 'gold' : 'red' });
 }
 /** One long red line, the way end-of-level villains have always had it. */
-function bossBar(g, S) {
-  const { boss: b, t } = S, w = 380, x = 320 - w / 2, y = 336, k = (v) => Math.round((w * v) / 100);
-  drawText(g, tr('THE WARDEN'), 320, y - 13, { style: 'white' });
+export function bossBar(g, S, w = 380, x = 320 - w / 2, y = 336) {
+  const { boss: b, t } = S, k = (v) => Math.round((w * v) / 100);
+  drawText(g, tr(b.name ?? 'THE WARDEN'), x + w / 2, y - 13, { style: 'white' });
   g.fillStyle = '#08041a'; g.fillRect(x - 5, y - 3, w + 10, 18);
   g.fillStyle = '#c89030'; g.fillRect(x - 4, y - 2, w + 8, 16);
   g.fillStyle = '#ffe890'; g.fillRect(x - 4, y - 2, w + 8, 1);
@@ -91,9 +91,9 @@ export function drawPicker(g, S) {
   drawText(g, tr(SABERS[k.i][0]), 320, 292, { size: 2, style: 'white' });
   if (!k.done) { const s = Math.sin(k.t * 0.14) * 2; for (const d of [-1, 1]) { g.fillStyle = css(mix(c, 0xffffff, 0.5)); for (let i = 0; i < 8; i++) g.fillRect(Math.round(320 + d * (110 + s + i)), 300 - 8 + i, 1, 17 - i * 2); } drawText(g, S.how('pick'), 320, 326, { style: S.t % 60 < 42 ? 'steel' : 'dim' }); }
 }
-export function drawMessages(g, S) {
+export function drawMessages(g, S, y = 66) {
   const h = S.hints[0];
-  if (h && !S.script) { const w = h.text.length * 8 + 20, a = Math.min(1, h.t / 10, (h.life - h.t) / 10); g.globalAlpha = a; plate(g, 320 - w / 2, 66, w, 18, 0.74); drawText(g, h.text, 320, 71, { style: 'gold' }); g.globalAlpha = 1; }
+  if (h && !S.script) { const w = h.text.length * 8 + 20, a = Math.min(1, h.t / 10, (h.life - h.t) / 10); g.globalAlpha = a; plate(g, 320 - w / 2, y, w, 18, 0.74); drawText(g, h.text, 320, y + 5, { style: 'gold' }); g.globalAlpha = 1; }
   const s = S.shout;
   if (s) { const k = Math.min(1, s.t / 8), life = s.long ? 110 : 64; if (s.t < life - 14 || s.t % 4 < 2) bigText(g, s.text, 320, 118, 'fire', s.text.length > 16 ? 1 : k < 1 ? 1 : 2); }
 }

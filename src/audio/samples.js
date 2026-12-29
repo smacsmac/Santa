@@ -162,6 +162,14 @@ export function buildLevelSamples() {
   s.puff = { data: normalise(filter(make(0.24, (t) => white() * Math.exp(-t * 13) * Math.min(1, t / 0.006) + Math.sin(6.283 * t * (150 - 260 * t)) * 0.7 * Math.exp(-t * 16)), 'low', (t) => 320 + 3000 * Math.exp(-t * 18))) };
   s.zap = { data: normalise(make(0.26, (t) => Math.tanh(2 * (white() * (Math.floor(t * 90) % 3 ? 0.35 : 1) + square((t * 130) % 1)) * Math.exp(-t * 15)))) };
   s.ignite = { data: normalise(filter(make(0.75, (t) => buzz(t, 60 + 40 * Math.min(1, t / 0.2)) * Math.min(1, t / 0.03) * Math.min(1, (0.75 - t) / 0.3) + white() * 0.9 * Math.exp(-t * 11)), 'low', (t) => 500 + 5200 * Math.exp(-(((t - 0.14) / 0.12) ** 2)), 1.2)) };
+  // At sea: water along the hull, a lane change, the snow launcher, pirates and their ducks
+  s.surf = { loop: [0, 1], data: seam(filter(make(1.15, (t) => white() * (0.7 + 0.3 * sin(2, t) * sin(3, t))), 'low', 1250, 0.7)) };
+  s.swish = { data: normalise(filter(make(0.3, (t) => white() * Math.sin((Math.PI * t) / 0.3) ** 1.6), 'band', (t) => 2600 - 5200 * t, 0.9)) };
+  s.launch = { data: normalise(filter(make(0.34, (t) => Math.tanh(2.6 * wave(190 * t - 210 * t * t) * Math.exp(-t * 13)) + white() * 0.8 * Math.exp(-t * 26)), 'low', (t) => 500 + 3600 * Math.exp(-t * 22))) };
+  s.quack = { data: normalise(filter(make(0.42, (t) => { const u = t % 0.21, f = 430 - 620 * u; return u > 0.17 ? 0 : (((u * f) % 1) - 0.5 + 0.4 * square((u * f * 2.02) % 1)) * Math.min(1, u / 0.012) * Math.exp(-u * 5); }), 'band', (t) => 1500 - 1800 * (t % 0.21), 3)) };
+  s.horn = { data: normalise(filter(make(1.1, (t) => { let v = 0; for (let h = 1; h < 8; h++) v += Math.sin(TAU * 116.5 * h * t * (1 + 0.004 * Math.min(1, t * 5))) / h + 0.7 * Math.sin(TAU * 174.6 * h * t) / h; return v * Math.min(1, t / 0.09, (1.1 - t) / 0.3); }), 'low', 900)) };
+  s.clunk = { data: normalise(make(0.22, (t) => (sin(410, t) + 0.7 * sin(667, t) + 0.5 * sin(1130, t)) * Math.exp(-t * 26) + white() * 0.3 * Math.exp(-t * 90))) };
+  s.laugh2 = { data: normalise(filter(make(0.9, (t) => { const u = t % 0.15, f = 300 + 70 * Math.sin(t * 9) - 260 * u; return u > 0.1 ? 0 : (((u * f) % 1) - 0.5) * Math.sin((Math.PI * u) / 0.1) * (1 - t * 0.5); }), 'band', 1250, 2)) };
   s.roll = { loop: [0, 1], data: seam(filter(make(1.15, (t) => white() * (0.55 + 0.45 * sin(9, t)) * 2 + 0.6 * sin(41, t)), 'low', 260, 1.1)) };
   return s;
 }

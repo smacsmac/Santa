@@ -6,6 +6,9 @@ import { buildProps } from './props.js';
 import { placeSteps } from './places.js';
 import { templeSteps } from './temple.js';
 import { princessFrames } from './princess.js';
+import { crewSteps } from './crew.js';
+import { pirateSteps, shipSteps } from './pirates.js';
+import { waterSteps } from './waters.js';
 import { buildLevelSamples } from '../audio/samples.js';
 
 export const steps = [
@@ -17,6 +20,7 @@ export const steps = [
   (a) => { a.props = buildProps(); },
   ...placeSteps,
   ...templeSteps,
+  crewSteps, pirateSteps, shipSteps, ...waterSteps,
   (a) => { a.samples = buildLevelSamples(); },
 ];
 

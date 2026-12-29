@@ -1,6 +1,7 @@
 // Map of the prologue. Three stretches of world: the fortress (prison, then toy
 // works), the island, and the temple on its beach. Each room is 480 pixels wide;
-// positions are per room. Penguins come one at a time, now and then in pairs.
+// positions are per room. Penguins come one at a time, now and then in pairs;
+// the hard way has many more of them (see `crowd`).
 import { candy, cocoa, crate, platform, star, cage, button, parasol, faller, press, grate, bar, decor } from './things.js';
 import { guard, spiky, lounger, digger, slider, thrower, pitcher, flyer, crab, fish, idol, warden } from './foes.js';
 import { facade, altar, vines, crystal, slabDoor, cell, wayOut, torch, spikes } from './relics.js';
@@ -104,8 +105,16 @@ function fortress(S) {
   wk(10); put(star('pinch', o + 24), grate(o + 110, 'works', 220, 0), press(o + 215, 200, 30), row(o + 150, 2), grate(o + 330, 'works', 220, 110), row(o + 370, 3));
   wk(11); hole(o + 80, 160, 'works'); put(arc(o + 80, 160, 7, 70, 40), star('boss', o + 285), crate(o + 390));
   wk(12); const boss = warden(o + 380); put(boss, cue(ARENA.left + 120, () => S.run('boss'))); S.boss = boss;
+  crowd(S, things, (i) => rooms[i > 17 ? i + 1 : i].x, {
+    1: [guard, 410, 40], 2: [guard, 330, 70], 3: [spiky, 330, 34], 4: [guard, 240, 60], 5: [guard, 350, 60], 6: [guard, 250, 60], 7: [spiky, 210, 34], 8: [guard, 340, 40],
+    14: [guard, 250, 60], 15: [spiky, 310, 40], 16: [guard, 270, 40], 17: [guard, 330, 26],
+    18: [guard, 260, 50], 19: [spiky, 430, 30], 20: [guard, 240, 40], 22: [guard, 230, 50], 23: [guard, 225, 50], 26: [spiky, 420, 40], 27: [guard, 180, 50],
+  });
+  if (S.quest.hard) put(guard(6 * ROOM + 105, 26, { z: 46 }), flyer(FACTORY + 6 * ROOM + 400, 130), guard(FACTORY + 8 * ROOM + 196, 40, { z: 96 }));
   return { rooms, pits, things, left: 0, right: FACTORY };
 }
+/** The hard way: one more penguin in each of these rooms. */
+function crowd(S, things, left, list) { if (S.quest.hard) for (const [i, [who, dx, range, ...more]] of Object.entries(list)) things.push(who(left(+i) + dx, range, ...more)); }
 
 function island(S) {
   const rooms = [], pits = [], things = [], put = (...t) => things.push(...t.flat()), inside = S.quest.first && !S.quest.saber; // still to be explored
@@ -129,6 +138,7 @@ function island(S) {
   at(10); hole(o + 230, 1200); put(palm(o + 60, 0), platform('dock', o + 210, 320, 8), row(o + 270, 5, 20));
   S.boatX = o + 630;
   put(cue(o + 440, () => S.run('boat')));
+  crowd(S, things, (i) => rooms[i].x, { 0: [crab, 420, 40], 1: [lounger, 420, 50], 2: [lounger, 330, 60], 3: [lounger, 390, 60], 5: [lounger, 340, 50], 7: [lounger, 330, 60], 9: [crab, 170, 40], 10: [lounger, 130, 60] });
   return { rooms, pits, things, left: ISLAND, right: ISLAND + 12 * ROOM };
 }
 
@@ -155,6 +165,7 @@ function temple(S) {
   at(8); put(star('crystals', o + 44), crystal('hall', o + 170, 40), platform('stone', o + 250, 90, 92), crystal('hall', o + 295, 118), row(o + 262, 3, 104), slabDoor(o + 430, 'hall', 2)); say(60, tr('STRIKE THE CRYSTALS'));
   at(9); put(vines(o + 80), digger(o + 230, 40), digger(o + 350, 40), row(o + 130, 3), crate(o + 440));
   at(10); S.jail = cell(CELL); put(S.jail, wayOut(o + 586), cue(CELL - 190, () => S.run('meet')));
+  crowd(S, things, (i) => rooms[i].x, { 0: [digger, 280, 50], 1: [digger, 425, 34], 2: [digger, 260, 60], 5: [digger, 290, 40], 6: [digger, 230, 50], 9: [digger, 170, 30] });
   return { rooms, pits, things, left: TEMPLE, right: x };
 }
 export const build = (zone, S) => (zone === 'island' ? island(S) : zone === 'temple' ? temple(S) : fortress(S));

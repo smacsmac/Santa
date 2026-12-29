@@ -360,7 +360,7 @@ function islandSky(sunset) {
   }
   return p.canvas();
 }
-function puffClouds(w, h, seed, colors, n) { // tiles horizontally
+export function puffClouds(w, h, seed, colors, n) { // tiles horizontally
   const p = new Pix(w, h), r = rng(seed), big = new Mask(w * 3, h);
   for (let i = 0; i < n; i++) { const x = w + r() * w, y = h * 0.62 + r() * h * 0.2, s = 12 + r() * 20; for (let k = 0; k < 7; k++) { const q = (k - 3) * s * 0.62, rr = s * (1 - Math.abs(k - 3) * 0.2) * (0.7 + r() * 0.4); for (const o of [-w, 0, w]) big.ellipse(x + q + o, y - rr * 0.36, rr, rr * 0.72); } }
   const t = new Pix(w * 3, h); t.shade(big, colors, { R: 20, light: [-0.4, -0.75, 0.5], dither: 0.7, bias: 0.06 });

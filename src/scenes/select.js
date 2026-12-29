@@ -22,8 +22,9 @@ export class Select {
     this.game = game;
     this.fx = new Particles();
   }
-  enter({ players = this.players ?? 1 } = {}) {
+  enter({ players = this.players ?? 1, hard = this.hard ?? false } = {}) {
     this.t = 0;
+    this.hard = hard;
     this.players = players;
     this.cursors = Array.from({ length: players }, (_, i) => ({ at: i, deny: 0, ready: 0, why: '' }));
     this.leaving = 0;
@@ -35,7 +36,7 @@ export class Select {
     this.fx.update();
     if (t % 3 === 0) this.fx.add({ kind: 'spark', x: Math.random() * 640, y: 364, vx: (Math.random() - 0.5) * 0.8, vy: -1.2 - Math.random() * 1.8, r: 1, life: 60 + Math.random() * 60 });
     for (const c of this.cursors) { if (c.deny > 0) c.deny--; if (c.ready) c.ready++; }
-    if (this.cursors.every((c) => c.ready > 74)) { this.game.party = { players: this.players, heroes: this.cursors.map((c) => KINDS[c.at]) }; this.game.go('levels'); return; }
+    if (this.cursors.every((c) => c.ready > 74)) { this.game.party = { players: this.players, hard: this.hard, heroes: this.cursors.map((c) => KINDS[c.at]) }; this.game.go('levels'); return; }
     if (t < 26) return;
     const p = input.pointer;
     if (p.tapped && p.y > 334 && p.x < 130) { this.back(); return; }

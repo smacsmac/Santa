@@ -1,7 +1,7 @@
 // Splash screen: logo, Santa hovering over the village, main menu.
 import { drawText } from '../core/font.js';
 import { tr } from '../core/lang.js';
-import { saved } from '../core/save.js';
+import { saved, keep } from '../core/save.js';
 import { Particles, glow } from '../core/fx.js';
 import { HERO_NOZZLE, HERO_JET_DIR } from '../art/hero.js';
 
@@ -12,6 +12,8 @@ const ITEMS = [
   { label: '2P GAME', go: 'select', with: { players: 2 }, get locked() { return !saved().princess; } }, // it takes two heroes
   { label: 'OPTIONS', go: 'options' },
 ];
+/** Asked next, once the number of players is known. */
+const WAYS = [{ label: 'STANDARD', hard: false, about: 'FOR EVERYBODY' }, { label: 'HARD', hard: true, about: 'MORE PENGUINS!' }];
 const rowY = (i) => 172 + i * 23;
 // Intro timing, in 60ths of a second
 const T_SANTA = 24, T_JET = 62, T_LAND = 78, T_READY = 150;
@@ -30,6 +32,7 @@ export class Title {
     if (menu) { this.mode = 'menu'; this.t = Math.max(this.t, T_READY); this.game.sound.playMusic(); }
     this.deny = 0;
     this.picked = 0;
+    this.way = null; // 0 or 1 while asking how difficult it should be
     this.game.input?.join();
   }
   update(input) {
@@ -46,7 +49,7 @@ export class Title {
     const s = this.santa();
     if (s.visible && t % 3 === 0) this.fx.add({ kind: 'spark', x: s.x + HERO_NOZZLE.x + HERO_JET_DIR.x * 30, y: s.y + HERO_NOZZLE.y + HERO_JET_DIR.y * 30, vx: HERO_JET_DIR.x * (2 + Math.random() * 2), vy: HERO_JET_DIR.y * 2 + (Math.random() - 0.5) * 2, r: 1, life: 22 + Math.random() * 20 });
 
-    if (this.picked) { if (++this.picked > 34) game.go(ITEMS[this.cursor].go, ITEMS[this.cursor].with); return; }
+    if (this.picked) { if (++this.picked > 34) { const it = ITEMS[this.cursor]; game.go(it.go, it.with && { ...it.with, hard: WAYS[this.way].hard }); } return; }
 
     if (this.mode === 'press') {
       if (!input.any) return;
@@ -57,6 +60,7 @@ export class Title {
       return;
     }
     const step = (input.hit('down') ? 1 : 0) - (input.hit('up') ? 1 : 0);
+    if (this.way !== null) { this.ask(input, step); return; }
     if (step) this.select((this.cursor + step + ITEMS.length) % ITEMS.length);
     const p = input.pointer, over = ITEMS.findIndex((_, i) => Math.abs(p.x - 320) < 92 && Math.abs(p.y - rowY(i) - 7) < 12);
     if ((p.moved || p.tapped) && over >= 0) this.select(over);
@@ -72,6 +76,18 @@ export class Title {
     const it = ITEMS[this.cursor];
     if (it.locked) { this.deny = 130; this.game.sound.play('deny'); return; }
     this.game.sound.play('confirm');
+    if (it.with) this.way = saved().hard ? 1 : 0; else this.picked = 1;
+  }
+  /** Standard or hard? */
+  ask(input, step) {
+    const p = input.pointer, { sound } = this.game, was = this.way, row = [0, 1, 2].find((i) => Math.abs(p.x - 320) < 110 && Math.abs(p.y - rowY(i) - 7) < 12) ?? -1;
+    if (step) this.way = 1 - this.way;
+    if ((p.moved || p.tapped) && row > 0) this.way = row - 1;
+    if (this.way !== was) sound.play('move');
+    if (input.hit('back') || (p.tapped && row === 0)) { this.way = null; sound.play('move'); return; }
+    if (!input.hit('ok') && !(p.tapped && row > 0)) return;
+    keep({ hard: WAYS[this.way].hard });
+    sound.play('confirm');
     this.picked = 1;
   }
   /** Santa roars in from the top right, then hovers over the rooftops. */
@@ -139,6 +155,19 @@ export class Title {
     const { t } = this;
     if (this.mode === 'press') {
       if (t % 64 < 42) drawText(g, tr('PRESS START'), 320, 175, { size: 2, style: 'gold' });
+      return;
+    }
+    if (this.way !== null) { // the choice just made stays on top
+      const head = tr(ITEMS[this.cursor].label);
+      drawText(g, head, 320, rowY(0), { size: 2, style: 'gold' });
+      for (const s of [-1, 1]) { g.fillStyle = '#ffc030'; g.fillRect(320 + s * (head.length * 8 + 26) - 12, rowY(0) + 7, 24, 2); }
+      WAYS.forEach((w, i) => {
+        const on = i === this.way, y = rowY(i + 1), lit = on && (this.picked ? this.picked % 6 < 3 : t % 22 < 14), label = tr(w.label);
+        drawText(g, label, 320, y, { size: 2, style: !on ? 'steel' : lit ? (w.hard ? 'red' : 'gold') : 'white' });
+        if (on) drawArrow(g, Math.min(244, 300 - label.length * 8) - Math.round(Math.sin(t * 0.14) * 2), y + 1);
+      });
+      g.fillStyle = 'rgba(8,4,26,0.72)'; g.fillRect(196, 242, 248, 16);
+      drawText(g, tr(WAYS[this.way].about), 320, 246, { style: 'gold' });
       return;
     }
     ITEMS.forEach((it, i) => {

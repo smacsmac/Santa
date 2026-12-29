@@ -22,7 +22,7 @@ export class Finale {
     if (t === 620) S.sound('splash');
     if (t === 700) S.sound('alert');
     if (t === 900) S.sting('win');
-    if (t > 960 && (input.hit('ok') || input.hit('start') || input.hit('jump') || input.pointer.tapped)) S.game.go('title', { menu: true });
+    if (t > 960 && (input.hit('ok') || input.hit('start') || input.hit('jump') || input.pointer.tapped)) S.game.go('levels', { at: 1 }); // the boat is waiting
   }
   draw(g) {
     const { S, t } = this, { art } = S, k = ease(Math.min(1, t / 1000));

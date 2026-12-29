@@ -74,6 +74,7 @@ export class Flight {
     this.fx.update();
     this.canopy += clamp(this.over - this.canopy, -0.007, 0.007);
     if (!S.lost && this.course.next().done) { S.goto('beach'); return; }
+    if (S.quest.hard && !this.landing && t > 420 && t % 260 === 0) this.add({ kind: 'bird', x: 690, y: 0, y0: clamp(this.fliers[0].y, 70, 260), amp: 26, vx: -4.4 }); // the hard way: somebody is always coming
     if (this.landing) this.landing++;
     if (this.landing === 2) S.sound('jet');
     for (const f of this.fliers) this.steer(f, f.h.second ? (f.h.ai ? this.tag(f) : c2) : c);

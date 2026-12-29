@@ -1,9 +1,11 @@
-// Music for the prologue. The tunes are old carols, all in the public domain:
+// Music for the levels. The tunes are old carols, all in the public domain:
 //  cells, boss - God Rest Ye Merry, Gentlemen (England, 18th century or earlier)
 //  works       - Deck the Halls (Wales, 16th century), plus an original second theme
 //  island      - Jingle Bells (J. L. Pierpont, 1857), as a calypso
 //  sunset      - Silent Night (F. X. Gruber, 1818)
 //  temple      - We Three Kings (J. H. Hopkins Jr., 1857), as a caravan march
+//  sail        - I Saw Three Ships (England, 17th century), as a sailors' jig, plus an original second theme
+//  captain     - the same ships again, under a black flag
 // Arrangements are original. Times are in eighth notes.
 
 const NAMES = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
@@ -130,9 +132,37 @@ function temple() {
   march(rc, 1); s.line(star, 'brass', 0.8, 0); s.line(star, 'bell', 0.6, 12); s.pad(rc, 'choir', 0.6, 12); s.drums(8, { tom: 'xxxxxx' }, 7); s.bar = 37;
   return louder(s.end(4), 1.25);
 }
+/** Six quick beats to the bar: a jig for a boat in a hurry. */
+const SHIPS = 'D5:1 | G5:2 G5:1 A5:2 B5:1 | D6:2 B5:1 A5:2 C6:1 | B5:2 A5:1 G5:2 B5:1 | A5:2 F#5:1 D5:2 D5:1 | G5:2 G5:1 A5:2 B5:1 | D6:2 B5:1 A5:2 C6:1 | B5:2 A5:1 G5:2 A5:1 | B5:2 A5:1 G5:2';
+const SHIPS_CHORDS = [['G', 'D'], ['G', 'D'], ['G', 'Em'], 'D', ['G', 'D'], ['G', 'D'], ['G', 'C'], ['D', 'G']];
+const jig = (s, list, v, drums) => {
+  s.each(list, (c, t, l) => { const r = root(c); for (let k = 0; k < l; k += 3) { s.add(t + k, 'bass', r + (k % 6 ? 7 : 0), 1.7, v); s.add(t + k + 2, 'bass', r + 12, 0.8, v * 0.6); for (const d of [1, 2]) CHORD[c].slice(1).forEach((p, i) => s.add(t + k + d, 'pizz', n(p) + 12, 0.7, v * (d > 1 ? 0.42 : 0.26), { pan: 0.35 - i * 0.2 })); } });
+  s.drums(list.length, drums ?? { kick: 'x..x..', snare: '...o..', shake: 'xoxxox', tom: '.....o', sleigh: 'x..x..' });
+};
+function sail() {
+  const s = score(178, 6), line = tune(SHIPS).slice(1), up = [[null, 5], tune(SHIPS)[0]], loop = [...line, [n('D5'), 1]];
+  const sea = tune('E5:3 G5:3 | C6:2 B5:1 G5:3 | B5:3 D5:3 | F#5:2 G5:1 A5:3 | B5:3 G5:3 | E5:2 F#5:1 G5:3 | A5:3 F#5:2 E5:1 | D5:6'), sc = ['Em', 'C', 'G', 'D', 'Em', 'C', 'Am', 'D'], deep = tune('E4:3 B4:3 | C5:6 | D5:3 B4:3 | A4:6 | E4:3 B4:3 | C5:3 E5:3 | C5:3 A4:3 | D5:3 F#5:3');
+  // Casting off
+  jig(s, ['G', 'C', 'G', 'D'], 0.8); s.pad(['G', 'C', 'G', 'D'], 'strings', 0.4, 12); s.line(up, 'flute', 0.8, 0, {}, 18); s.drums(4, { tom: 'xxxxxx' }, 3); s.bar = 4;
+  jig(s, SHIPS_CHORDS, 0.9); s.line(loop, 'flute', 1, 0, { vib: 1 }); s.bar = 12;
+  jig(s, SHIPS_CHORDS, 1); s.line(loop, 'steel', 0.8, 0); s.line(loop, 'brass', 0.62, -12); s.pad(SHIPS_CHORDS, 'strings', 0.36, 12); s.add(0, 'crash', 60, 1, 0.5); s.bar = 20;
+  // Open water
+  for (let r = 0; r < 2; r++) { jig(s, sc, 1); s.line(sea, r ? 'lead' : 'brass', r ? 0.7 : 0.8, r ? 0 : -12, { vib: 1 }); s.line(deep, 'strings', 0.7, r ? 12 : 0); s.pad(sc, 'choir', 0.42, 12); if (r) s.line(sea, 'bell', 0.45, 12); s.add(0, 'crash', 60, 1, 0.7); s.drums(8, { tom: 'x.xxxx' }, 7); s.bar += 8; }
+  jig(s, SHIPS_CHORDS, 1); s.line(loop, 'bell', 0.8, 12); s.line(loop, 'flute', 0.7, 0, { vib: 1 }); s.line(loop, 'brass', 0.7, -12); s.pad(SHIPS_CHORDS, 'choir', 0.45, 12); s.add(0, 'crash', 60, 1, 0.7); s.bar = 44;
+  return louder(s.end(4), 1.1);
+}
+function captain() {
+  const s = score(196, 6), dark = tune('E5:2 E5:1 F#5:2 G5:1 | B5:2 G5:1 F#5:2 A5:1 | G5:2 F#5:1 E5:2 G5:1 | F#5:2 D#5:1 B4:2 B4:1 | E5:2 E5:1 F#5:2 G5:1 | B5:2 G5:1 F#5:2 A5:1 | G5:2 F#5:1 E5:2 F#5:1 | G5:2 F#5:1 E5:2 B4:1');
+  const dc = [['Em', 'B'], ['Em', 'B'], ['Em', 'C'], 'B', ['Em', 'B'], ['Em', 'B'], ['Em', 'Am'], ['B', 'Em']], rc = ['Em', 'F', 'Em', 'F', 'Am', 'Em', 'F', 'B'];
+  const row = (list, v) => { s.each(list, (c, t, l) => { for (let k = 0; k < l; k++) { s.add(t + k, 'bass', root(c) + (k % 6 === 5 ? 12 : 0), 0.9, v * (k % 3 ? 0.68 : 1)); s.add(t + k, 'chug', root(c) + 12, 0.8, v * (k % 3 ? 0.5 : 0.95), { pan: -0.25 }); } }); s.drums(list.length, { kick: 'x.xx..', snare: '...x..', hat: 'xoxxox', tom: '....oo' }); };
+  row(['Em', 'F', 'Em', 'B'], 0.9); s.pad(['Em', 'F', 'Em', 'B'], 'choir', 0.6); s.each(['Em', 'F', 'Em', 'B'], (c, t) => s.add(t, 'hit', root(c) + 24, 3, 0.9)); s.bar = 4;
+  for (let r = 0; r < 2; r++) { row(dc, 1); s.line(dark, 'brass', 0.85, -12); if (r) s.line(dark, 'lead', 0.7, 0, { vib: 1 }); s.pad(dc, 'strings', 0.45); s.add(0, 'crash', 60, 1, 0.8); s.drums(8, { tom: 'xxxxxx' }, 7); s.bar += 8; }
+  row(rc, 1); s.line(tune('E4:1 G4:1 B4:1 E5:3 | F4:1 A4:1 C5:1 F5:3 | E4:1 G4:1 B4:1 E5:3 | F5:2 E5:1 C5:3 | A4:1 C5:1 E5:1 A5:3 | G5:2 F#5:1 E5:3 | F5:3 A5:3 | F#5:3 D#5:3'), 'lead', 0.85, 0, { vib: 1 }); s.pad(rc, 'choir', 0.6); s.each(rc, (c, t, l, i) => { if (i % 2 === 0) s.add(t, 'hit', root(c) + 24, 3, 0.8); }); s.add(0, 'crash', 60, 1, 0.8); s.bar += 8;
+  return s.end(4);
+}
 const louder = (song, k) => { for (const e of song.events) e.vel *= k; return song; };
 
-export const SONGS = { cells: () => merry(142, false), boss: () => merry(178, true), works, island, temple, sunset };
+export const SONGS = { cells: () => merry(142, false), boss: () => merry(178, true), works, island, temple, sunset, sail, captain };
 
 const sting = (bpm, parts) => { const s = score(bpm); for (const [line, inst, vel, up = 0] of parts) s.line(tune(line), inst, vel, up); return louder({ events: s.end(0).events, eighth: 60 / bpm / 2 }, 1.7); };
 /** Short phrases for big moments. */

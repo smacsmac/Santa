@@ -22,9 +22,11 @@ export class Input {
   constructor(target, toGame, onGesture) {
     this.devices = { keys: { queue: new Set(), held: new Map() }, numpad: { queue: new Set(), held: new Map() }, touch: { queue: new Set(), held: new Map() } };
     this.any = false;
-    this.pointer = { x: -1, y: -1, moved: false, tapped: false };
+    this.pointer = { x: -1, y: -1, moved: false, tapped: false, mouse: false };
     this.playing = false; // true while a level wants thumb controls
     this.armed = false; // true once there is a sabre to press a button for
+    this.aiming = false; // true while a finger on the upper part of the picture points at something
+    this.aims = []; // where fingers have pointed this tick
     this.last = 'keys'; // whichever device player one touched last
     // Seats. While `split` is false every device steers player one.
     this.split = false;
@@ -47,17 +49,18 @@ export class Input {
     addEventListener('blur', letGo);
     document.addEventListener('visibilitychange', letGo);
 
-    const track = (e) => { const [x, y] = toGame(e.clientX, e.clientY); this.pointer.x = x; this.pointer.y = y; return [x, y]; };
+    const track = (e) => { const [x, y] = toGame(e.clientX, e.clientY); this.pointer.x = x; this.pointer.y = y; this.pointer.mouse = e.pointerType === 'mouse'; return [x, y]; };
     target.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse') return;
       this.last = 'touch';
       const [x, y] = track(e);
       if (!this.playing) return;
-      if (x > 588 && y < 44) this.press('touch', ['start']);
-      else if (x < 320) this.touch.stick = { id: e.pointerId, x0: x, y0: y, x, y };
+      if (x > 588 && y < 44) { this.press('touch', ['start']); return; }
+      if (this.aiming && y < 212) this.aims.push([x, y]); // the left half steers as well
+      if (x < 320) this.touch.stick = { id: e.pointerId, x0: x, y0: y, x, y };
       else if (over(x, y, ROLL_PAD)) this.press('touch', ['roll']);
       else if (this.armed && over(x, y, SABER_PAD)) this.press('touch', ['slash']);
-      else { this.touch.jump.add(e.pointerId); this.press('touch', ['jump']); }
+      else if (!this.aiming || y >= 212) { this.touch.jump.add(e.pointerId); this.press('touch', ['jump']); }
     });
     target.addEventListener('pointermove', (e) => {
       const [x, y] = track(e), s = this.touch.stick;
@@ -154,5 +157,6 @@ export class Input {
     for (const d of Object.values(this.devices)) d.queue.clear();
     this.any = false;
     this.pointer.moved = this.pointer.tapped = false;
+    this.aims.length = 0;
   }
 }

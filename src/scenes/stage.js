@@ -35,7 +35,7 @@ export class Stage {
       if (heroes.length < 2) heroes.push(other(heroes[0]));
       resume = { ...resume, at: inside ? 'outside' : resume.at, quest: { ...resume.quest, players: party.players, heroes, saber: true } };
     }
-    if (resume) { Object.assign(this, { quest: { ...resume.quest, colors: { ...saved().colors } }, sweets: resume.sweets, saved: new Set(resume.saved), time: resume.time, checkpoint: resume.at }); this.pending = { at: resume.at, again: true, slow: true }; }
+    if (resume) { Object.assign(this, { quest: { ...resume.quest, hard: !!this.game.party?.hard, colors: { ...saved().colors } }, sweets: resume.sweets, saved: new Set(resume.saved), time: resume.time, checkpoint: resume.at }); this.pending = { at: resume.at, again: true, slow: true }; }
     this.ready = false;
     this.paused = false;
     this.game.levelArt.need();
@@ -45,7 +45,7 @@ export class Stage {
   begin(at) {
     const start = STARTS[at], first = !saved().princess, party = this.game.party ?? { players: 1, heroes: ['santa'] }, heroes = [...party.heroes];
     if (heroes.length < 2 && (!first || start.duo)) heroes.push(other(heroes[0]));
-    this.quest = { first, players: party.players, heroes, jet: !first || !!start.jet, saber: !first || !!start.saber, colors: { ...saved().colors } };
+    this.quest = { first, players: party.players, heroes, jet: !first || !!start.jet, saber: !first || !!start.saber, hard: !!party.hard, colors: { ...saved().colors } };
     Object.assign(this, { sweets: 0, saved: new Set(), time: 0, checkpoint: at });
   }
   load({ at, again }) {
