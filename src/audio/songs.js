@@ -8,6 +8,7 @@
 //  captain     - the same ships again, under a black flag
 //  ice         - Good King Wenceslas (the tune is from the 13th century), on frozen bells
 //  night       - Carol of the Bells (M. Leontovych, 1916), plus an original second theme
+//  farm        - O Tannenbaum (Germany, 16th century), for a quiet morning, plus an original second theme
 // Arrangements are original. Times are in eighth notes.
 
 const NAMES = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
@@ -189,7 +190,21 @@ function night() {
 }
 const louder = (song, k) => { for (const e of song.events) e.vel *= k; return song; };
 
-export const SONGS = { cells: () => merry(142, false), boss: () => merry(178, true), works, island, temple, sunset, sail, captain, ice, night };
+/** A day on the farm: nobody is in a hurry. */
+function farm() {
+  const s = score(102, 6), A = 'C5:1.5 C5:0.5 C5:2 D5:2 | E5:1.5 E5:0.5 E5:3 E5:1 | D5:1 E5:1 F5:2 B4:2 | D5:2 C5:2', B = 'G5:1 E5:1 A5:3 G5:1 | G5:1 F5:1 F5:3 F5:1 | F5:1 D5:1 G5:3 F5:1 | F5:1 E5:1 E5:2';
+  const carol = tune(`${A} G4:2 | ${A} -:1 G5:1 | ${B} G4:2 | ${A} -:2`), cc = ['C', 'Am', 'G', 'C', 'C', 'Am', ['Dm', 'G'], 'C', 'C', 'Dm', 'G', 'C', 'C', 'Am', 'G', 'C'];
+  const walk = tune('E5:3 G5:1 C6:2 | B5:3 A5:1 G5:2 | A5:3 F5:1 A5:2 | G5:6 | E5:3 G5:1 C6:2 | D6:3 C6:1 A5:2 | G5:2 F5:2 D5:2 | C5:6'), wc = ['C', 'Em', 'F', 'C', 'Am', 'F', 'G', 'C'];
+  const pluck = (list, v) => s.each(list, (ch, t, l) => { const p = CHORD[ch].slice(1).map(n); [0, 1, 2, 1, 2, 1].slice(0, l).forEach((k, i) => s.add(t + i, 'pizz', p[k] + 12, 1.5, v * (i ? 0.62 : 1), { pan: 0.25 })); }), low = (list, v) => s.each(list, (ch, t, l) => { s.add(t, 'bass', root(ch) + 12, 1.8, v); if (l > 3) s.add(t + 4, 'bass', root(ch) + 19, 1.4, v * 0.6); });
+  pluck(['C', 'G'], 0.5); s.line([[n('G4'), 2]], 'flute', 0.7, 0, { vib: 1 }, 10); s.bar = 2;
+  pluck(cc, 0.5); low(cc, 0.42); s.line(carol, 'flute', 0.85, 0, { vib: 1 }); s.drums(16, { shake: 'x.o.o.' }, 8); s.bar = 18;
+  pluck(wc, 0.5); low(wc, 0.46); s.line(walk, 'steel', 0.62, 0); s.pad(wc, 'strings', 0.3, 12); s.drums(8, { shake: 'x.o.o.', clave: '....o.' }); s.bar = 26;
+  pluck(wc, 0.5); low(wc, 0.46); s.line(walk, 'steel', 0.55, 0); s.line(walk, 'flute', 0.5, 12, { vib: 1 }); s.pad(wc, 'choir', 0.26, 12); s.drums(8, { shake: 'x.o.o.', clave: '....o.' }); s.bar = 34;
+  pluck(cc, 0.46); low(cc, 0.5); s.line(carol, 'bell', 0.7, 12); s.line(carol, 'strings', 0.42, 0); s.pad(cc, 'choir', 0.24, 12); s.drums(16, { shake: 'x.o.o.' }); s.bar = 50;
+  pluck(['C', 'G', 'C', 'G'], 0.45); s.line([[n('G4'), 2]], 'flute', 0.7, 0, { vib: 1 }, 22); s.bar = 54;
+  return louder(s.end(2), 1.7);
+}
+export const SONGS = { cells: () => merry(142, false), boss: () => merry(178, true), works, island, temple, sunset, sail, captain, ice, night, farm };
 
 const sting = (bpm, parts) => { const s = score(bpm); for (const [line, inst, vel, up = 0] of parts) s.line(tune(line), inst, vel, up); return louder({ events: s.end(0).events, eighth: 60 / bpm / 2 }, 1.7); };
 /** Short phrases for big moments. */
@@ -200,5 +215,7 @@ export const STINGS = {
   // The sabre: the whole orchestra climbs into a wall of light
   saber: () => sting(120, [['E4:1 B4:1 E5:1 F#5:1 G5:3 F#5:1 | B5:3 A5:1 B5:8', 'brass', 1.1], ['E3:4 C3:4 | G3:4 E3:8', 'brass', 0.8], ['E4:4 E4:4 | D4:4 E4:8', 'choir', 1], ['B4:4 C5:4 | B4:4 B4:8', 'choir', 1], ['G4:4 G4:4 | G4:4 G4:8', 'strings', 1], ['E2:1 E2:1 E2:1 E2:1 C3:1 C3:1 C3:1 C3:1 | D3:1 D3:1 D3:1 D3:1 E2:8', 'timpani', 1], ['-:4 E6:1 G6:1 B6:2 | D6:1 F#6:1 A6:2 E6:1 G6:1 B6:6', 'bell', 0.8], ['E4:1 -:7 | -:4 E4:4', 'crash', 0.9]]),
   princess: () => sting(150, [['G4:1 C5:1 E5:1 G5:3 E5:1 G5:1 | C6:8', 'flute', 1.2], ['C5:2 E5:2 G5:2 E5:2 | E5:8', 'bell', 0.9], ['C4:4 F4:4 | G4:8', 'strings', 0.9], ['E4:4 A4:4 | C5:8', 'choir', 0.8], ['C3:4 F3:4 | C3:8', 'timpani', 0.7]]),
+  lullaby: () => sting(84, [['G4:3 A4:1 G4:2 E4:6 | G5:4 E5:4 C5:8', 'bell', 0.8, 12], ['C4:6 G3:6 | C4:14', 'strings', 0.7], ['E4:6 E4:6 | E4:14', 'choir', 0.5]]),
+  morning: () => sting(150, [['G4:1 C5:1 E5:1 G5:3 E5:2 | A5:3 G5:1 C6:8', 'flute', 1], ['C4:4 E4:4 | F4:4 G4:8', 'strings', 0.6], ['C5:2 E5:2 G5:2 C6:2 | A5:4 G5:8', 'bell', 0.6]]),
   win: () => sting(170, [['C5:1 C5:1 C5:1 F5:3 E5:1 F5:1 G5:8', 'brass', 1], ['F5:3 A5:3 C6:2 E6:8', 'bell', 0.8], ['A4:3 C5:5 C5:8', 'strings', 0.8]]),
 };

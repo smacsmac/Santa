@@ -17,6 +17,7 @@ import { Options } from './scenes/options.js';
 import { Stage } from './scenes/stage.js';
 import { Voyage } from './scenes/voyage.js';
 import { Deck } from './scenes/deck.js';
+import { Town } from './scenes/town.js';
 import { LevelArt } from './art/levelart.js';
 import { tr } from './core/lang.js';
 
@@ -106,7 +107,7 @@ async function boot() {
   s.height = game.art.logo.jetpack.height;
   game.scratch = s.getContext('2d');
   game.backdrop = new Backdrop(game.art);
-  game.scenes = { title: new Title(game), select: new Select(game), levels: new Levels(game), options: new Options(game), stage: new Stage(game), voyage: new Voyage(game), deck: new Deck(game) };
+  game.scenes = { title: new Title(game), select: new Select(game), levels: new Levels(game), options: new Options(game), stage: new Stage(game), voyage: new Voyage(game), deck: new Deck(game), town: new Town(game) };
   game.scene = game.scenes.title;
   game.scene.enter();
   game.input = new Input(document.body, (x, y) => { const r = screen.getBoundingClientRect(); return [((x - r.left) / r.width) * W, ((y - r.top) / r.height) * H]; }, () => game.sound.unlock());

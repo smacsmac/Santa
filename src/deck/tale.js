@@ -1,7 +1,7 @@
 // The scenes of the second half: the world tips over, a knight comes aboard,
 // and everybody looks at the stars.
 import { tr } from '../core/lang.js';
-import { keep } from '../core/save.js';
+import { keep, saved } from '../core/save.js';
 import { BX, clamp } from './view.js';
 
 const wait = function* (n) { for (let i = 0; i < n; i++) yield; };
@@ -87,7 +87,7 @@ export const TALE = {
     S.sound('confirm');
     S.card = { t: 0, title: tr('TO BE CONTINUED...'), life: 9999 };
     for (let i = 0; i < 200; i++) { S.dark = Math.min(1, i / 130); if (S.next && i > 40) break; yield; }
-    S.game.go('title', { menu: true });
+    if (saved().town) S.game.go('levels', { at: 2 }); else S.game.go('town');
     for (;;) yield;
   },
 };

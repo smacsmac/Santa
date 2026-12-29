@@ -50,7 +50,7 @@ export function bigText(g, str, x, y, style = 'gold', k = 2) {
   const c = text(str, { size: 2, style });
   g.drawImage(c, Math.round(x - (c.width * k) / 2), Math.round(y - 6 * k), c.width * k, c.height * k);
 }
-const wrap = (str, n) => str.split(' ').reduce((a, w) => { const l = a.at(-1); if ((l + ' ' + w).trim().length <= n) a[a.length - 1] = (l + ' ' + w).trim(); else a.push(w); return a; }, ['']);
+export const wrap = (str, n) => str.split(' ').reduce((a, w) => { const l = a.at(-1); if ((l + ' ' + w).trim().length <= n) a[a.length - 1] = (l + ' ' + w).trim(); else a.push(w); return a; }, ['']);
 /** Comic-style speech bubble with its tail at x, y; shows the first `n` letters. */
 export function bubble(g, str, x, y, n = 999) {
   const lines = wrap(str, 24), w = Math.max(...lines.map((l) => l.length)) * 8 + 18, h = lines.length * 13 + 11;

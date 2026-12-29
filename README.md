@@ -25,6 +25,19 @@ Un jeu d'action de Noël dans l'esprit du SNES, en 640×360 (2,5 fois la résolu
 | Pause, ou passer une cinématique | Entrée ou Échap | | Start | En haut à droite |
 | Couper le son / plein écran | M / F | | | |
 
+Dans **Christmas Town** (niveau 2), les boutons servent à la vie de tous les jours :
+
+| Action | Clavier | Pavé numérique (joueur 2) | Manette | Tactile |
+| --- | --- | --- | --- | --- |
+| Marcher | Flèches ou ZQSD / WASD | 8, 4, 5, 6 | Croix ou stick | Pouce gauche |
+| Parler, ouvrir, récolter, dormir ; sinon s'envoler (garder appuyé) | Espace | 0 | A (vert) | Bouton vert |
+| Utiliser l'outil choisi | X (ou L), ou un clic | Entrée ou + | X (bleu) | Bouton bleu |
+| Changer d'outil | 1 à 0, ou la molette | 7 et 9 | Gâchettes LT et RT | Toucher la barre |
+| Changer de ligne | R | 1 et 3 | LB et RB | |
+| Ouvrir le sac (et quitter) | Entrée, I ou Échap | * ou / | Start | En haut à droite |
+| Dans le sac ou le coffre : prendre et poser / envoyer de l'autre côté / fermer | Espace / X / Échap | 0 / Entrée / . | A / X / B | Toucher une case, puis une autre |
+| Changer de héros | Tab | - | Back | Bouton violet |
+
 À deux : deux manettes, une manette et le clavier, ou le clavier et le pavé numérique.
 
 **Difficulté** : après « 1 joueur » ou « 2 joueurs », on choisit *Standard* ou *Difficile*. En difficile, il y a bien plus de manchots au niveau 0, et au niveau 1 le lance-neige se vise à la main, puis il faut renvoyer les boules de neige au bon moment.
@@ -85,6 +98,24 @@ Le bateau s'envole, la vue pivote, et on continue de gauche à droite, du crépu
 - **Le Capitaine Glaçon** revient pour un duel : on lui renvoie ses boulets, y compris les géants.
 - **Seul**, on conduit, l'autre héros défend l'arrière, et X permet de l'aider.
 
+## Niveau 2 : Christmas Town
+
+Une île vue de dessus, à explorer et à cultiver, dans l'esprit de Stardew Valley.
+
+![Christmas Town](preview-town.png)
+
+- **L'arrivée** : le bateau s'échoue sur la plage. Impossible de repartir : la réparation coûte 5000 pièces.
+- **Nougat**, l'ours bâtisseur, attend à la ferme. Avec 20 neiges ramassées à la pelle, il construit un igloo où l'on veut (3 × 3 cases ; les arbres qui gênent disparaissent). À deux, chaque joueur a le sien.
+- **Dans l'igloo**, bien plus grand à l'intérieur : un lit pour dormir jusqu'au lendemain et un coffre avec la hache, la pioche, la houe et 10 graines.
+- **Les sucres d'orge** poussent même en hiver, sans arrosage : préparer la terre avec la houe, semer, dormir trois nuits, récolter.
+- **La hotte** rouge, à côté de Nougat : ce qu'on y met est vendu pendant la nuit. Nougat revend des graines à 20 pièces.
+- **Les journées** : 10 minutes passent en 7 secondes, de 6 h à 2 h du matin. La nuit tombe vers 18 h. L'heure s'arrête quand on parle ou qu'on range son sac.
+- **Le sabre laser** se choisit dans la barre, comme les autres outils. Le jetpack passe par-dessus les arbres, et on peut lancer une boule de neige à l'autre joueur.
+- **À deux**, l'écran se partage en deux, et chacun va où il veut. L'argent est commun.
+- La partie est sauvegardée toute seule. Seules les régions où il y a quelqu'un sont chargées.
+
+Pour l'instant : une partie de la plage, la ferme et les igloos. Les barrières rouges et blanches marquent les chemins vers la suite : la rivière, la forêt, les mines et la ville avec son château.
+
 ## Où en est le jeu
 
 - [x] Écran titre, choix du personnage, musique et effets sonores
@@ -94,7 +125,8 @@ Le bateau s'envole, la vue pivote, et on continue de gauche à droite, du crépu
 - [x] Choix de la difficulté : standard ou difficile
 - [x] Niveau 1 : Le bateau, vu de derrière puis de côté, jusqu'à la nuit étoilée
 - [x] Troisième héros (Robin), même héros pour deux, changement de héros en jeu
-- [ ] Niveau 2
+- [x] Niveau 2 : Christmas Town, première partie (plage, ferme, igloos, premières récoltes)
+- [ ] Christmas Town, la suite : rivière, magasin de pêche, restaurant, forêt, mines, ville et château
 
 ## Organisation du code
 
@@ -105,6 +137,7 @@ Aucune installation ni compilation : du JavaScript simple. Tous les dessins et t
 - `src/stage/` : le niveau (`level.js` = plan des salles, `player.js` = mouvements des héros, `team.js` = le duo et le partenaire automatique, `saber.js` = sabres laser, `foes.js` = ennemis, `things.js` et `relics.js` = objets et pièges, `story.js` = cinématiques, `flight.js` = vol, `finale.js` = fin)
 - `src/voyage/` : le bateau (`course.js` = plan du parcours, `items.js` = obstacles et bonbons, `boat.js` = bateau et équipage, `gunner.js` = lance-neige, `pirates.js` = manchots pirates et Capitaine, `sea.js` = mer, ciel et coucher de soleil, `view.js` = perspective, `tale.js` = petites scènes)
 - `src/deck/` : le bateau vu de côté (`course.js` = plan du parcours, `items.js` = obstacles et trésors, `boat.js` = saut et plongée, `guard.js` = renvoi des boules, `foes.js` = pirates, prison et Capitaine, `night.js` = ciel et mer, `tale.js` = petites scènes)
+- `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `farmer.js` = mouvements et outils, `items.js` = objets et sac, `panel.js` = sac et coffres ouverts, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
 - `src/art/` : village, Santa, princesse, portraits, logo, villageois, prison, usine, île, temple. Les décors du niveau sont peints en arrière-plan (`worker.js`) pendant les menus
 - `src/audio/` : instruments, musique, moteur sonore
 - `src/core/` : outils de dessin pixel art, police, commandes, particules, sauvegarde
@@ -119,4 +152,4 @@ puis ouvrir http://localhost:8000.
 
 ## Musique
 
-Arrangements originaux d'airs du domaine public : « Shchedryk » (titre), « God Rest Ye Merry, Gentlemen » (prison et directeur), « Deck the Halls » (usine), « Jingle Bells » (île), « We Three Kings » (temple), « I Saw Three Ships » (bateau et Capitaine), « Good King Wenceslas » (passe de glace), « Shchedryk » encore (sous les étoiles) et « Douce nuit » (cellule et bateau). Le reste est original.
+Arrangements originaux d'airs du domaine public : « Shchedryk » (titre), « God Rest Ye Merry, Gentlemen » (prison et directeur), « Deck the Halls » (usine), « Jingle Bells » (île), « We Three Kings » (temple), « I Saw Three Ships » (bateau et Capitaine), « Good King Wenceslas » (passe de glace), « Shchedryk » encore (sous les étoiles), « Mon beau sapin » (ferme) et « Douce nuit » (cellule, bateau et soirées à la ferme). Le reste est original.

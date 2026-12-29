@@ -1,0 +1,210 @@
+// Everybody seen from above and a little in front, the way old role-playing games
+// did it: three directions (left is right in a mirror), a few steps, two poses for
+// tools. Measured from the feet: x to the right, y up is negative.
+import { Pix, Mask, curve, ramp } from '../core/pix.js';
+import { INK, FUR, BEARD, STEEL, LEATHER, BLACK } from './palette.js';
+import { CRIMSON, PEACH, MINT, ROSE, GOLD, HAIR, GOWN, pen, santaHead, princessHead } from './chibi.js';
+import { TUNIC, BLOND, knightHead, shield } from './knight.js';
+import { DYES } from './outfits.js';
+
+export const WALKER = { w: 36, h: 46, cx: 18, foot: 43 };
+const DARK = 0x1c1020, BLUSH = 0xf88c94, IVORY = ramp([0x5c5470, 0xa8a0ac, 0xe8e0d4, 0xffffff], 8), HIDE = ramp([0x24140c, 0x5c3418, 0x94582c, 0xc88848, 0xf0c080], 8);
+const BEAR = ramp([0x6c6c98, 0xa8acd0, 0xdce0f0, 0xf6f6fc, 0xffffff, 0xffffff], 9), HELMET = ramp([0x8c4c10, 0xd88818, 0xf8c030, 0xffe878, 0xfffce0], 8);
+
+/** A drawing table whose origin is between the feet. */
+export function stand(w = WALKER.w, h = WALKER.h, cx = WALKER.cx, foot = WALKER.foot) {
+  const q = pen(w, h), at = ([x, y, z]) => (z ? [cx + x, foot + y, 1] : [cx + x, foot + y]);
+  return {
+    p: q.p, q, at, cx, foot,
+    blob: (x, y, rx, ry, col, o) => q.S(q.M().ellipse(cx + x, foot + y, rx, ry, o?.rot ?? 0), col, { R: Math.min(rx, ry), ...o }),
+    form: (pts, col, o) => q.S(q.shape(pts.map(at), 6), col, { R: 5, ...o }),
+    limb: (a, b, r, col, o) => q.S(q.M().capsule(...at(a), r, ...at(b), o?.r1 ?? r), col, { R: r, ...o }),
+    band: (pts, r, col, o) => q.S(q.M().stroke(q.path(pts.map(at)), r), col, { R: 2.5, ...o }),
+    dot: (x, y, w2, h2, c) => q.p.rect(Math.round(cx + x - w2 / 2), Math.round(foot + y - h2 / 2), w2, h2, c),
+  };
+}
+/** Two bright eyes; `at` lists their middles. */
+function look(d, spots, face, color) {
+  for (const [x, y, w = 3, h = 5] of spots) {
+    if (face === 'blink') { d.dot(x, y + 1, w + 1, 1, DARK); continue; }
+    if (face === 'joy') { d.dot(x, y - 0.5, w, 1, DARK); d.dot(x - 1.5, y + 0.6, 1, 1, DARK); d.dot(x + 1.5, y + 0.6, 1, 1, DARK); continue; }
+    const X = Math.round(d.cx + x - w / 2), Y = Math.round(d.foot + y - h / 2);
+    d.q.p.rect(X, Y, w, h, DARK);
+    if (color) d.q.p.rect(X, Y + h - 2, w, 1, color);
+    d.q.p.rect(X + (w > 2 ? 1 : 0), Y + 1, 1, h > 5 ? 2 : 1, 0xffffff);
+    if (w > 2) d.q.p.set(X + w - 1, Y + h - (color ? 3 : 2), color ? 0xffffff : 0x8890b8);
+  }
+}
+
+// --- What each of them wears -----------------------------------------------------------------------------
+const WEAR = {
+  santa: { coat: CRIMSON, sleeve: CRIMSON, leg: CRIMSON, boot: BLACK, glove: MINT, body: MINT, tip: CRIMSON },
+  princess: { coat: GOWN, sleeve: GOWN, leg: PEACH, boot: ROSE, glove: PEACH, body: ROSE, tip: GOWN, gown: true },
+  knight: { coat: TUNIC, sleeve: IVORY, leg: IVORY, boot: HIDE, glove: LEATHER, body: IVORY, tip: TUNIC },
+};
+const HEAD = {
+  santa(d, dir, y, face, sway) {
+    if (dir === 'u') {
+      d.form([[-9.6, y - 1], [-9, y + 5], [-4, y + 8.6], [0, y + 9.4], [4, y + 8.6], [9, y + 5], [9.6, y - 1]], BEARD, { bias: -0.05 });
+      d.form([[-10, y - 1], [-9, y - 9], [-2, y - 14], [6, y - 12], [10, y - 5], [10, y - 1]], CRIMSON, { R: 8 });
+      d.band([[5, y - 11], [9, y - 5], [9.4 + sway, y + 1]], 2.6, CRIMSON); d.blob(9.4 + sway, y + 3.4, 2.8, 2.8, FUR);
+      d.band([[-10.4, y], [0, y + 1.6], [10.4, y]], 2.3, FUR);
+      return;
+    }
+    const s = dir === 's' ? 2.6 : 0;
+    if (s) { d.band([[-3, y - 11], [-10, y - 9 - sway], [-13, y - 2 - sway]], 2.8, CRIMSON, { bias: -0.08 }); d.blob(-13, y + 0.6 - sway, 2.9, 2.9, FUR); }
+    d.blob(s, y + 1, 9, 7.6, PEACH, { R: 7, bias: 0.12 });
+    d.form(s ? [[-7, y - 1], [-7.6, y + 5], [-3, y + 9.6], [4, y + 11], [10, y + 8.6], [12.4, y + 3], [9, y + 4], [5, y + 3.4], [0, y + 5], [-4, y + 3]] : [[-9.6, y - 1], [-9.8, y + 5], [-5.4, y + 9.6], [0, y + 11], [5.4, y + 9.6], [9.8, y + 5], [9.6, y - 1], [6.8, y + 3.6], [2.6, y + 4], [0, y + 3.2], [-2.6, y + 4], [-6.8, y + 3.6]], BEARD, { R: 5, bias: 0.06 });
+    d.dot(s * 1.5 + (s ? 1 : 0), y + 7, 3, 1, 0x9c2038);
+    d.dot(s - 6.8 + (s ? 1 : 0), y + 3.6, 2, 1, BLUSH); d.dot(s + 6.8, y + 3.6, 2, 1, BLUSH);
+    d.dot(s ? 5.6 : 0, y + 3, 3, 2, 0xff8c94); d.dot(s ? 5.6 : 0, y + 4, 3, 1, 0xd86070);
+    look(d, s ? [[1.8, y + 0.6], [9, y + 0.6, 2]] : [[-4, y + 0.6], [4, y + 0.6]], face);
+    d.form(s ? [[-7.6, y - 5], [-7.4, y - 10], [-1, y - 15], [6, y - 13], [11, y - 6], [11.4, y - 5]] : [[-10, y - 5], [-9, y - 10.6], [-3, y - 15], [4, y - 14.4], [9, y - 10], [10, y - 5]], CRIMSON, { R: 8 });
+    if (!s) { d.band([[5, y - 12], [10, y - 8], [12 + sway * 0.5, y - 1.6]], 2.6, CRIMSON); d.blob(12 + sway * 0.5, y + 1, 2.8, 2.8, FUR); }
+    d.band(s ? [[-7.6, y - 4], [1, y - 6.4], [11.6, y - 4.6]] : [[-10, y - 4.4], [0, y - 6.4], [10, y - 4.4]], 2.2, FUR);
+    d.dot(s ? 2 : -3, y - 10.6, 3, 1, 0xffd848); d.dot(s ? 2 : -3, y - 10.6, 1, 3, 0xfff0a0);
+  },
+  princess(d, dir, y, face, sway) {
+    const crown = (x) => { d.form([[x - 5, y - 8, 1], [x - 6, y - 13, 1], [x - 2.4, y - 10.6, 1], [x, y - 15, 1], [x + 2.4, y - 10.6, 1], [x + 6, y - 13, 1], [x + 5, y - 8, 1]], GOLD, { R: 3 }); d.dot(x, y - 10, 2, 2, 0xf470b0); };
+    const plait = (pts) => { for (const [i, [x, v]] of pts.entries()) d.blob(x, v, 3.1 - i * 0.25, 2.5, HAIR, { bias: i % 2 ? -0.06 : 0.04 }); const [x, v] = pts.at(-1); d.blob(x - 2, v + 2, 1.9, 1.5, ROSE); d.blob(x + 2, v + 2, 1.9, 1.5, ROSE); };
+    if (dir === 'u') { d.blob(0, y, 10.4, 10, HAIR, { R: 9 }); d.q.p.path([d.at([0, y - 7]), d.at([0, y + 7])].map((v) => v.map(Math.round)), HAIR[2]); plait([[sway * 0.3, y + 9], [sway * 0.6, y + 12.6], [sway, y + 16]]); crown(0); return; }
+    const s = dir === 's' ? 2.4 : 0;
+    if (s) plait([[-8, y + 5], [-10 - sway, y + 9], [-10.6 - sway * 2, y + 13]]);
+    d.blob(s ? 0 : 0, y - 0.6, 10.6, 9.8, HAIR, { R: 9, bias: -0.04 });
+    if (!s) plait([[9, y + 6], [10 + sway * 0.4, y + 10], [10 + sway, y + 14]]);
+    d.blob(s, y + 1.6, s ? 8 : 8.2, 6.8, PEACH, { R: 6, bias: 0.13 });
+    d.dot(s - 5.4 + (s ? 1 : 0), y + 4.6, 3, 1, BLUSH); d.dot(s + 5.6, y + 4.6, s ? 2 : 3, 1, BLUSH);
+    look(d, s ? [[1.8, y + 2], [8.4, y + 2, 2]] : [[-3.8, y + 2], [3.8, y + 2]], face, 0x48b880);
+    d.dot(s ? 5.4 : 0, y + 5.8, 2, 1, 0xc04058);
+    d.form(s ? [[-9.4, y + 5], [-10, y - 4], [-4, y - 9.6], [4, y - 9], [10, y - 4], [10.4, y - 2], [6, y - 4], [0, y - 4.2], [-4, y - 1], [-5.8, y + 6]] : [[-10.4, y + 6], [-10.6, y - 4], [-5, y - 9.6], [3, y - 10], [10, y - 5], [10.6, y + 5], [8.8, y + 2], [7, y - 3], [1, y - 5], [-5, y - 3.2], [-7.8, y + 2], [-8.4, y + 7]], HAIR, { R: 5, bias: 0.05 });
+    crown(s ? 1 : 0);
+  },
+  knight(d, dir, y, face, sway) {
+    if (dir === 'u') {
+      d.form([[-9, y - 2], [-9.6, y + 5, 1], [-5, y + 4.6], [-3, y + 8, 1], [0, y + 5.6], [3, y + 8, 1], [5, y + 4.6], [9.6, y + 5, 1], [9, y - 2]], BLOND, { R: 5 });
+      d.form([[-10, y], [-9, y - 9], [0, y - 13.6], [9, y - 9], [10, y]], TUNIC, { R: 8 });
+      d.band([[1, y - 12], [3, y - 6], [4 + sway, y + 4]], 3, TUNIC, { bias: -0.06 }); d.band([[-10, y], [0, y + 1.4], [10, y]], 1.8, TUNIC, { bias: 0.16 });
+      return;
+    }
+    const s = dir === 's' ? 2.4 : 0;
+    if (s) { d.band([[-3, y - 11], [-10, y - 9 - sway], [-14, y - 1 - sway * 2]], 3, TUNIC, { bias: -0.1 }); d.form([[-6, y - 3], [-9.6, y + 1], [-9, y + 6, 1], [-5, y + 5], [-2, y + 2]], BLOND, { R: 4, bias: -0.06 }); }
+    d.blob(s, y + 1.4, 8.4, 7, PEACH, { R: 6, bias: 0.13 });
+    d.dot(s - 5.6 + (s ? 1 : 0), y + 4.4, 2, 1, BLUSH); d.dot(s + 5.8, y + 4.4, 2, 1, BLUSH);
+    look(d, s ? [[1.8, y + 2.4], [8.4, y + 2.4, 2]] : [[-3.8, y + 2.4], [3.8, y + 2.4]], face, 0x5898e0);
+    d.dot(s ? 5.4 : 0, y + 5.8, 3, 1, 0xa83848);
+    d.form(s ? [[-7, y + 4, 1], [-8, y - 5], [2, y - 8], [10.6, y - 5], [11, y - 1, 1], [8, y - 3.6], [6, y - 1.6, 1], [3, y - 3.8], [0, y - 0.8, 1], [-2.6, y - 2.4], [-4.6, y + 5, 1]] : [[-9.8, y + 6, 1], [-10, y - 4], [0, y - 8], [10, y - 4], [9.8, y + 6, 1], [7.6, y - 0.6], [4, y - 3], [2, y - 1.2, 1], [-1, y - 3.6], [-4, y - 1.2, 1], [-7.6, y - 0.8]], BLOND, { R: 4, bias: 0.05 });
+    d.form(s ? [[-8.4, y - 4], [-8, y - 10], [-1, y - 14.6], [6, y - 12.6], [11, y - 5], [2, y - 7]] : [[-10.2, y - 4.4], [-9, y - 10.4], [-1, y - 14.6], [7, y - 12], [10.2, y - 4.4], [0, y - 7.4]], TUNIC, { R: 7 });
+    if (!s) d.band([[4, y - 12], [10, y - 10], [13 + sway * 0.6, y - 3]], 2.6, TUNIC, { bias: -0.08 });
+    d.band(s ? [[-8.4, y - 4.6], [1, y - 7.6], [11, y - 5]] : [[-10.2, y - 4.8], [0, y - 7.6], [10.2, y - 4.8]], 1.6, TUNIC, { bias: 0.16 });
+    d.form(s ? [[3, y - 8], [5, y - 13], [10, y - 17, 1], [10, y - 11], [7, y - 7]] : [[-6, y - 7], [-10, y - 12], [-10, y - 17, 1], [-5, y - 13], [-3, y - 8]], CRIMSON, { R: 3 });
+    d.dot(s ? 4.6 : -5, y - 7, 2, 2, 0xffe060);
+  },
+};
+
+/** One picture. pose: { step: -1, 0 or 1, arms: 'rest' | 'up' | 'use' | 'cheer', face, air } */
+function person(kind, dir, { step = 0, arms = 'rest', face = 'open', air = false } = {}) {
+  const d = stand(), w = WEAR[kind], b = step ? -1 : 0, side = dir === 's', y = -25 + b, sway = step * 1.2 + (air ? 2 : 0);
+  const pack = (x, k = 1) => { d.limb([x, -20 + b], [x, -10 + b], 2.7 * k, w.body, { bias: 0.02 }); d.form([[x - 3, -19.6 + b, 1], [x - 2, -23.4 + b], [x, -25.4 + b], [x + 2, -23.4 + b], [x + 3, -19.6 + b, 1]], w.tip, { R: 3 }); d.dot(x, -7 + b, 4, 3, 0x3c4868); d.dot(x, -7.6 + b, 4, 1, 0x94a8c4); };
+  const hand = (x, v) => d.blob(x, v, 2.1, 2.1, w.glove);
+  // Legs
+  const foot = (x, v, far) => { if (!w.gown) d.limb([x * 0.85, -10 + b], [x, v - 1.6], 2.3, w.leg, { bias: far ? -0.16 : -0.04 }); d.blob(x + (side ? 0.9 : 0), v, side ? 3.2 : 2.7, 2.1, w.boot, { bias: far ? -0.14 : 0.02 }); };
+  if (side) { const k = air ? -3 : step * 4; foot(-k + (air ? -1 : -0.4), air ? -3 : -2 - (step > 0 ? 1 : 0), true); }
+  if (side) pack(-7.4);
+  // The far arm of someone seen from the side
+  if (side && arms === 'rest') d.limb([1.6, -16 + b], [3.4 - step * 3, -11 + b], 1.9, w.sleeve, { bias: -0.14 });
+  if (side) { const k = air ? -3 : step * 4; foot(k + (air ? -3 : 0.6), air ? -2.4 : -2 - (step < 0 ? 1 : 0)); } else { foot(-3.6, -2 - (step > 0 ? 2 : 0) + (air ? 1 : 0)); foot(3.6, -2 - (step < 0 ? 2 : 0) + (air ? 1 : 0)); }
+  if (dir === 'd') for (const x of [-7.4, 7.4]) pack(x, 0.85);
+  // Coat, tunic or gown
+  if (w.gown) {
+    d.form(side ? [[-3.6, -18 + b], [3.4, -18 + b], [5.4, -10 + b], [7.4, -4], [1, -2.8], [-6.6, -4], [-5, -10 + b]] : [[-4.6, -18 + b], [4.6, -18 + b], [6.6, -10 + b], [9, -4], [0, -2.6], [-9, -4], [-6.6, -10 + b]], w.coat, { R: 7 });
+    d.band(side ? [[-6.6, -4], [1, -2.8], [7.4, -4]] : [[-8.8, -4], [0, -2.8], [8.8, -4]], 1.3, ROSE); d.band(side ? [[-3.6, -12 + b], [4, -12 + b]] : [[-5, -12 + b], [5, -12 + b]], 1, GOLD);
+  } else {
+    d.form(side ? [[-4, -18 + b], [4, -18 + b], [5.6, -7 + b], [-5.4, -7 + b]] : [[-5.4, -18 + b], [5.4, -18 + b], [7.4, -7 + b], [-7.4, -7 + b]], w.coat, { R: 6 });
+    if (kind === 'santa') { d.band(side ? [[-5.6, -7 + b], [5.8, -7 + b]] : [[-7.4, -7 + b], [0, -6.4 + b], [7.4, -7 + b]], 1.7, FUR); d.dot(0, -11 + b, side ? 11 : 13, 2, 0x201828); if (dir !== 'u') { d.dot(side ? 3 : 0, -11 + b, 4, 3, 0xffc838); d.dot(side ? 3 : 0, -11 + b, 2, 1, 0x7c4410); } } else { d.dot(0, -11 + b, side ? 10 : 13, 2, 0xe09828); if (dir !== 'u') d.dot(side ? 3 : 0, -11 + b, 2, 3, 0xfff088); d.form(side ? [[-5.6, -8 + b, 1], [-6.4, -5 + b, 1], [-2, -4 + b, 1], [1, -5.6 + b, 1], [4, -4 + b, 1], [6.6, -5 + b, 1], [5.8, -8 + b, 1]] : [[-7.4, -8 + b, 1], [-8, -5 + b, 1], [-4, -3.6 + b, 1], [0, -5.4 + b, 1], [4, -3.6 + b, 1], [8, -5 + b, 1], [7.4, -8 + b, 1]], w.coat, { R: 3 }); }
+  }
+  if (dir === 'u') { if (kind === 'knight') { shield(d.q, WALKER.cx, WALKER.foot - 12 + b, 6.6, 6.6); } for (const x of [-3.4, 3.4]) if (kind !== 'knight') pack(x); else pack(x * 2.2, 0.8); }
+  const above = dir === 'u' && arms !== 'rest'; // hands in front of somebody seen from behind are hidden by the head
+  const reach = () => {
+    if (side) {
+      if (arms === 'rest') { const k = air ? -4 : step * 3.4; d.limb([-0.6, -16 + b], [k, -10.6 + b], 2.1, w.sleeve, { bias: 0.04 }); hand(k, -9.6 + b); }
+      else if (arms === 'up') { d.limb([0, -17 + b], [3, -25 + b], 2.2, w.sleeve); hand(4, -28 + b); }
+      else { d.limb([0, -16 + b], [6, -13 + b], 2.2, w.sleeve); hand(8.6, -12.4 + b); }
+      return;
+    }
+    for (const s of [-1, 1]) {
+      if (arms === 'rest') { const v = -9.6 + b + (air ? -3 : s * step * 1.6), x = s * (air ? 11 : 8.2); d.limb([s * 6, -16 + b], [x, v - 1], 2.1, w.sleeve, { bias: s < 0 ? 0.04 : -0.04 }); hand(x, v); }
+      else if (arms === 'cheer') { d.limb([s * 6, -16 + b], [s * 11, -24 + b], 2.1, w.sleeve); hand(s * 11.6, -26.6 + b); }
+      else if (arms === 'up') { d.limb([s * 6, -17 + b], [s * 9, -24 + b], 2.1, w.sleeve); hand(s * 8, -28 + b); }
+      else { d.limb([s * 6, -16 + b], [s * 3.6, -11 + b], 2.1, w.sleeve); hand(s * 2.2, -9.6 + b); }
+    }
+  };
+  if (above || (!side && arms === 'cheer')) reach();
+  HEAD[kind](d, dir, y, face, sway);
+  if (!above && !(!side && arms === 'cheer')) reach();
+  return d.p;
+}
+
+/** All the pictures of one hero: set.d.walk[i], set.s.use, ... */
+const POSES = { stand: {}, a: { step: 1 }, b: { step: -1 }, up: { arms: 'up' }, use: { arms: 'use' }, fly: { air: true } };
+function album(kind) {
+  const set = {};
+  for (const dir of ['d', 'u', 's']) {
+    set[dir] = Object.fromEntries(Object.entries(POSES).map(([k, o]) => [k, person(kind, dir, o)]));
+    if (dir !== 'u') set[dir].blink = person(kind, dir, { face: 'blink' });
+  }
+  set.d.cheer = person(kind, 'd', { arms: 'cheer', face: 'joy' });
+  return set;
+}
+const each = (set, fn) => Object.fromEntries(Object.entries(set).map(([d, v]) => [d, Object.fromEntries(Object.entries(v).map(([k, p]) => [k, fn(p)]))]));
+
+// --- Nougat, the builder of Christmas Town ------------------------------------------------------------------
+export const BIG = { w: 48, h: 58, cx: 24, foot: 54 };
+function nougat({ step = 0, arms = 'rest', face = 'open' } = {}) {
+  const d = stand(BIG.w, BIG.h, BIG.cx, BIG.foot), b = step ? -1 : 0, y = -30 + b;
+  for (const s of [-1, 1]) { d.limb([s * 5, -10], [s * 5.4, -4 - (s * step > 0 ? 2 : 0)], 4, BEAR); d.blob(s * 5.8, -2.6 - (s * step > 0 ? 2 : 0), 5, 3, BEAR, { bias: 0.04 }); }
+  d.form([[-9, -24 + b], [9, -24 + b], [13.6, -12 + b], [10, -4 + b], [0, -3 + b], [-10, -4 + b], [-13.6, -12 + b]], BEAR, { R: 10 });
+  d.blob(0, -12 + b, 8, 7, BEAR, { bias: 0.16, ink: 0xc8cce4 });
+  // Tool belt
+  d.band([[-12.6, -9 + b], [0, -6.6 + b], [12.6, -9 + b]], 1.6, HIDE); d.form([[4, -9 + b, 1], [10, -9.6 + b, 1], [10, -3 + b], [5, -2.6 + b]], HIDE, { R: 3 }); d.dot(7, -11 + b, 2, 4, 0x94a8c4); d.dot(0, -7 + b, 4, 3, 0xffc838);
+  for (const s of [-1, 1]) {
+    if (arms === 'wave' && s > 0) { d.limb([10, -21 + b], [17, -31 + b + step], 3.6, BEAR); d.blob(18, -34 + b + step, 4, 4, BEAR); continue; }
+    if (arms === 'hammer') { d.limb([s * 10, -20 + b], [s * 9, -13 + b - (step ? 10 : 0)], 3.6, BEAR); d.blob(s * 8, -12 + b - (step ? 11 : 0), 3.8, 3.8, BEAR); continue; }
+    d.limb([s * 10, -20 + b], [s * 13.6, -11 + b + s * step], 3.6, BEAR, { bias: s < 0 ? 0.03 : -0.05 }); d.blob(s * 14, -8.6 + b + s * step, 3.8, 3.8, BEAR);
+  }
+  for (const s of [-1, 1]) { d.blob(s * 10, y - 9, 4, 4, BEAR); d.blob(s * 10, y - 8.6, 2, 2, ROSE, { ink: 0xc8a0b8 }); }
+  d.blob(0, y, 14, 12, BEAR, { R: 11 });
+  d.blob(0, y + 5, 6.4, 4.6, BEAR, { bias: 0.2, ink: 0xc8cce4 });
+  d.blob(0, y + 3.4, 2.4, 1.6, BLACK); d.dot(-1, y + 3, 1, 1, 0xc8d0f0);
+  if (face === 'talk') { d.dot(0, y + 7, 4, 3, DARK); d.dot(0, y + 7.6, 2, 1, 0xf47c80); } else { d.dot(-2, y + 6.6, 2, 1, DARK); d.dot(2, y + 6.6, 2, 1, DARK); d.dot(0, y + 5.8, 1, 2, DARK); }
+  look(d, [[-7, y + 1.4, 3, 5], [7, y + 1.4, 3, 5]], face === 'talk' ? 'open' : face);
+  d.dot(-9.6, y + 5.6, 3, 2, 0xffb0b8); d.dot(9.6, y + 5.6, 3, 2, 0xffb0b8);
+  // Scarf, striped like a candy cane, and a yellow helmet
+  d.band([[-10, y + 11], [0, y + 13.6], [10, y + 11]], 2.6, CRIMSON); for (const x of [-7, 0, 7]) d.dot(x, y + 12.6 + (x ? -0.8 : 0.6), 3, 4, 0xfff4f0);
+  d.form([[5, y + 13, 1], [10, y + 12, 1], [11.6, y + 21, 1], [6.6, y + 22, 1]], CRIMSON, { R: 3 }); d.dot(8.6, y + 16.6, 5, 2, 0xfff4f0);
+  d.form([[-9, y - 9], [-8, y - 15], [0, y - 18], [8, y - 15], [9, y - 9], [0, y - 7.6]], HELMET, { R: 6 }); d.band([[-11, y - 9], [0, y - 7], [11, y - 9]], 1.6, HELMET, { bias: 0.1 }); d.dot(0, y - 13, 3, 6, 0xfff4b0);
+  return d.p;
+}
+/** His face for the talking window. */
+function nougatFace(q, X, Y, face) {
+  const k = q.k, B = (x, y, rx, ry, col, o = {}) => q.S(q.M().ellipse(X + x * k, Y + y * k, rx * k, ry * k), col, { R: Math.min(rx, ry), ...o }), dark = (x, y, rx, ry, c = DARK) => q.p.fill(q.M().ellipse(X + x * k, Y + y * k, rx * k, ry * k), c);
+  for (const s of [-1, 1]) { B(s * 17, -14, 7, 7, BEAR); B(s * 17, -13.4, 3.6, 3.6, ROSE); }
+  B(0, 2, 24, 20, BEAR, { R: 18 }); B(0, 11, 11, 7.6, BEAR, { bias: 0.2, ink: 0xc8cce4 }); B(0, 7.4, 4.2, 3, BLACK); dark(-1.4, 6.6, 1.1, 0.8, 0xd0d8f8);
+  for (const s of [-1, 1]) { if (face === 'blink') dark(s * 10.4, 2, 4, 1); else { dark(s * 10.4, 1, 3.8, 5); dark(s * 10.4 - 1.1, -1, 1.5, 1.7, 0xffffff); dark(s * 10.4 + 1.2, 3.4, 0.9, 0.9, 0xe8f0ff); } dark(s * 17, 8.6, 3.4, 2.2, 0xffb0b8); }
+  if (face === 'talk') { dark(0, 14.6, 4, 3.2); dark(0, 16, 2.4, 1.6, 0xf47c80); } else q.p.path([[-4, 12.6], [-2, 14], [0, 12.8], [2, 14], [4, 12.6]].map(([x, y]) => [X + x * k, Y + y * k]), DARK);
+  const at = (l) => l.map(([x, y, z]) => (z ? [X + x * k, Y + y * k, 1] : [X + x * k, Y + y * k]));
+  q.S(q.shape(at([[-16, -11], [-14, -23], [0, -29], [14, -23], [16, -11], [0, -8]])), HELMET, { R: 12 }); q.S(q.M().stroke(q.path(at([[-20, -11], [0, -7], [20, -11]])), 2.8 * k), HELMET, { R: 3, bias: 0.1 }); q.S(q.shape(at([[-3, -28, 1], [3, -28, 1], [3.4, -10, 1], [-3.4, -10, 1]])), HELMET, { R: 3, bias: 0.14 });
+  q.S(q.M().stroke(q.path(at([[-17, 20], [0, 25], [17, 20]])), 5 * k), CRIMSON, { R: 5 }); for (const x of [-12, -4, 4, 12]) q.p.fill(q.M().poly(at([[x - 2, 16], [x + 2, 16], [x + 4, 30], [x, 30]])).and(q.M().stroke(q.path(at([[-17, 20], [0, 25], [17, 20]])), 5 * k)), 0xfff4f0);
+}
+
+export const FACE = 58;
+export const walkerSteps = [
+  (a) => { a.walk = {}; for (const kind of ['santa', 'princess']) { const set = album(kind); a.walk[kind] = each(set, (p) => p.canvas()); a.walk[`${kind}2`] = each(set, (p) => DYES[kind](p.clone()).canvas()); } },
+  (a) => { const set = album('knight'); a.walk.knight = each(set, (p) => p.canvas()); a.walk.knight2 = each(set, (p) => DYES.knight(p.clone()).canvas()); },
+  (a) => {
+    a.nougat = Object.fromEntries(Object.entries({ stand: {}, blink: { face: 'blink' }, talk: { face: 'talk' }, wave0: { arms: 'wave' }, wave1: { arms: 'wave', step: 1, face: 'talk' }, a: { step: 1 }, b: { step: -1 }, ham0: { arms: 'hammer' }, ham1: { arms: 'hammer', step: 1 } }).map(([k, o]) => [k, nougat(o).canvas()]));
+    a.faces = {};
+    const heads = { santa: santaHead, princess: princessHead, knight: knightHead };
+    for (const [kind, head] of Object.entries(heads)) for (const face of ['calm', 'open']) { const q = pen(FACE, FACE, { k: 0.98 }); head(q, 27, kind === 'santa' ? 33 : 35, { face: face === 'open' ? undefined : 'calm' }); (a.faces[kind] ??= {})[face] = q.p.canvas(); (a.faces[`${kind}2`] ??= {})[face] = DYES[kind](q.p.clone()).canvas(); }
+    a.faces.nougat = Object.fromEntries(['open', 'talk', 'blink'].map((f) => { const q = pen(FACE, FACE, { k: 1.06 }); nougatFace(q, 29, 32, f); return [f, q.p.canvas()]; }));
+  },
+];

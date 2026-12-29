@@ -1,7 +1,8 @@
 // What the game remembers between visits: friends made, the sabre colours of each
-// player, the last star, the last gate passed at sea, and how the crossing went.
+// player, the last star, the last gate passed at sea, how the crossing went, and the
+// whole of the farm in Christmas Town.
 const KEY = 'santa.save', SABERS = [{ santa: 5, princess: 7 }, { santa: 3, princess: 6 }];
-const fresh = () => ({ princess: false, knight: false, done: false, sabers: SABERS.map((c) => ({ ...c })), resume: null, voyage: null, boat: false, hard: false });
+const fresh = () => ({ princess: false, knight: false, done: false, sabers: SABERS.map((c) => ({ ...c })), resume: null, voyage: null, boat: false, hard: false, town: null });
 let data = fresh();
 try {
   const d = JSON.parse(localStorage.getItem(KEY));

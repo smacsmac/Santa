@@ -173,6 +173,16 @@ export function buildLevelSamples() {
   s.launch = { data: normalise(filter(make(0.34, (t) => Math.tanh(2.6 * wave(190 * t - 210 * t * t) * Math.exp(-t * 13)) + white() * 0.8 * Math.exp(-t * 26)), 'low', (t) => 500 + 3600 * Math.exp(-t * 22))) };
   s.quack = { data: normalise(filter(make(0.42, (t) => { const u = t % 0.21, f = 430 - 620 * u; return u > 0.17 ? 0 : (((u * f) % 1) - 0.5 + 0.4 * square((u * f * 2.02) % 1)) * Math.min(1, u / 0.012) * Math.exp(-u * 5); }), 'band', (t) => 1500 - 1800 * (t % 0.21), 3)) };
   s.horn = { data: normalise(filter(make(1.1, (t) => { let v = 0; for (let h = 1; h < 8; h++) v += Math.sin(TAU * 116.5 * h * t * (1 + 0.004 * Math.min(1, t * 5))) / h + 0.7 * Math.sin(TAU * 174.6 * h * t) / h; return v * Math.min(1, t / 0.09, (1.1 - t) / 0.3); }), 'low', 900)) };
+  // Life on a farm
+  s.dig = { data: normalise(filter(make(0.22, (t) => white() * Math.min(1, t / 0.03) * Math.exp(-t * 19) * (0.6 + 0.4 * Math.sin(t * 190))), 'band', 1500, 0.8)) };
+  s.chop = { data: normalise(make(0.2, (t) => (sin(210, t) + 0.6 * sin(388, t)) * Math.exp(-t * 34) + white() * 0.5 * Math.exp(-t * 120))) };
+  s.clink = { data: normalise(make(0.26, (t) => (sin(1870, t) + 0.7 * sin(2790, t) + 0.4 * sin(4410, t)) * Math.exp(-t * 26) + white() * 0.6 * Math.exp(-t * 130))) };
+  s.coin = { data: normalise(make(0.34, (t) => (t < 0.07 ? sin(1568, t) : sin(2093, t) * Math.exp(-(t - 0.07) * 11)) * fade(t, 0.34))) };
+  s.plant = { data: normalise(make(0.2, (t) => wave(420 * t + 900 * t * t) * Math.exp(-t * 14) + white() * 0.16 * Math.exp(-t * 50))) };
+  s.creak = { data: normalise(filter(make(0.6, (t) => { const f = 90 + 60 * t; return (((t * f) % 1) - 0.5) * (0.4 + 0.6 * Math.sin(TAU * 11 * t) ** 2) * fade(t, 0.6); }), 'band', 760, 1.6)) };
+  s.knock = { data: normalise(make(0.14, (t) => (sin(520, t) + 0.5 * sin(1230, t)) * Math.exp(-t * 46) + white() * 0.3 * Math.exp(-t * 160))) };
+  s.talk = { data: normalise(make(0.06, (t) => (sin(392, t) + 0.4 * sin(784, t)) * Math.sin((Math.PI * t) / 0.06))) };
+  s.hum2 = { data: normalise(filter(make(0.42, (t) => { const f = t < 0.2 ? 165 : 208, u = t % 0.21; return (((t * f) % 1) - 0.5) * Math.sin(Math.min(1, u / 0.21) * Math.PI); }), 'low', 900)) };
   s.clunk = { data: normalise(make(0.22, (t) => (sin(410, t) + 0.7 * sin(667, t) + 0.5 * sin(1130, t)) * Math.exp(-t * 26) + white() * 0.3 * Math.exp(-t * 90))) };
   s.laugh2 = { data: normalise(filter(make(0.9, (t) => { const u = t % 0.15, f = 300 + 70 * Math.sin(t * 9) - 260 * u; return u > 0.1 ? 0 : (((u * f) % 1) - 0.5) * Math.sin((Math.PI * u) / 0.1) * (1 - t * 0.5); }), 'band', 1250, 2)) };
   s.roll = { loop: [0, 1], data: seam(filter(make(1.15, (t) => white() * (0.55 + 0.45 * sin(9, t)) * 2 + 0.6 * sin(41, t)), 'low', 260, 1.1)) };
