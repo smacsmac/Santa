@@ -59,9 +59,9 @@ export function drawVoyageThumbs(g, S) {
 }
 /** Halfway: what the crew has done so far. */
 export function drawTally(g, S) {
-  const { card: c } = S, k = Math.min(1, c.t / 40);
-  if (c.title) { g.globalAlpha = Math.max(0, k - Math.max(0, (c.t - (c.life ?? 999)) / 30)); drawText(g, c.over ?? '', 320, 70, { size: 2, style: 'white' }); bigText(g, c.title, 320, 100, 'fire', 2); if (c.under) drawText(g, c.under, 320, c.rows ? 338 : 146, { style: 'gold' }); g.globalAlpha = 1; }
+  const { card: c } = S, k = Math.min(1, c.t / 40), up = c.up ?? 0, x = c.x ?? 14; // up and x: out of the way of the crew
+  if (c.title) { g.globalAlpha = Math.max(0, k - Math.max(0, (c.t - (c.life ?? 999)) / 30)); drawText(g, c.over ?? '', 320, 70 - up, { size: 2, style: 'white' }); bigText(g, c.title, 320, 100 - up, 'fire', 2); if (c.under) drawText(g, c.under, 320, c.rows ? 338 : 146 - up, { style: 'gold' }); g.globalAlpha = 1; }
   if (!c.rows) return;
-  plate(g, 14, 190, 216, 18 + c.rows.length * 18, 0.6 * Math.min(1, Math.max(0, (c.t - 40) / 20)));
-  c.rows.forEach(([name, v], i) => { const n = c.t - 60 - i * 26; if (n < 0) return; drawText(g, tr(name), 28, 200 + i * 18, { align: 'left', style: 'steel' }); drawText(g, typeof v === 'number' ? String(Math.round(v * Math.min(1, n / 22))) : v, 216, 200 + i * 18, { align: 'right', style: 'white' }); });
+  plate(g, x, 190, 216, 18 + c.rows.length * 18, 0.6 * Math.min(1, Math.max(0, (c.t - 40) / 20)));
+  c.rows.forEach(([name, v], i) => { const n = c.t - 60 - i * 26; if (n < 0) return; drawText(g, tr(name), x + 14, 200 + i * 18, { align: 'left', style: 'steel' }); drawText(g, typeof v === 'number' ? String(Math.round(v * Math.min(1, n / 22))) : v, x + 202, 200 + i * 18, { align: 'right', style: 'white' }); });
 }

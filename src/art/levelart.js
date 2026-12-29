@@ -11,6 +11,8 @@ import { DYES } from './outfits.js';
 import { crewSteps } from './crew.js';
 import { pirateSteps, shipSteps } from './pirates.js';
 import { waterSteps } from './waters.js';
+import { deckSteps } from './deck.js';
+import { deepSteps } from './deep.js';
 import { buildLevelSamples } from '../audio/samples.js';
 
 export const steps = [
@@ -23,7 +25,7 @@ export const steps = [
   (a) => { a.props = buildProps(); },
   ...placeSteps,
   ...templeSteps,
-  crewSteps, pirateSteps, shipSteps, ...waterSteps,
+  crewSteps, pirateSteps, shipSteps, ...waterSteps, ...deckSteps, ...deepSteps,
   (a) => { a.samples = buildLevelSamples(); },
 ];
 

@@ -1,5 +1,6 @@
-// Short scenes on board: casting off, and the evening after the battle.
+// Short scenes on board: casting off, and what comes after the battle.
 import { tr } from '../core/lang.js';
+import { keep } from '../core/save.js';
 
 const wait = function* (n) { for (let i = 0; i < n; i++) yield; };
 /** A line in a bubble; the next press hurries it along. */
@@ -32,15 +33,24 @@ export const TALE = {
     S.music('sunset');
     yield* say(S, 'gun', 'WHAT A SUNSET...');
     yield* say(S, 'helm', 'WE ARE HALFWAY HOME!');
-    boat.cheer = 9999;
-    S.finish();
-    // Into the evening
-    S.card = { t: 0, title: tr('HALFWAY!'), rows: [['CANDY', S.sweets], ['PIRATES', S.tally.pirate], ['PRESENTS', S.tally.gift], ['TIME', S.clockText]] };
-    for (let i = 0; ; i++) { S.leaving = Math.min(1, i / 420); boat.z = 620 * S.leaving ** 1.6; boat.x += ((S.sea.sun[0] - 320) * 0.9 * S.leaving - boat.x) * 0.02; if (i === 240) S.card.under = tr('THE NIGHT IS COMING...'); if (i > 230 && S.next) break; yield; }
-    S.sound('confirm');
-    S.card = { t: 0, title: tr('TO BE CONTINUED...'), life: 9999 };
-    for (let i = 0; i < 200; i++) { S.dark = Math.min(1, i / 130); if (S.next && i > 40) break; yield; }
-    S.game.go('title', { menu: true });
+    keep({ voyage: { v: 2, at: 4, sweets: S.sweets, time: S.time, tally: { ...S.tally } } });
+    S.shout = { text: tr('HOLD ON TIGHT!'), t: 0 };
+    S.sound('ignite'); S.sound('fuel');
+    boat.boost = 200;
+    yield* wait(56);
+    // One last leap, and the whole world swings round to the side
+    boat.boost = 0; boat.lane = 1; S.sound('boing'); S.sound('surge'); boat.spray(S, 30);
+    for (let i = 0; i <= 44; i++) {
+      const k = i / 44;
+      S.lift = 150 * Math.sin(k * Math.PI * 0.5);
+      boat.h = S.lift; boat.vh = 0;
+      S.whip = Math.max(0, (k - 0.3) / 0.7) ** 1.4;
+      S.yaw = (S.yaw ?? 0) + 34 * S.whip;
+      boat.spin = Math.cos(Math.max(0, (k - 0.35) / 0.65) * 1.52);
+      if (i === 20) S.sound('swish');
+      yield;
+    }
+    S.game.cut('deck', { flip: true, resume: { sweets: S.sweets, time: S.time, tally: S.tally } });
     for (;;) yield;
   },
 };

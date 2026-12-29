@@ -8,12 +8,15 @@ import { pen, star, GOLD, CRIMSON, ROSE } from './chibi.js';
 import { cycle } from './santa.js';
 
 const ICE = ramp([0x24508c, 0x4c90cc, 0x8cc8ec, 0xc8f0fc, 0xffffff], 9), WOOD = ramp([0x2c1810, 0x5c3820, 0x94602f, 0xc48c4c, 0xe8bc7c, 0xfce4b0], 9), PINE = ramp([0x0c2c30, 0x18503c, 0x307c48, 0x68b058], 7), SAND = ramp([0xa06c3c, 0xd8a45c, 0xf4d088, 0xfff0c0], 7), OCTO = ramp([0x4c1450, 0x982c78, 0xe05890, 0xfc98b0, 0xffd8d8], 9), LIGHTS = [0xf04048, 0xf8d040, 0x48b860, 0x48a0e8];
-const at = (w, h, fn, line = 2) => { const q = pen(w, h, { line }); fn(q); return q.p.canvas(); };
-const facets = (seed) => (x, y) => (noise(x * 0.07 + y * 0.03, y * 0.05, seed) - 0.5) * 0.5;
+export const at = (w, h, fn, line = 2) => { const q = pen(w, h, { line }); fn(q); return q.p.canvas(); };
+export const facets = (seed) => (x, y) => (noise(x * 0.07 + y * 0.03, y * 0.05, seed) - 0.5) * 0.5;
 /** A ring of foam where something meets the water. */
-const foam = (q, x, y, rx, ry = rx * 0.2) => { for (const [k, c] of [[1.08, 0xc8f0f8], [0.98, 0xffffff]]) q.p.fill(q.M().ellipse(x, y, rx * k, ry * k), c); };
+let dry = false;
+/** The same things without the ring of foam, for a view from the side. */
+export const dried = (fn) => { dry = true; const out = fn(); dry = false; return out; };
+const foam = (q, x, y, rx, ry = rx * 0.2) => { if (dry) return; for (const [k, c] of [[1.08, 0xc8f0f8], [0.98, 0xffffff]]) q.p.fill(q.M().ellipse(x, y, rx * k, ry * k), c); };
 
-const ice = (seed) => at(116, 66, (q) => {
+export const ice = (seed) => at(116, 66, (q) => {
   const { p, M, S } = q, r = rng(seed), j = () => (r() - 0.5) * 8;
   foam(q, 58, 56, 54, 8);
   S(M().poly([[8, 54], [14, 34 + j()], [28, 28 + j()], [38, 14 + j()], [58, 20 + j()], [72, 8 + j()], [88, 26 + j()], [102, 32 + j()], [108, 54], [84, 61], [32, 61]]), ICE, { R: 13, tex: facets(seed) });
@@ -30,7 +33,7 @@ const berg = () => at(128, 176, (q) => {
   for (const d of [-1, 1]) { p.fill(M().ellipse(64 + d * 15, 112, 5, 6), INK).fill(M().ellipse(62.6 + d * 15, 109.6, 1.8), 0xffffff); p.fill(M().stroke([[64 + d * 23, 100], [64 + d * 8, 105]], 1.8), INK); }
   p.fill(M().stroke(q.path([[54, 130], [64, 125], [74, 130]]), 1.7), INK);
 });
-const stripes = (p, m, c, w = 13) => p.fill(m, (x, y) => (Math.floor((x + y * 0.7 + 900) / w) % 2 ? mix(p.get(x, y), c, 0.9) : -1));
+export const stripes = (p, m, c, w = 13) => p.fill(m, (x, y) => (Math.floor((x + y * 0.7 + 900) / w) % 2 ? mix(p.get(x, y), c, 0.9) : -1));
 const cane = () => at(120, 50, (q) => {
   const { p, M, S } = q;
   foam(q, 60, 40, 56, 7);
@@ -38,7 +41,7 @@ const cane = () => at(120, 50, (q) => {
   S(m, FUR, { R: 9 }); stripes(p, m, 0xe02c40, 15);
   p.fill(M().stroke([[14, 26.6], [82, 27.6]], 1.2), 0xffffff);
 });
-const mine = (a) => at(84, 88, (q) => { // a grumpy sea urchin
+export const mine = (a) => at(84, 88, (q) => { // a grumpy sea urchin
   const { p, M, S } = q, X = 42, Y = 44, C = ramp([0x1c0c38, 0x482470, 0x8048a8, 0xc088e0], 8);
   foam(q, X, 74, 28, 6);
   for (let i = 0; i < 14; i++) { const b = (i / 14) * 6.283 + 0.1, l = 34 + (i % 2) * 4 + Math.sin(a + i) * 1.4; S(M().poly([[X + Math.cos(b - 0.16) * 22, Y + Math.sin(b - 0.16) * 22], [X + Math.cos(b) * l, Y + Math.sin(b) * l * 0.94], [X + Math.cos(b + 0.16) * 22, Y + Math.sin(b + 0.16) * 22]]), C, { R: 3, bias: 0.1 }); }
@@ -80,7 +83,7 @@ const ramped = () => at(124, 96, (q) => {
   for (const [x, x2] of [[24, 8], [100, 116]]) S(M().capsule(x, 21, 3, x2, 84, 4.4), CRIMSON, { R: 4 });
 });
 /** Hot cocoa on a life ring: full speed ahead. */
-const cocoa = (a) => at(76, 92, (q) => {
+export const cocoa = (a) => at(76, 92, (q) => {
   const { p, M, S, path } = q, ring = M().ellipse(38, 74, 33, 12);
   S(ring, FUR, { R: 9 }); p.fill(ring, (x, y) => (Math.sin(Math.atan2((y - 74) * 2.6, x - 38) * 4) > 0.2 ? mix(p.get(x, y), 0xe02c40, 0.85) : -1)); p.fill(M().ellipse(38, 71, 21, 6), 0x2474a0);
   for (const x of [30, 44]) p.fill(M().stroke(path([[x, 20], [x + Math.sin(a) * 5, 12], [x - Math.sin(a) * 5, 3]]), 1.8), 0xf4f4ff);
@@ -91,7 +94,7 @@ const cocoa = (a) => at(76, 92, (q) => {
   for (const [x, y] of [[29, 27], [41, 29], [36, 24]]) S(M().ellipse(x, y, 5, 4), FUR, { R: 4, w: 1 });
 });
 /** A present hanging from a balloon: worth a snowball. */
-const gift = (c, bow) => at(72, 132, (q) => {
+export const gift = (c, bow) => at(72, 132, (q) => {
   const { p, M, S, path } = q;
   p.fill(M().stroke(path([[36, 54], [34, 66], [37, 80]]), 0.9), INK);
   S(M().ellipse(36, 28, 21, 24), bow, { R: 19 }); S(M().poly([[31, 56], [41, 56], [36, 50]]), bow, { R: 3 }); p.fill(M().ellipse(28, 18, 4, 6, 0.5), 0xffffff);
@@ -99,7 +102,7 @@ const gift = (c, bow) => at(72, 132, (q) => {
   S(M().rect(31, 80, 10, 44), bow, { R: 4 });
   for (const d of [-1, 1]) S(M().ellipse(36 + d * 9, 75, 9.4, 5.6, d * -0.4), bow, { R: 5 }); S(M().ellipse(36, 77, 4.4), bow, { R: 4, bias: 0.12 });
 });
-const heart = () => at(48, 46, ({ p, M, S }) => { S(M().ellipse(15.6, 16, 11.4).ellipse(32.4, 16, 11.4).poly([[5.4, 20], [42.6, 20], [24, 42]]), tone(0xf03050, 8), { R: 13 }); p.fill(M().ellipse(13, 11, 4, 3, -0.5), 0xffffff); });
+export const heart = () => at(48, 46, ({ p, M, S }) => { S(M().ellipse(15.6, 16, 11.4).ellipse(32.4, 16, 11.4).poly([[5.4, 20], [42.6, 20], [24, 42]]), tone(0xf03050, 8), { R: 13 }); p.fill(M().ellipse(13, 11, 4, 3, -0.5), 0xffffff); });
 /** Peppermints turn like coins; the others are worth more. */
 const mint = (a) => at(38, 38, ({ p, M, S }) => {
   const k = Math.abs(Math.cos(a)) * 0.82 + 0.18, m = M().ellipse(19, 19, 14 * k, 14);
@@ -135,7 +138,7 @@ const gate = (on) => at(420, 210, (q) => {
   for (let i = 0; i < 13; i++) { const x = 40 + i * 28.4; S(M().poly([[x - 11, sag(x) + 1], [x + 11, sag(x) + 1], [x, sag(x) + 26]]), tone(LIGHTS[i % 4], 7), { R: 7, w: 1, bias: 0.05 }); }
 });
 // --- Along the way ------------------------------------------------------------------------------
-const palmy = () => at(230, 210, (q) => {
+export const palmy = () => at(230, 210, (q) => {
   const { M, S, path } = q;
   foam(q, 115, 188, 106, 14); S(M().ellipse(115, 182, 96, 19), SAND, { R: 16 });
   for (const [x, y, l, c] of [[92, 70, 1, 0], [140, 100, -1, 1]]) {
@@ -144,7 +147,7 @@ const palmy = () => at(230, 210, (q) => {
     for (const d of [-5, 5]) S(M().ellipse(x + d, y + 7, 6), tone(LIGHTS[c * 2 + (d > 0 ? 1 : 0)]), { R: 4 });
   }
 });
-const piny = () => at(230, 220, (q) => {
+export const piny = () => at(230, 220, (q) => {
   const { M, S } = q;
   foam(q, 115, 200, 106, 14); S(M().poly([[12, 200], [30, 172], [70, 160], [120, 152], [176, 164], [208, 178], [218, 200], [170, 208], [60, 208]]), FUR, { R: 20, bias: -0.04 });
   for (const [x, y, k] of [[62, 178, 0.72], [170, 182, 0.8], [112, 178, 1.2]]) {
@@ -153,20 +156,20 @@ const piny = () => at(230, 220, (q) => {
     star(q, x, y - 132 * k + 2, 10 * k);
   }
 });
-const shelf = () => at(270, 190, (q) => {
+export const shelf = () => at(270, 190, (q) => {
   foam(q, 135, 178, 126, 14); const { p, M, S } = q;
   S(M().poly([[8, 176], [22, 118], [58, 96], [74, 48], [104, 62], [130, 16], [164, 40], [182, 92], [226, 106], [258, 150], [262, 176], [200, 185], [70, 185]]), ICE, { R: 34, tex: facets(9) });
   S(M().poly([[58, 98], [74, 48], [104, 62], [130, 16], [164, 40], [176, 84], [146, 74], [120, 96], [96, 84]]), FUR, { R: 12, w: 0, bias: 0.04 });
   for (const [x, y, l] of [[50, 130, 30], [110, 120, 40], [190, 126, 34], [226, 140, 22]]) p.path([[x, y], [x + l * 0.4, y + l]], 0xf0fcff);
 });
-const tower = () => at(130, 250, (q) => { // a lighthouse, striped like everything sweet
+export const tower = () => at(130, 250, (q) => { // a lighthouse, striped like everything sweet
   const { p, M, S } = q;
   foam(q, 65, 236, 58, 11); S(M().poly([[10, 234], [24, 208], [60, 200], [104, 210], [120, 234], [84, 243], [40, 243]]), STEEL, { R: 14, bias: -0.1 });
   const m = M().poly([[42, 212], [50, 76], [80, 76], [88, 212]]); S(m, FUR, { R: 18 }); p.fill(m, (x, y) => (Math.floor((y + x * 0.35) / 24) % 2 ? mix(p.get(x, y), 0xd82c40, 0.86) : -1));
   S(M().rect(40, 66, 50, 11), STEEL, { R: 4 }); S(M().rect(50, 36, 30, 31), tone(0xffe880, 6), { R: 10, bias: 0.3 }); for (const x of [57, 65, 73]) p.rect(x, 37, 1, 30, 0x5c4020);
   S(M().poly([[42, 37], [65, 10], [88, 37]]), CRIMSON, { R: 10 }); S(M().ellipse(65, 9, 5), GOLD, { R: 4 });
 });
-const whale = () => at(230, 150, (q) => {
+export const whale = () => at(230, 150, (q) => {
   const { p, M, S, path } = q, C = ramp([0x142c58, 0x28549c, 0x5090d0, 0xa0d8f4], 8);
   foam(q, 112, 134, 108, 12);
   S(M().stroke(path([[206, 128], [200, 104], [206, 84]]), (t) => 11 - t * 4), C, { R: 8 }); for (const d of [-1, 1]) S(M().stroke(path([[206, 84], [206 + d * 10, 72], [206 + d * 20, 76]]), (t) => 7 - t * 4), C, { R: 5 });
@@ -185,14 +188,14 @@ const dolphin = () => at(108, 62, (q) => {
 });
 
 // --- The candy islands --------------------------------------------------------------------------
-const swirl = (q, x, y, r, c, turn) => { const { p, M, S } = q, m = M().ellipse(x, y, r); S(m, FUR, { R: r * 0.7 }); p.fill(m, (i, j) => { const d = Math.hypot(i - x, j - y), a = Math.atan2(j - y, i - x); return Math.sin(a * 3 + d * (6 / r) + turn) > 0.1 ? c[Math.max(2, Math.min(c.length - 2, Math.round(c.length * (0.62 - ((i - x) + (j - y) * 1.3) / (r * 6)))))] : -1; }); p.fill(M().ellipse(x - r * 0.4, y - r * 0.48, r * 0.22, r * 0.13, -0.6), 0xffffff); };
-const lolly = () => at(240, 250, (q) => { // lollipops grow here, and the beach is brown sugar
+export const swirl = (q, x, y, r, c, turn) => { const { p, M, S } = q, m = M().ellipse(x, y, r); S(m, FUR, { R: r * 0.7 }); p.fill(m, (i, j) => { const d = Math.hypot(i - x, j - y), a = Math.atan2(j - y, i - x); return Math.sin(a * 3 + d * (6 / r) + turn) > 0.1 ? c[Math.max(2, Math.min(c.length - 2, Math.round(c.length * (0.62 - ((i - x) + (j - y) * 1.3) / (r * 6)))))] : -1; }); p.fill(M().ellipse(x - r * 0.4, y - r * 0.48, r * 0.22, r * 0.13, -0.6), 0xffffff); };
+export const lolly = () => at(240, 250, (q) => { // lollipops grow here, and the beach is brown sugar
   const { p, M, S } = q;
   foam(q, 120, 230, 110, 14); S(M().ellipse(120, 224, 100, 20), SAND, { R: 16 });
   for (const [x, y, r, c, l] of [[62, 104, 36, tone(0xf08030, 9), -4], [178, 122, 32, tone(0x38a8d8, 9), 5], [120, 62, 46, tone(0xe8385c, 9), 0]]) { const m = M().capsule(x + l, 222, 6, x, y, 5); S(m, FUR, { R: 5 }); stripes(p, m, 0xe02c40, 14); swirl(q, x, y, r, c, r); }
   for (const [x, c] of [[34, 0], [92, 1], [150, 2], [206, 3]]) S(M().ellipse(x, 218, 13, 11), tone(LIGHTS[c], 7), { R: 9, bias: 0.06 }); // gumdrops
 });
-const cake = () => at(230, 220, (q) => { // a cupcake the size of a hill
+export const cake = () => at(230, 220, (q) => { // a cupcake the size of a hill
   const { p, M, S, shape } = q, CUP = tone(0x9868d0, 8), CREAM = ramp([0xa05878, 0xf0a0b8, 0xffd8dc, 0xffffff], 8);
   foam(q, 115, 206, 98, 13);
   const cup = M().poly([[34, 128], [196, 128], [176, 206], [54, 206]]); S(cup, CUP, { R: 26 }); p.fill(cup, (x, y) => (Math.floor(((x - 115) / (0.75 + (206 - y) * 0.0028) + 400) / 13) % 2 ? mix(p.get(x, y), 0xffffff, 0.55) : -1));
@@ -220,7 +223,7 @@ const arch = () => at(560, 330, (q) => { // the sea has eaten a gate through the
 });
 // --- Pirate waters ----------------------------------------------------------------------------------
 const DARK = ramp([0x181420, 0x342838, 0x5c4850, 0x8c7068, 0xc0a080], 8), RAG = ramp([0x14101e, 0x2c2440, 0x483c60, 0x7c7098], 7);
-const wreck = () => at(270, 250, (q) => {
+export const wreck = () => at(270, 250, (q) => {
   const { p, M, S, shape } = q;
   for (const [x0, y0, x1, y1] of [[116, 200, 92, 20], [186, 206, 178, 74]]) S(M().capsule(x0, y0, 5, x1, y1, 3), DARK, { R: 4 });
   S(shape([[62, 42, 1], [96, 34], [134, 46, 1], [140, 78], [128, 104, 1], [118, 90], [108, 112, 1], [98, 94], [84, 116, 1], [70, 84]]), RAG, { R: 16 }); S(shape([[152, 90, 1], [180, 84], [208, 94, 1], [204, 124, 1], [190, 116], [178, 134, 1], [160, 120]]), RAG, { R: 12 });
@@ -229,7 +232,7 @@ const wreck = () => at(270, 250, (q) => {
   for (const [x, y, rx, ry] of [[88, 200, 20, 13], [168, 206, 13, 10]]) p.fill(M().ellipse(x, y, rx, ry), 0x0c0814); for (const x of [120, 206]) S(M().rect(x, 186, 15, 13), BRASS, { R: 3 }), p.rect(x + 3, 189, 9, 7, 0xffd060);
   S(M().stroke(q.path([[20, 146], [70, 168], [140, 176], [210, 164], [250, 132]]), 4), CRIMSON, { R: 3, bias: -0.14 });
 });
-const reef = () => at(220, 230, (q) => { // the pirates' corner of the sea
+export const reef = () => at(220, 230, (q) => { // the pirates' corner of the sea
   const { p, M, S, shape } = q;
   S(M().rect(106, 12, 6, 110), DARK, { R: 3 }); const flag = shape([[112, 16, 1], [140, 22], [172, 14, 1], [168, 44], [172, 62, 1], [140, 58], [112, 62, 1]]); S(flag, RAG, { R: 12 });
   p.fill(M().ellipse(134, 38, 8, 7).capsule(138, 38, 2, 160, 38, 1.6).poly([[156, 38], [166, 30], [163, 38], [166, 46]]), 0xf4f0f8).fill(M().ellipse(132, 36, 2.2), 0x181024); for (const x of [144, 150]) p.fill(M().capsule(x, 32, 1.3, x + 2, 44, 1.3), 0xf4f0f8);

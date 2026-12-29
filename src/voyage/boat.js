@@ -10,7 +10,7 @@ export const LIFTOFF = 3.2, PULL = 0.17, HOLD = 13, RUSH = 240;
 
 export class Boat {
   constructor(S) {
-    Object.assign(this, { lane: 1, x: 0, vx: 0, h: 0, vh: 0, boost: 0, inv: 0, sore: 0, hearts: S.full, ache: 0, burn: 0, hop: 0, want: 0, lean: 0, cheer: 0, side: 1, kick: 0, t: 0, high: false });
+    Object.assign(this, { lane: 1, x: 0, vx: 0, h: 0, vh: 0, boost: 0, inv: 0, sore: 0, hearts: S.full, ache: 0, burn: 0, hop: 0, want: 0, lean: 0, cheer: 0, side: 1, kick: 0, t: 0, high: false, spin: 1 });
   }
   /** One lane over; a second press while still turning counts too. */
   steer(S, d) {
@@ -57,6 +57,13 @@ export class Boat {
   get frame() { return clamp(Math.round(((this.lean + 1) / 2) * (LEANS - 1)), 0, LEANS - 1); }
   muzzle(S) { const [x, y] = this.at(S), m = S.art.hull[this.frame], L = S.art.launcher[0][S.gun.turn]; return [x + m.mount[0] * this.side + L.x, y + m.mount[1] + L.y]; }
   draw(g, S) {
+    if (this.spin === 1) { this.paint(g, S); return; }
+    const [x] = this.at(S);
+    g.save(); g.translate(x, 0); g.scale(Math.max(0.03, this.spin), 1); g.translate(-x, 0);
+    this.paint(g, S);
+    g.restore();
+  }
+  paint(g, S) {
     const { art } = S, [x, y] = this.at(S), f = this.frame, H = art.hull[f], [one, two] = S.heroes, gun = S.gun, t = S.t;
     const [, wy] = S.view.at(this.x, 0, 0);
     if (this.h > 2) { g.globalAlpha = 0.3 - this.h * 0.0016; g.fillStyle = '#081038'; g.beginPath(); g.ellipse(x, wy + 4, 46 - this.h * 0.14, 17 - this.h * 0.06, 0, 0, 7); g.fill(); g.globalAlpha = 1; } else this.froth(g, S, x, y);

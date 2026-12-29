@@ -12,7 +12,7 @@ const cycle = (n, fn) => Array.from({ length: n }, (_, i) => fn((i / n) * Math.P
  * mode: walk | sleep | throw | dizzy | fly | jump | cheer
  */
 function penguin({ s = 1.5, gear = 'guard', mode = 'walk', a = 0, w = 64, h = 64 }) {
-  const { p, M, S } = studio(w, h), foot = h - 4, cx = w / 2 - 1, back = gear === 'warden' ? PLUM : NAVY;
+  const { p, M, S } = studio(w, h), foot = h - 4, cx = w / 2 - 1, back = gear === 'warden' ? PLUM : NAVY, pirate = gear === 'raider' || gear === 'bluer';
   const walking = mode === 'walk', sway = walking ? Math.sin(a) * 1.4 * s : mode === 'dizzy' ? Math.sin(a) * 1.6 * s : 0;
   const y = foot - (walking ? Math.abs(Math.sin(a)) * 1.2 * s : 0) + (mode === 'sleep' ? 1 : 0);
   const at = (u, v) => [cx + u * s + sway * Math.min(1, v / 18), y - v * s];
@@ -33,6 +33,13 @@ function penguin({ s = 1.5, gear = 'guard', mode = 'walk', a = 0, w = 64, h = 64
     const ring = M().ellipse(...at(0.6, 6.4), 9.4 * s, 3.2 * s);
     S(ring, tone(0xf4f0e8), { R: 3 * s });
     p.fill(ring, (i) => (Math.floor((i - cx) / (3.2 * s) + 40) % 2 ? mix(p.get(i, Math.round(y - 6 * s)) < 0 ? 0xe83858 : 0xe83858, 0xffffff, 0.08) : -1));
+  } else if (pirate) { // striped jersey
+    p.fill(M().ellipse(...at(1.8, 8.6), 5.2 * s, 6.4 * s), (i, j) => (Math.floor((y - j) / (2 * s) + 0.4) % 2 ? mix(p.get(i, j) < 0 ? 0xffffff : p.get(i, j), gear === 'raider' ? 0xd83048 : 0x3868c8, 0.88) : -1));
+  } else if (gear === 'captain') { // a long red coat with gold on it
+    S(M().poly([at(-5, 16), at(-7.8, 9), at(-9.4, 0.4), at(2.4, 0.2), at(3.4, 8), at(1.6, 15.6)]), tone(0xc02840, 8), { R: 5 * s });
+    S(M().stroke([at(1.8, 15), at(3.2, 8), at(2.4, 1)], 0.8 * s), BRASS, { R: 2, outline: undefined });
+    for (const v of [12, 8.4, 4.8]) E(0.4, v, 0.8, 0.8, BRASS, { R: 2, outline: undefined });
+    E(-4.6, 14.6, 3, 1.5, BRASS, { R: 3 });
   } else if (gear === 'warden') { // medals and sash
     S(M().stroke([at(-5, 15), at(5.6, 5)], 1.5 * s), tone(0xc82840), { R: 2, outline: undefined });
     for (const [u, v, c] of [[4, 11, 0xffd040], [2.4, 9.4, 0xe0e8f8], [5.4, 8.6, 0xffd040]]) E(u, v, 0.9, 0.9, tone(c), { R: 2 });
@@ -53,6 +60,7 @@ function penguin({ s = 1.5, gear = 'guard', mode = 'walk', a = 0, w = 64, h = 64
   else {
     p.rect(ex - 1, ey - 1, k + 1, k + 2, 0xffffff).rect(ex + k - 1, ey, 1, k, INK);
     p.path([at(1.6, 22), at(5.2, 20.8)], INK).path([at(1.6, 22.5), at(5.2, 21.3)], INK); // scowl
+    if (gear === 'captain') p.fill(M().ellipse(...at(3.6, 19.8), 1.9 * s, 1.8 * s).stroke([at(-3, 22.6), at(3.6, 20.4)], 0.4 * s), INK); // eye patch
   }
   // Hats
   if (gear === 'guard' || gear === 'warden') {
@@ -60,6 +68,16 @@ function penguin({ s = 1.5, gear = 'guard', mode = 'walk', a = 0, w = 64, h = 64
     S(M().poly([at(-6, 22.4), at(-7, 27.4), at(1, 29.4), at(7.4, 26.4), at(6, 22.4)]), c, { R: 3 * s });
     S(M().poly([at(-5.6, 23.4), at(6, 23.4), at(9.4, 21.6), at(5, 21.6), at(-5.6, 21.8)]), tone(0x181c30), { R: 2 });
     E(2.4, 25.6, 1.5, 1.5, BRASS, { R: 2 });
+  } else if (pirate) { // bandana, knotted at the back
+    const c = gear === 'raider' ? tone(0xd83048, 8) : tone(0x3868c8, 8), f = Math.sin(a * 2);
+    for (const [u, v] of [[-10.6, 21 + f], [-9.6, 17.6 - f]]) S(M().capsule(...at(-5, 22), 1.2 * s, ...at(u, v), 1.8 * s), c, { R: 2 * s });
+    S(M().poly([at(-5.8, 20.8), at(-5.4, 25), at(-1, 27.2), at(4, 26), at(6.6, 22.6), at(1, 22.4)]), c, { R: 5 * s });
+    for (const [u, v] of [[-3, 24], [0.6, 25.2], [3.4, 23.8]]) p.fill(M().ellipse(...at(u, v), 0.7 * s), 0xffffff);
+  } else if (gear === 'captain') {
+    const F = tone(0x342c48, 8);
+    S(M().poly([at(-10, 22.6), at(-7, 28), at(-1.6, 28.6), at(1, 33), at(4, 28.6), at(8.6, 27), at(11, 22.4), at(5, 22), at(-4, 21.4)]), F, { R: 6 * s, bias: 0.04 });
+    p.fill(M().stroke([at(-9.6, 23), at(-6.8, 27.4), at(-1.6, 28), at(1, 32.2), at(4, 28), at(8.4, 26.4), at(10.6, 22.8)], 0.5 * s), 0xf0b838);
+    p.fill(M().ellipse(...at(-0.4, 25.2), 1.8 * s, 1.5 * s).capsule(...at(1, 25.2), 0.5 * s, ...at(4.6, 25), 0.5 * s).poly([at(4.2, 25), at(6.4, 26.8), at(6.4, 23.4)]), 0xf4f0f8).fill(M().ellipse(...at(-0.8, 25.6), 0.6 * s), INK);
   } else if (gear === 'spike') { // steel helmet crowned with icicles
     for (const [u, v, tu, tv, r] of [[-4.2, 25.6, -8.4, 31, 1.9], [4, 26, 7.4, 31.8, 1.9], [-0.2, 27, -0.4, 34.6, 2.4]]) S(M().poly([at(u - r, v), at(tu, tv), at(u + r, v)]), tone(0x9cdcf8), { R: 2 });
     E(-0.2, 24.8, 6.6, 3.8, STEEL);

@@ -11,6 +11,7 @@ import { Sea } from '../voyage/sea.js';
 import { View } from '../voyage/view.js';
 import { stamp } from '../voyage/stamp.js';
 import { partner } from '../stage/heroes.js';
+import { FIRST } from './deck.js';
 
 const CARD = { w: 268, h: 176, y: 62 }, cardX = (i) => 42 + i * 288;
 const LEVELS = [{ tag: 'LEVEL 0', name: 'THE ESCAPE', go: 'stage', saved: 'resume' }, { tag: 'LEVEL 1', name: 'THE BOAT', go: 'voyage', saved: 'voyage' }];
@@ -32,7 +33,7 @@ export class Levels {
     const { game } = this, { sound } = game, t = ++this.t, p = input.pointer;
     this.fx.update();
     if (t % 3 === 0) this.fx.add({ kind: 'spark', x: Math.random() * 640, y: 364, vx: (Math.random() - 0.5) * 0.8, vy: -1.2 - Math.random() * 1.8, r: 1, life: 60 + Math.random() * 60 });
-    if (this.picked) { if (++this.picked > 40) { const l = LEVELS[this.cursor]; game.go(l.go, this.menu && this.row === 0 ? { resume: saved()[l.saved] } : {}); } return; }
+    if (this.picked) { if (++this.picked > 40) { const l = LEVELS[this.cursor]; const resume = this.menu && this.row === 0 ? saved()[l.saved] : null; game.go(resume?.v && resume.at >= FIRST ? 'deck' : l.go, resume ? { resume } : {}); } return; }
     if (t < 12) return;
     const over = LEVELS.findIndex((_, i) => p.x > cardX(i) && p.x < cardX(i) + CARD.w && p.y > CARD.y && p.y < CARD.y + CARD.h);
     if (input.hit('back') || (p.tapped && p.y > 334 && p.x < 130)) { sound.play('move'); if (this.menu) this.menu = false; else game.go('select'); return; }

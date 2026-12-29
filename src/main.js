@@ -16,6 +16,7 @@ import { Levels } from './scenes/levels.js';
 import { Options } from './scenes/options.js';
 import { Stage } from './scenes/stage.js';
 import { Voyage } from './scenes/voyage.js';
+import { Deck } from './scenes/deck.js';
 import { LevelArt } from './art/levelart.js';
 import { tr } from './core/lang.js';
 
@@ -46,6 +47,8 @@ const game = {
   shake(n) { if (!calm.matches) this.quake = n; },
   /** Change scene behind a diagonal wipe. */
   go(name, params) { if (!this.next) { this.next = { name, params }; this.wipe = 0; } },
+  /** Change scene between one picture and the next. */
+  cut(name, params) { this.scene.leave?.(); this.scene = this.scenes[name]; this.scene.enter(params); },
 };
 const present = () => out.drawImage(buffer, 0, 0, screen.width, screen.height);
 
@@ -90,7 +93,7 @@ async function boot() {
   s.height = game.art.logo.jetpack.height;
   game.scratch = s.getContext('2d');
   game.backdrop = new Backdrop(game.art);
-  game.scenes = { title: new Title(game), select: new Select(game), levels: new Levels(game), options: new Options(game), stage: new Stage(game), voyage: new Voyage(game) };
+  game.scenes = { title: new Title(game), select: new Select(game), levels: new Levels(game), options: new Options(game), stage: new Stage(game), voyage: new Voyage(game), deck: new Deck(game) };
   game.scene = game.scenes.title;
   game.scene.enter();
   game.input = new Input(document.body, (x, y) => { const r = screen.getBoundingClientRect(); return [((x - r.left) / r.width) * W, ((y - r.top) / r.height) * H]; }, () => game.sound.unlock());

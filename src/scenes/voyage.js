@@ -22,7 +22,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const BULBS = [[-39, 6, 0xf04048], [-46, -14, 0xf8d040], [-44, -34, 0x48b860], [-32, -52, 0x48a0e8], [39, 6, 0x48b860], [46, -14, 0x48a0e8], [44, -34, 0xf04048], [32, -52, 0xf8d040], [0, 12, 0xf8d040], [-22, 11, 0x48a0e8], [22, 11, 0xf04048]];
 
 export class Voyage {
-  constructor(game) { this.game = game; this.sea = new Sea(); this.view = new View(); }
+  constructor(game) { this.game = game; }
   /** at: which gate to start from; `resume` is a journey put away earlier. */
   enter({ at = 0, again = false, resume = null } = {}) {
     const party = this.game.party ?? { players: 1, heroes: ['santa'] };
@@ -39,12 +39,12 @@ export class Voyage {
   }
   leave() { this.game.sound.hush(); const { input } = this.game; if (input) input.playing = input.armed = input.aiming = false; }
   load({ at, again }) {
-    this.route ??= {};
+    this.route ??= {}; this.sea ??= new Sea(); this.view ??= new View();
     const c = this.chart = (this.route[this.hard] ??= chart(this.hard)), { input } = this.game;
     this.full = this.hard ? 4 : 5;
     Object.assign(this, {
       art: this.game.levelArt.art, ready: true, t: 0, section: at, far: c.starts[at], items: [], foes: [], coals: [], bits3: [], shores: [], gates: [], pops: [], hints: [], fish: [],
-      fx: new Particles(), script: null, bubble: null, greet: 0, quiet: 0, card: null, shout: null, boss: null, bossOn: false, lost: 0, flash: 0, dark: 0, leaving: 0, speed: 0, next: false, held: {}, mouse: 0, idle: 0, k: 0, seed: 0,
+      fx: new Particles(), script: null, bubble: null, greet: 0, quiet: 0, card: null, shout: null, boss: null, bossOn: false, lost: 0, flash: 0, dark: 0, leaving: 0, whip: 0, yaw: 0, speed: 0, next: false, held: {}, mouse: 0, idle: 0, k: 0, seed: 0,
     });
     this.view.x = 0;
     this.gun = new Gunner();
@@ -109,7 +109,7 @@ export class Voyage {
   step(one, two, input) {
     this.t++;
     if (this.card) this.card.t++; else if (!this.script) this.time++;
-    if (this.script) { if (this.script.next().done) { this.script = null; if (this.section === 0) this.shout = { text: tr(SECTIONS[0].name), t: 0, long: true }; } if (!this.ready) return; } else if (this.hints[0]) { const h = this.hints[0]; if (++h.t > h.life) this.hints.shift(); }
+    if (this.script) { if (this.script.next().done) { this.script = null; if (this.section === 0) this.shout = { text: tr(SECTIONS[0].name), t: 0, long: true }; } if (!this.ready || this.game.scene !== this) return; } else if (this.hints[0]) { const h = this.hints[0]; if (++h.t > h.life) this.hints.shift(); }
     if (this.bubble) this.bubble.t++;
     if (this.shout && ++this.shout.t > (this.shout.long ? 110 : 64)) this.shout = null;
     if (this.flash > 0) this.flash -= 0.05;
@@ -125,7 +125,7 @@ export class Voyage {
     boat.update(this, one);
     view.x += (boat.x * 0.46 - view.x) * 0.12;
     const u = this.far * 0.00019;
-    view.bend = Math.cos(u) * 0.42 * Math.min(1, this.far / 3000); view.turn = Math.sin(u) * 96;
+    view.bend = Math.cos(u) * 0.42 * Math.min(1, this.far / 3000); view.turn = Math.sin(u) * 96 + (this.yaw ?? 0);
     view.dip = (view.dip ?? 0) * 0.86;
     view.bob = this.game.calm ? 0 : Math.round(Math.sin(this.t * 0.028) * (1.5 + this.air.storm * 5) + view.dip - Math.min(4, boat.h * 0.04));
     if (!this.lost) this.spawn();
@@ -193,7 +193,6 @@ export class Voyage {
   }
   /** The Captain appears. */
   meet() { this.music('captain'); this.boss = galleon(this); this.foes.push(this.boss); this.bossOn = true; this.sound('horn'); this.shout = { text: tr('CAPTAIN ICICLE'), t: 0 }; this.greet = 150; }
-  finish() { keep({ boat: true, voyage: null }); }
   /** Play the scene to its end at once. */
   skip() {
     const { sound } = this.game;
@@ -224,11 +223,13 @@ export class Voyage {
     if (!looks) { this.sound('deny'); return; }
     this.swapped = this.t + 20;
     heroes[seat] = looks[0]; heroes[1 - seat] = looks[1];
-    const { party } = this.game, [x, y] = this.boat.at(this);
+    const { party } = this.game, [x, y] = this.berth(seat);
     if (party) party.heroes = heroes.slice(0, party.heroes.length);
     this.sound('pop'); this.sound('star');
     for (let i = 0; i < 22; i++) { const a = i * 0.57; this.fx.add({ kind: 'spark', x: x + Math.cos(a) * 26, y: y - 56 + Math.sin(a) * 34, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2, r: 1.8, life: 30 }); }
   }
+  /** Where this player's hero is on the screen. */
+  berth() { return this.boat.at(this); }
   how(what) { const { device } = this.game.input; return what === 'swap' ? tr(device === 'touch' ? 'PURPLE BUTTON: CHANGE HERO' : device === 'pad' ? 'BACK OR LB: CHANGE HERO' : 'TAB: CHANGE HERO') : ''; }
   retry() { this.game.go('voyage', { at: this.section, again: true }); }
 
@@ -324,6 +325,7 @@ export class Voyage {
     this.drawBits(g, false);
     if (boat.boost > 0 && !this.game.calm) this.drawRush(g);
     if (this.air.storm > 0.02) this.drawRain(g);
+    if (this.whip > 0) this.drawWhip(g);
     // Evening light over everything, then the lamps
     g.globalCompositeOperation = 'multiply'; g.fillStyle = this.sea.light; g.fillRect(0, 0, 640, 360); g.globalCompositeOperation = 'source-over';
     if (this.k > 0.35 && !boat.z && !this.lost) { const [x, y] = boat.at(this), a = (this.k - 0.35) * 1.1, c = Math.cos(boat.lean * 0.3), s = Math.sin(boat.lean * 0.3); for (const [i, [u, v, col]] of BULBS.entries()) if ((this.t + i * 11) % 70 < 56) glow(g, x + u * c - v * s, y + v * c + u * s, 11, col, a); }
@@ -332,7 +334,7 @@ export class Voyage {
     this.fx.draw(g);
     for (const q of this.pops) { const y = q.y - 26 * (1 - (1 - Math.min(1, q.t / 40)) ** 2); if (q.t > 54 && q.t % 4 < 2) continue; if (q.heart) g.drawImage(art.props.heart, Math.round(q.x - 10), Math.round(y - 10)); else drawText(g, q.str, clamp(q.x, 70, 570), y, { style: 'gold' }); }
     if (this.flash > 0) { g.globalAlpha = Math.min(1, this.flash); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 640, 360); g.globalAlpha = 1; }
-    if (!this.card && !this.leaving) drawVoyageHud(g, this);
+    if (!this.card && !this.leaving && !this.whip) drawVoyageHud(g, this);
     if (!this.lost) drawMessages(g, this, 37);
     if (this.bubble) { const { who, str, t } = this.bubble, [x, y] = boat.at(this), h = who === 'boss' ? (this.boss ? this.boss.head(this) : [320, 90]) : who === 'gun' ? [x - 13, y - 116] : [x + 4, y - 76]; bubble(g, str, clamp(h[0], 20, 620), h[1], Math.floor(t * 0.8)); }
     if (this.card) drawTally(g, this);
@@ -385,6 +387,12 @@ export class Voyage {
   drawRush(g) {
     g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 26; i++) { const a = i * 2.399, u = ((i * 0.37 + this.t * 0.035) % 1) ** 1.8, d0 = 120 + u * 330, d1 = d0 + 20 + u * 70; g.strokeStyle = `rgba(255,255,255,${0.1 + u * 0.3})`; g.lineWidth = 1 + u * 1.6; g.beginPath(); g.moveTo(320 + Math.cos(a) * d0, 170 + Math.sin(a) * d0 * 0.66); g.lineTo(320 + Math.cos(a) * d1, 170 + Math.sin(a) * d1 * 0.66); g.stroke(); }
+    g.globalCompositeOperation = 'source-over';
+  }
+  /** The camera races round: nothing but streaks. */
+  drawWhip(g) {
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 46; i++) { const y = (i * 83.7) % 360, w = 120 + ((i * 57) % 260), x = 700 - ((i * 211 + this.t * (46 + (i % 5) * 9)) % 1000), a = this.whip * (0.1 + (i % 4) * 0.07); g.fillStyle = ['rgba(255,190,140,', 'rgba(255,240,220,', 'rgba(190,150,255,'][i % 3] + a + ')'; g.fillRect(Math.round(x), Math.round(y), w, 1 + (i % 3)); }
     g.globalCompositeOperation = 'source-over';
   }
   drawLoading(g) {
