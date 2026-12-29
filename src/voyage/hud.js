@@ -3,7 +3,7 @@ import { drawText } from '../core/font.js';
 import { tr } from '../core/lang.js';
 import { glow } from '../core/fx.js';
 import { plate, bigText } from '../stage/draw.js';
-import { bossBar } from '../stage/hud.js';
+import { bossBar, swapButton } from '../stage/hud.js';
 import { JUMP_PAD, SABER_PAD, PAUSE_PAD } from '../core/input.js';
 import { GAUGE } from './gunner.js';
 import { RUSH } from './boat.js';
@@ -53,6 +53,7 @@ export function drawVoyageThumbs(g, S) {
   g.fillRect(JUMP_PAD.x - 3, JUMP_PAD.y - 1, 7, 11);
   ring(SABER_PAD.x, SABER_PAD.y, SABER_PAD.r, S.gun.cool > 10 ? 0.5 : 0.24, '#50c8ff'); ring(SABER_PAD.x, SABER_PAD.y, SABER_PAD.r - 4, 0.12);
   g.globalAlpha = 0.9; g.drawImage(S.art.props.snowball, SABER_PAD.x - 14, SABER_PAD.y - 14, 28, 28);
+  if (input.choosy) swapButton(g);
   g.fillStyle = '#ffffff'; g.fillRect(PAUSE_PAD.x - 6, PAUSE_PAD.y - 6, 4, 13); g.fillRect(PAUSE_PAD.x + 2, PAUSE_PAD.y - 6, 4, 13);
   g.globalAlpha = 1;
 }

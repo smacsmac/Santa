@@ -2,7 +2,8 @@
 // other one after getting lost, and what a sabre does to whatever is in reach.
 import { sprite, exhaust } from './draw.js';
 import { SANTA } from '../art/santa.js';
-import { HEROES, FULL } from './player.js';
+import { FULL } from './player.js';
+import { bladeOf, next } from './heroes.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -50,6 +51,7 @@ export function think(S, h) {
 }
 /** Gaps and climbs: jump, then let the jetpack do the rest. */
 function leapIf(S, h, c, dir, moving) {
+  if (h.does.shield && !moving && h.ground && S.things.some((q) => q.kind === 'snowball' && !q.back && Math.sign(q.vx) !== Math.sign(q.x - h.x) && Math.abs(q.x - h.x) < 90 && Math.sign(q.x - h.x) === h.face)) c.y = 1;
   const L = S.team.find((q) => q !== h), gap = S.pitAt(h.x + dir * 24) || S.pitAt(h.x + dir * 40), up = L.z > h.z + 34 && Math.abs(L.x - h.x) < 170;
   if (h.ground) {
     const edge = h.ground.w && (dir > 0 ? h.x > h.ground.x + h.ground.w - 18 : h.x < h.ground.x + 18);
@@ -109,12 +111,33 @@ export function drawRide(g, S, h) {
   for (let i = 0; i < 12; i++) { const a = i * 2.4 + h.t * 0.012, r = 8 + ((i * 17 + h.t * 0.5) % 32); g.fillRect(Math.round(X + Math.cos(a) * r), Math.round(Y - 36 + Math.sin(a * 1.3) * r), 2, 2); }
 }
 
+/** Whose colours a hero carries: somebody playing alone chooses for both. */
+export const seat = (S, h) => (S.quest.players > 1 && h.second ? 1 : 0);
 /** Dress a hero the way the story left them. */
 export function equip(S, h) {
   const { quest } = S;
   h.jet = quest.jet;
   h.fuel = h.jet ? 100 : 0;
-  h.saber = quest.saber ? quest.colors[h.kind] : null;
+  h.saber = quest.saber ? bladeOf(h.kind, seat(S, h)) : null;
   h.hearts = FULL;
 }
-export const nameOf = (h) => HEROES[h.kind].name;
+/** Somebody would rather be somebody else: a puff of stars, and so they are. */
+export function trade(S, h) {
+  const { team, quest, flight } = S, mate = team.find((q) => q !== h);
+  if (h.globe || h.manual || h.leap || h.stun > 0 || h.inv > 100 || flight?.landing) return;
+  const looks = next(h.kind, mate && { look: mate.kind, ai: mate.ai });
+  if (!looks) { S.sound('deny'); return; }
+  for (const [q, look] of [[h, looks[0]], [mate, looks[1]]]) {
+    if (!q || !look || q.kind === look) continue;
+    q.kind = look;
+    q.saber = quest.saber ? bladeOf(look, seat(S, q)) : null;
+    q.swing = q.guard = 0;
+    const f = flight?.fliers.find((o) => o.h === q), x = f ? f.x : q.x, y = f ? f.y : q.y - q.z - 34;
+    if (f) S.puffAt(flight.fx, x, y, 8); else S.puff(x, y, 8);
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.28; (flight?.fx ?? S.fx).add({ kind: 'spark', x: x + Math.cos(a) * 16, y: y + Math.sin(a) * 22, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, r: 1.8, life: 30 }); }
+  }
+  S.sound('pop'); S.sound('star');
+  quest.heroes = team.map((q) => q.kind);
+  const { party } = S.game;
+  if (party) party.heroes = quest.heroes.slice(0, party.heroes.length);
+}

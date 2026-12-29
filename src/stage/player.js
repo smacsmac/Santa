@@ -1,16 +1,13 @@
-// A hero under someone's control: walking, rolling, jumping, flying, fencing.
+// A hero under someone's control: walking, rolling, jumping, flying, fencing,
+// and, for whoever carries a shield, hiding behind it.
 // x runs along the level, z is height above the floor. Everybody walks on one
 // line, LANE pixels down the screen: left, right and up are all there is.
 import { sprite, spot, exhaust } from './draw.js';
 import { SANTA } from '../art/santa.js';
 import { drawSaber } from './saber.js';
+import { HEROES } from './heroes.js';
 
 export const LANE = 304, CEILING = 208, TURBO = 210, FULL = 5;
-/** What sets the heroes apart. */
-export const HEROES = {
-  santa: { name: 'SANTA', jump: 7, art: 'santa' },
-  princess: { name: 'PRINCESS', jump: 8.3, art: 'princess' }, // springs almost half as high again
-};
 const GRAVITY = 0.36;
 // The jetpack is alive: a full tank burns in a second and a half, and fills up
 // again in one second with both boots on the ground. Let go in mid-air and,
@@ -29,18 +26,20 @@ export class Player {
     Object.assign(this, {
       kind, x, y: LANE, z: 0, vx: 0, vz: 0, face: 1, ground: GROUND, hearts: FULL, ache: 0, ctl: {},
       jet: false, fuel: 0, cap: 100, idle: 99, burn: 0, spark: 0, breathing: false, turbo: 0, still: 0, thrust: false, flying: false, rising: false,
-      saber: null, swing: 0, stroke: 0, lit: 0, blade: 0,
+      saber: null, swing: 0, stroke: 0, lit: 0, blade: 0, guard: 0, block: 0,
       inv: 0, stun: 0, hold: 0, mute: 0, muted: 0, squat: 0, soft: 0, buffer: 0, coyote: 0, step: 0, roll: 0, way: 1, rest: 0, want: 0, leap: 0, pose: null, t: 0,
     });
   }
   /** How high they reach: rolling, they fit under things. */
   get tall() { return this.roll ? 26 : 56; }
   get key() { return this.y + (this.second ? 0.1 : 0.2); }
-  /** c: { x, jump (held), press (new), roll (new), slash (new) } */
+  get does() { return HEROES[this.kind]; }
+  /** c: { x, y, jump (held), press (new), roll (new), slash (new) } */
   update(S, c) {
     this.t++;
     this.ctl = c = { x: 0, ...c };
     if (this.ache > 0) this.ache--;
+    if (this.block > 0) this.block--;
     this.blade = clamp(this.blade + (this.lit > 0 || this.swing ? 0.2 : -0.08), 0, 1);
     if (this.lit > 0) this.lit--;
     if (this.manual) { if (this.pose) this.pose4(); return; } // a cut-scene moves them by hand
@@ -54,10 +53,14 @@ export class Player {
     if (this.hold > 0) { this.hold--; c = { x: 0 }; }
     if (this.mute) { if (Math.sign(this.ctl.x) !== this.mute || --this.muted <= 0) this.mute = 0; else c = { ...c, x: 0 }; }
     if (this.leap > 0) { this.leap--; c = { x: 0 }; }
-    if (c.slash && !this.saber) c = { ...c, roll: true }; // nothing to swing yet
+    if (c.slash && this.saber === null) c = { ...c, roll: true }; // nothing to swing yet
     this.want = c.roll ? 9 : Math.max(0, this.want - 1);
     this.buffer = c.press ? 9 : Math.max(0, this.buffer - 1);
     if (!c.jump) this.flying = false; else if (c.press && !this.ground && !this.coyote) this.flying = true;
+
+    // The shield comes up while they hold down, and everything else has to wait
+    this.guard = this.does.shield && c.y > 0.5 && !c.slash && !c.press && this.ground && !this.roll && !this.swing && !this.squat ? Math.min(9, this.guard + 1) : 0;
+    if (this.guard) { if (Math.abs(c.x) > 0.3) this.face = Math.sign(c.x); c = { ...c, x: 0 }; }
 
     // The sabre: down, then up, then down again
     if (this.swing > 0) { this.swing--; S.strike(this, SWING - this.swing); }
@@ -65,7 +68,7 @@ export class Player {
       this.swing = SWING;
       this.stroke++;
       this.lit = 100;
-      S.sound('swing');
+      S.sound(this.does.sword ? 'swish' : 'swing');
     }
 
     // Head over heels
@@ -107,7 +110,7 @@ export class Player {
     this.coyote = this.ground ? 7 : Math.max(0, this.coyote - 1);
 
     // Knees bend for a moment, then up they go
-    if (this.squat) { if (--this.squat === 0) { this.vz = HEROES[this.kind].jump; this.ground = null; this.coyote = 0; this.rising = true; S.sound('jump'); S.dust(this.x, this.y - this.z, 4); } } else if (this.buffer && this.coyote) { this.squat = 4; this.buffer = 0; }
+    if (this.squat) { if (--this.squat === 0) { this.vz = this.does.jump; this.ground = null; this.coyote = 0; this.rising = true; S.sound('jump'); S.dust(this.x, this.y - this.z, 4); } } else if (this.buffer && this.coyote) { this.squat = 4; this.buffer = 0; }
 
     this.thrust = this.breathing = false;
     if (!this.ground && !this.squat) this.fly(S, c);
@@ -161,6 +164,14 @@ export class Player {
     }
     if (this.z < S.depth) S.fell(this);
   }
+  /** Does the shield take it? Only from the front, and not in the middle of something else. */
+  blocks(S, x) {
+    if (!this.does.shield || this.roll || this.swing || this.stun > 0 || this.globe || Math.sign(x - this.x) === -this.face) return false;
+    this.block = 16;
+    S.sound('clunk');
+    for (let i = 0; i < 5; i++) S.twinkle(this.x + this.face * 24, this.y - this.z - 34 + (Math.random() - 0.5) * 24);
+    return true;
+  }
   bounce(v) { this.vz = v; this.ground = null; this.rising = true; this.squat = 0; this.coyote = 0; this.leap = 0; }
   /** Kick off something big: a somersault that lands well clear of it. */
   vault(dir, far = 4, up = 7.6) {
@@ -171,7 +182,7 @@ export class Player {
     const v = Math.abs(this.vx);
     let name = 'idle', f = this.t / 9;
     if (this.stun > 0) name = 'hurt';
-    else if (this.leap > 0 && !this.ground && this.vz > -5.4) { name = 'roll'; f = 800 - this.t * 0.36; } else if (this.swing) { name = this.stroke % 2 ? 'cut' : 'lift'; f = Math.min(3, (SWING - this.swing) / 3.4); } else if (this.roll) { name = 'roll'; f = ((ROLL - this.roll) * 8 * 1.5) / ROLL; } else if (this.squat) { name = 'crouch'; f = this.squat > 2 ? 0 : 1; } else if (!this.ground) {
+    else if (this.guard || this.block > 4) { name = 'guard'; f = this.t / 20; } else if (this.leap > 0 && !this.ground && this.vz > -5.4) { name = 'roll'; f = 800 - this.t * 0.36; } else if (this.swing) { name = this.stroke % 2 ? 'cut' : 'lift'; f = Math.min(3, (SWING - this.swing) / 3.4); } else if (this.roll) { name = 'roll'; f = ((ROLL - this.roll) * 8 * 1.5) / ROLL; } else if (this.squat) { name = 'crouch'; f = this.squat > 2 ? 0 : 1; } else if (!this.ground) {
       if (this.thrust || (this.burn > 0.3 && this.vz > -2)) { name = v > 2.1 && Math.sign(this.vx) === this.face ? 'dash' : 'jet'; f = this.t / 4; } else if (this.vz > 1.2) { name = 'rise'; f = this.vz > 4 ? 0 : 1; } else if (this.vz > -1.8) name = 'apex'; else { name = 'fall'; f = this.vz > -4.6 ? 0 : 1; }
     } else if (this.soft) { name = 'crouch'; f = this.soft > 4 ? 1 : 0; } else if (v > 1.9) { name = 'run'; this.step += v / 6.4; f = this.step; } else if (v > 0.25) { name = 'walk'; this.step += v / 4.6; f = this.step; }
     if (this.roll === 1 && !this.stun) f = this.t / 3;
@@ -180,7 +191,7 @@ export class Player {
   }
   /** The frame to show: { img, hand: [x, y, blade angle], and where it came from } */
   frame(S) {
-    const set = S.art[HEROES[this.kind].art + (this.jet ? 'Jet' : '')], name = set[this.anim?.[0]] ? this.anim[0] : 'idle', list = set[name], n = list.length, i = (((this.anim?.[1] ?? 0) % n) + n) % n;
+    const set = S.art[this.does.art + (this.jet ? 'Jet' : '')], name = set[this.anim?.[0]] ? this.anim[0] : 'idle', list = set[name], n = list.length, i = (((this.anim?.[1] ?? 0) % n) + n) % n;
     return { img: list[i], hand: set.hands[name]?.[i], set, name, i };
   }
   draw(g, S) {

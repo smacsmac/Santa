@@ -20,4 +20,5 @@ export const GOWNED = {
     p.fill(M().ellipse(...along(4, 6), 1.9), GOLD[5]);
   },
 };
-export const princessFrames = (jet) => heroFrames(GOWNED, jet, jet ? [] : ['rise', 'apex', 'fall', 'crouch']);
+/** In her cell she has no jetpack, and only stands, sits, and jumps for joy. */
+export const princessFrames = (jet, dye) => heroFrames(GOWNED, jet, jet ? null : ['idle', 'sit', 'cheer', 'walk'], dye);

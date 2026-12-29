@@ -10,6 +10,7 @@ import { Gunner } from '../voyage/gunner.js';
 import { Sea } from '../voyage/sea.js';
 import { View } from '../voyage/view.js';
 import { stamp } from '../voyage/stamp.js';
+import { partner } from '../stage/heroes.js';
 
 const CARD = { w: 268, h: 176, y: 62 }, cardX = (i) => 42 + i * 288;
 const LEVELS = [{ tag: 'LEVEL 0', name: 'THE ESCAPE', go: 'stage', saved: 'resume' }, { tag: 'LEVEL 1', name: 'THE BOAT', go: 'voyage', saved: 'voyage' }];
@@ -82,7 +83,7 @@ export class Levels {
       const names = ['cells', 'hall', 'gears', 'frozen'], w = 480, cam = (t * 0.7) % (w * names.length);
       for (let k = 0; k <= names.length; k++) { const X = k * w - cam; if (X > -w && X < CARD.w) g.drawImage(art.rooms[names[k % names.length]], Math.round(x + X), y - 172); }
       glow(g, x + 130, y + 120, 90, 0xffb050, 0.25);
-      party.heroes.forEach((kind, k) => { const set = art[kind === 'santa' ? 'santaJet' : 'princessJet']; sprite(g, set.run[Math.floor(t / 6 + k * 3) % set.run.length], x + 150 - k * 54, y + 138, false, SANTA.cx, SANTA.foot); });
+      party.heroes.forEach((kind, k) => { const set = art[`${kind}Jet`]; sprite(g, set.run[Math.floor(t / 6 + k * 3) % set.run.length], x + 150 - k * 54, y + 138, false, SANTA.cx, SANTA.foot); });
     } else { // the boat, weaving down its three lanes
       const T = (this.trip ??= this.cast(art, party)), q = this.glass.getContext('2d'), { boat } = T;
       T.t++; T.far += 7;
@@ -103,7 +104,7 @@ export class Levels {
   /** Just enough of a voyage to look at. */
   cast(art, party) {
     const none = () => {}, heroes = [...party.heroes], T = { art, t: 0, far: 0, speed: 8, hard: false, full: 5, foes: [], items: [], boss: null, sea: new Sea(), view: new View(), sound: none, bit3: none, pop: none, shake: none };
-    if (heroes.length < 2) heroes.push(heroes[0] === 'santa' ? 'princess' : 'santa');
+    if (heroes.length < 2) heroes.push(partner(heroes[0]));
     return Object.assign(T, { heroes, gun: new Gunner(), boat: new Boat(T) });
   }
 }

@@ -6,15 +6,15 @@ const MAIN = {
   ArrowUp: ['up'], ArrowDown: ['down'], ArrowLeft: ['left'], ArrowRight: ['right'],
   KeyW: ['up'], KeyS: ['down'], KeyA: ['left'], KeyD: ['right'], // physical keys: ZQSD on a French keyboard
   Space: ['ok', 'jump'], KeyK: ['jump'], KeyC: ['roll'], KeyV: ['roll'], KeyJ: ['roll'], KeyX: ['slash'], KeyL: ['slash'],
-  Enter: ['ok', 'start'], Escape: ['back', 'start'], KeyP: ['start'], Backspace: ['back'], KeyM: ['mute'], KeyF: ['full'],
+  Enter: ['ok', 'start'], Escape: ['back', 'start'], KeyP: ['start'], Backspace: ['back', 'swap'], Tab: ['swap'], KeyE: ['swap'], KeyM: ['mute'], KeyF: ['full'],
 };
 /** Player two on the same keyboard. */
 const NUMPAD = {
   Numpad8: ['up'], Numpad4: ['left'], Numpad6: ['right'], Numpad5: ['down'], Numpad2: ['down'],
-  Numpad0: ['ok', 'jump'], NumpadDecimal: ['back', 'roll'], Numpad3: ['roll'], NumpadEnter: ['ok', 'slash'], NumpadAdd: ['slash'],
+  Numpad0: ['ok', 'jump'], NumpadDecimal: ['back', 'roll'], Numpad3: ['roll'], NumpadEnter: ['ok', 'slash'], NumpadAdd: ['slash'], Numpad9: ['swap'], Numpad7: ['swap'], NumpadSubtract: ['swap'],
 };
-const PAD = { 12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'], 0: ['ok', 'jump'], 3: ['jump'], 9: ['ok', 'start'], 1: ['back', 'roll'], 5: ['roll'], 2: ['slash'], 7: ['slash'] };
-export const JUMP_PAD = { x: 594, y: 300, r: 34 }, ROLL_PAD = { x: 520, y: 326, r: 26 }, SABER_PAD = { x: 530, y: 260, r: 26 }, PAUSE_PAD = { x: 622, y: 18 };
+const PAD = { 12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'], 0: ['ok', 'jump'], 3: ['jump'], 9: ['ok', 'start'], 1: ['back', 'roll'], 5: ['roll'], 2: ['slash'], 7: ['slash'], 8: ['swap'], 4: ['swap'] };
+export const JUMP_PAD = { x: 594, y: 300, r: 34 }, ROLL_PAD = { x: 520, y: 326, r: 26 }, SABER_PAD = { x: 530, y: 260, r: 26 }, SWAP_PAD = { x: 614, y: 234, r: 18 }, PAUSE_PAD = { x: 622, y: 18 };
 const isPad = (d) => d.startsWith('pad'), over = (x, y, b) => Math.hypot(x - b.x, y - b.y) < b.r + 8;
 
 export class Input {
@@ -25,6 +25,7 @@ export class Input {
     this.pointer = { x: -1, y: -1, moved: false, tapped: false, mouse: false };
     this.playing = false; // true while a level wants thumb controls
     this.armed = false; // true once there is a sabre to press a button for
+    this.choosy = false; // true once there is somebody else to change into
     this.aiming = false; // true while a finger on the upper part of the picture points at something
     this.aims = []; // where fingers have pointed this tick
     this.last = 'keys'; // whichever device player one touched last
@@ -59,6 +60,7 @@ export class Input {
       if (this.aiming && y < 212) this.aims.push([x, y]); // the left half steers as well
       if (x < 320) this.touch.stick = { id: e.pointerId, x0: x, y0: y, x, y };
       else if (over(x, y, ROLL_PAD)) this.press('touch', ['roll']);
+      else if (this.choosy && over(x, y, SWAP_PAD)) this.press('touch', ['swap']);
       else if (this.armed && over(x, y, SABER_PAD)) this.press('touch', ['slash']);
       else if (!this.aiming || y >= 212) { this.touch.jump.add(e.pointerId); this.press('touch', ['jump']); }
     });

@@ -1,11 +1,13 @@
 // Everything the levels need, painted in a background thread while the player
 // is still in the menus. Where workers are not allowed, it is painted on demand.
-import { santaFrames, flameFrames } from './santa.js';
+import { santaFrames, heroFrames, flameFrames } from './santa.js';
 import { penguinSet, crabSet, fishSet, elfSet, mouseSet } from './foes.js';
 import { buildProps } from './props.js';
 import { placeSteps } from './places.js';
 import { templeSteps } from './temple.js';
 import { princessFrames } from './princess.js';
+import { knightFrames, GALLANT } from './knight.js';
+import { DYES } from './outfits.js';
 import { crewSteps } from './crew.js';
 import { pirateSteps, shipSteps } from './pirates.js';
 import { waterSteps } from './waters.js';
@@ -13,8 +15,9 @@ import { buildLevelSamples } from '../audio/samples.js';
 
 export const steps = [
   (a) => { a.santa = santaFrames(false); a.flames = flameFrames(); },
-  (a) => { a.santaJet = santaFrames(true); },
-  (a) => { a.princess = princessFrames(false); a.princessJet = princessFrames(true); },
+  (a) => { [a.santaJet, a.santa2Jet] = santaFrames(true, DYES.santa); },
+  (a) => { a.princess = princessFrames(false); [a.princessJet, a.princess2Jet] = princessFrames(true, DYES.princess); },
+  (a) => { a.knight = heroFrames(GALLANT, false, ['idle', 'sit', 'cheer']); [a.knightJet, a.knight2Jet] = knightFrames(true, DYES.knight); },
   (a) => { for (const g of ['guard', 'spike', 'thrower', 'flyer', 'beach', 'digger']) a[g] = penguinSet(g); a.warden = penguinSet('warden', 2.7); },
   (a) => { a.crab = crabSet(); a.fish = fishSet(); a.mouse = mouseSet(); a.elves = [0x38a058, 0xe05890, 0x4088d8, 0xe08830, 0x9058c8].map(elfSet); },
   (a) => { a.props = buildProps(); },

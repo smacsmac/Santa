@@ -5,6 +5,8 @@ import { tone } from './kit.js';
 import { pen, frame, star, rocket, CRIMSON, GOLD, HAIR, GOWN, ROSE, MINT } from './chibi.js';
 import { HEAD, cycle } from './santa.js';
 import { GOWNED } from './princess.js';
+import { GALLANT, TUNIC, BLOND, shield } from './knight.js';
+import { DYES } from './outfits.js';
 import { LIFT, DEEP } from '../voyage/view.js';
 
 const WOOD = ramp([0x2c1810, 0x5c3820, 0x94602f, 0xc48c4c, 0xe8bc7c, 0xfce4b0], 9), PAINT = ramp([0x3c0c24, 0x8c1830, 0xcc3040, 0xf05850, 0xffa890], 8), CREAM = ramp([0x786878, 0xc8b8b0, 0xf4e8d4, 0xffffff], 7);
@@ -83,11 +85,23 @@ function princessNape(q, X, Y, o) {
   S(M().ellipse(...at(0, -23.4), 2.4 * k, 2.7 * k), ROSE, { R: 3 });
 }
 
+function knightNape(q, X, Y, o) {
+  const { M, S, shape, path, p, k } = q, at = frame(X, Y, k, o.tilt ?? 0), P = units(at), sw = o.hat ?? 0;
+  S(shape(P([[-19, -4], [-22, 6], [-24, 13, 1], [-15, 11], [-13, 18, 1], [-5, 13.6], [0, 19.4, 1], [6, 13.6], [14, 18, 1], [16, 11], [24, 12, 1], [22, 4], [19, -4]])), BLOND, { R: 7, bias: 0.02 });
+  for (const c of [[[-9, 4], [-10, 11]], [[1, 5], [0, 13]], [[9, 4], [11, 11]]]) p.path(path(P(c)), BLOND[2]);
+  // The red feather stands up on the far side
+  S(shape(P([[13, -14], [19, -26 - sw * 2], [26, -35 - sw * 3], [33, -37 - sw * 4, 1], [31, -26 - sw * 3], [24, -16]])), CRIMSON, { R: 5, bias: 0.06 });
+  S(shape(P([[-21, -3], [-21, -14], [-12, -27], [0, -31], [12, -27], [21, -14], [21, -3]])), TUNIC, { R: 15 });
+  S(M().stroke(path(P([[-2, -28], [-10, -28 - sw * 8], [-17, -18 - sw * 17], [-18, -5 - sw * 25]])), (t) => (7.4 - t * 5.4) * k), TUNIC, { R: 6, bias: -0.06 });
+  S(M().stroke(path(P([[-22, -4], [-11, -1], [0, 0], [11, -1], [22, -4]])), 3.7 * k), TUNIC, { R: 6, bias: 0.16 });
+}
+const NAPES = { santa: santaNape, princess: princessNape, knight: knightNape };
+
 // --- Bodies ------------------------------------------------------------------------------------
 export const BACK = { w: 84, h: 84, cx: 42, foot: 78 };
 /** o: hands [[x, y], [x, y]] from the feet, tilt, hat, air (feet off the deck), breath. */
 function seen(kind, o) {
-  const q = pen(BACK.w, BACK.h), { p, M, S, shape, path } = q, X = BACK.cx, Y = BACK.foot - (o.air ? 5 : 0), lady = kind === 'princess', look = lady ? GOWNED : { coat: CRIMSON, trim: FUR, boot: BLACK, glove: LEATHER };
+  const q = pen(BACK.w, BACK.h), { p, M, S, shape, path } = q, X = BACK.cx, Y = BACK.foot - (o.air ? 5 : 0), lady = kind === 'princess', gallant = kind === 'knight', look = lady ? GOWNED : gallant ? GALLANT : { coat: CRIMSON, trim: FUR, boot: BLACK, glove: LEATHER };
   const b = o.breath ?? 0, lx = (o.tilt ?? 0) * 16, S2 = (i) => [X + (i ? 7.6 : -7.6) + lx * 0.7, Y - 19 - b];
   for (const s of [-1, 1]) { S(M().capsule(X + s * 4.6, Y - 9, 4.4, X + s * (o.air ? 6 : 5), Y - 3 + (o.air ? 3 : 0), 4), look.boot, { R: 4 }); S(M().stroke([[X + s * 5 - 4, Y - 6 + (o.air ? 3 : 0)], [X + s * 5 + 4, Y - 6 + (o.air ? 3 : 0)]], 1.7), look.trim, { R: 3 }); }
   const arm = (i) => {
@@ -103,14 +117,18 @@ function seen(kind, o) {
     S(shape([[X - 6 + lx * 0.6, Y - 20, 1], [X + 6 + lx * 0.6, Y - 20, 1], [X + 9, Y - 12], [X + 13, Y - 3, 1], [X, Y - 0.6], [X - 13, Y - 3, 1], [X - 9, Y - 12]]), GOWN, { R: 9, tex: (x) => Math.sin(x * 0.75) * 0.07 });
     S(M().stroke(path([[X - 13, Y - 3], [X, Y - 0.8], [X + 13, Y - 3]]), 2.3), FUR, { R: 3 });
     for (const s of [-1, 1]) S(M().ellipse(X + s * 4 + lx * 0.4, Y - 13, 3.6, 2.6, s * 0.4), ROSE, { R: 3 });
+  } else if (gallant) {
+    S(shape([[X - 6 + lx * 0.6, Y - 20, 1], [X + 6 + lx * 0.6, Y - 20, 1], [X + 9, Y - 12], [X + 12, Y - 4, 1], [X, Y - 2], [X - 12, Y - 4, 1], [X - 9, Y - 12]]), TUNIC, { R: 9 });
+    S(M().stroke(path([[X - 12, Y - 4.4], [X, Y - 2.2], [X + 12, Y - 4.4]]), 1.7), GOLD, { R: 2 });
+    shield({ ...q, k: 1 }, X + lx * 0.3, Y - 13 - b, 10, 10); // carried on the back while there is work to do
   } else {
     S(M().capsule(X, Y - 9, 10, X + lx * 0.6, Y - 20 - b, 8), CRIMSON, { R: 10, bias: -0.02 });
     p.shade(M().stroke(path([[X - 12, Y - 11], [X, Y - 9.6], [X + 12, Y - 11]]), 1.7).and(M().capsule(X, Y - 9, 10, X, Y - 20, 8)), LEATHER, { R: 3 });
     S(M().stroke(path([[X - 10, Y - 3.4], [X, Y - 1.6], [X + 10, Y - 3.4]]), 2.5), FUR, { R: 4 });
   }
   for (const i of [0, 1]) if (high[i]) arm(i);
-  (lady ? princessNape : santaNape)({ ...q, k: HEAD, line: 1 }, X + lx, Y - 31 - b, o);
-  return p.canvas();
+  NAPES[kind]({ ...q, k: HEAD, line: 1 }, X + lx, Y - 31 - b, o);
+  return p;
 }
 const crew = (kind) => {
   const at = (o) => seen(kind, o);
@@ -146,12 +164,12 @@ function launcher(i, kick) {
 export const MOUNT = { x: 55, y: 68 };
 /** The jetpack works as an outboard motor. */
 function outboard(kind) {
-  const q = pen(48, 66), look = kind === 'princess' ? GOWNED : { body: MINT, tip: CRIMSON };
+  const q = pen(48, 66), look = { princess: GOWNED, knight: GALLANT }[kind] ?? { body: MINT, tip: CRIMSON };
   q.S(q.M().poly([[12, 20], [36, 20], [33, 34], [15, 34]]), STEEL, { R: 4, bias: -0.14 });
   rocket(q, [24, 58], [24, 5], 13, look);
   q.S(q.M().stroke([[10, 31], [24, 33.6], [38, 31]], 2.4), LEATHER, { R: 3 });
   q.S(q.M().rect(20, 30, 8, 7), BRASS, { R: 3 });
-  return q.p.canvas();
+  return q.p;
 }
 /** A snowball the size of a cottage. `r` rolls it. */
 function boulder(r) {
@@ -165,7 +183,14 @@ export function crewSteps(a) {
   a.bigsnow = [0, 1, 2, 3].map((i) => boulder((i * Math.PI) / 2));
   a.hull = Array.from({ length: LEANS }, (_, i) => hull((i / (LEANS - 1)) * 2 - 1));
   a.wheel = Array.from({ length: 5 }, (_, i) => wheel((i * Math.PI) / 20));
-  a.crew = { santa: crew('santa'), princess: crew('princess') };
+  a.crew = {};
+  a.outboard = {};
+  for (const [kind, dye] of Object.entries(DYES)) { // as usual, and in their other clothes
+    const poses = Object.entries(crew(kind)), motor = outboard(kind), dress = (fn) => Object.fromEntries(poses.map(([name, list]) => [name, list.map(fn)]));
+    a.crew[`${kind}2`] = dress((p) => dye(p.clone()).canvas());
+    a.outboard[`${kind}2`] = dye(motor.clone()).canvas();
+    a.crew[kind] = dress((p) => p.canvas());
+    a.outboard[kind] = motor.canvas();
+  }
   a.launcher = [false, true].map((k) => Array.from({ length: AIMS }, (_, i) => launcher(i, k)));
-  a.outboard = { santa: outboard('santa'), princess: outboard('princess') };
 }

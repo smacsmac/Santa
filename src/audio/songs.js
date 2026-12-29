@@ -6,6 +6,8 @@
 //  temple      - We Three Kings (J. H. Hopkins Jr., 1857), as a caravan march
 //  sail        - I Saw Three Ships (England, 17th century), as a sailors' jig, plus an original second theme
 //  captain     - the same ships again, under a black flag
+//  ice         - Good King Wenceslas (the tune is from the 13th century), on frozen bells
+//  night       - Carol of the Bells (M. Leontovych, 1916), plus an original second theme
 // Arrangements are original. Times are in eighth notes.
 
 const NAMES = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
@@ -160,9 +162,34 @@ function captain() {
   row(rc, 1); s.line(tune('E4:1 G4:1 B4:1 E5:3 | F4:1 A4:1 C5:1 F5:3 | E4:1 G4:1 B4:1 E5:3 | F5:2 E5:1 C5:3 | A4:1 C5:1 E5:1 A5:3 | G5:2 F#5:1 E5:3 | F5:3 A5:3 | F#5:3 D#5:3'), 'lead', 0.85, 0, { vib: 1 }); s.pad(rc, 'choir', 0.6); s.each(rc, (c, t, l, i) => { if (i % 2 === 0) s.add(t, 'hit', root(c) + 24, 3, 0.8); }); s.add(0, 'crash', 60, 1, 0.8); s.bar += 8;
   return s.end(4);
 }
+/** Snow lay round about, deep and crisp and even: glassy bells, a soft choir, and careful footsteps. */
+function ice() {
+  const s = score(138), half = 'G4 G4 G4 A4 | G4 G4 D4:4 | E4 D4 E4 F#4 | G4:4 G4:4', line = tune(`${half} | ${half} | D5 C5 B4 A4 | B4 A4 G4:4 | E4 D4 E4 F#4 | G4:4 G4:4 | D4 D4 E4 F#4 | G4 G4 A4:4 | D5 C5 B4 A4 | G4:4 C5:4 | G4:8 | -:8`);
+  const hc = ['G', ['G', 'D'], ['C', 'D'], ['C', 'G']], c = [...hc, ...hc, ['G', 'D'], 'Em', ['C', 'D'], ['C', 'G'], ['Em', 'D'], ['Em', 'D'], ['G', 'D'], ['Em', 'C'], 'G', 'D'];
+  const steps = (list, v) => { s.each(list, (ch, t, l) => { const p = CHORD[ch].slice(1).map(n); for (let k = 0; k < l; k++) s.add(t + k, 'bell', p[[0, 2, 1, 2][k % 4]] + 24, 0.8, v * (k % 4 ? 0.2 : 0.32), { pan: Math.sin(k * 1.7) * 0.6 }); for (let k = 0; k < l; k += 2) s.add(t + k, 'pizz', root(ch) + 12 + [0, 7][(k / 2) % 2], 1.4, v * 0.8); }); s.drums(list.length, { shake: 'x.o.x.o.', clave: '......o.' }); };
+  steps(['Em', 'C', 'G', 'D'], 1); s.pad(['Em', 'C', 'G', 'D'], 'choir', 0.6); s.bar = 4;
+  steps(c, 1); s.line(line, 'bell', 0.75, 12); s.line(line, 'flute', 0.75, 12, { vib: 1 }); s.pad(c, 'choir', 0.42); s.bar = 22;
+  steps(c, 1); s.each(c, (ch, t, l) => { s.add(t, 'bass', root(ch), l * 0.9, 0.7); }); s.drums(18, { kick: 'x...x...', snare: '..o...o.', sleigh: 'x.x.x.x.' });
+  s.line(line, 'brass', 0.62); s.line(line, 'bell', 0.6, 24); s.pad(c, 'strings', 0.5); s.pad(c, 'choir', 0.4, 12); s.bar = 40;
+  return louder(s.end(4), 1.2);
+}
+/** Four notes that never stop, and the whole sky full of bells. */
+function night() {
+  const s = score(172, 6), bells = tune('G5:2 F#5:1 G5:1 E5:2'), low = ['E3', 'D3', 'C3', 'B2'].map(n);
+  const ring = (bars, inst, v, up = 0) => { for (let i = 0; i < bars; i++) s.line(bells, inst, v, up, { pan: i % 2 ? 0.35 : -0.35 }, i * 6); };
+  const run = (list, v) => { s.each(list, (c, t, l) => { for (let k = 0; k < l; k++) { s.add(t + k, 'bass', root(c) + (k % 6 === 5 ? 12 : 0), 0.9, v * (k % 2 ? 0.66 : 1)); if (k % 2 === 0) s.add(t + k, 'chug', root(c) + 12, 0.8, v * (k ? 0.5 : 0.85), { pan: -0.25 }); } }); s.drums(list.length, { kick: 'x..x..', snare: '..x..x', hat: 'xoxoxo', sleigh: 'x.x.x.' }); };
+  const fall = ['Em', 'D', 'C', 'B', 'Em', 'D', 'C', 'B'];
+  ring(4, 'bell', 0.9); s.bar = 4;
+  ring(8, 'bell', 0.9); for (let i = 0; i < 8; i++) { s.add(i * 6, 'strings', low[i % 4], 5.8, 0.8); s.add(i * 6, 'strings', low[i % 4] + 12, 5.8, 0.55); } s.drums(8, { shake: 'xoxoxo', kick: 'x.....' }); s.drums(8, { tom: 'xxxxxx' }, 7); s.bar = 12;
+  ring(8, 'bell', 0.8); ring(8, 'lead', 0.5); run(fall, 1); s.pad(fall, 'choir', 0.45, 12); s.add(0, 'crash', 60, 1, 0.8); s.bar = 20;
+  const list = ['Em', 'Em', 'D', 'D', 'C', 'Am', 'Em', 'B'], over = tune('E5:3 F#5:3 | G5:2 F#5:1 E5:3 | D5:3 E5:3 | F#5:4 D5:2 | C5:3 E5:3 | A5:2 G5:1 F#5:3 | G5:3 F#5:3 | D#5:6');
+  for (let r = 0; r < 2; r++) { run(list, 1); s.line(over, 'brass', 0.9, r ? 0 : -12); if (r) s.line(over, 'lead', 0.62, 0, { vib: 1 }); s.pad(list, 'strings', 0.5); s.pad(list, 'choir', 0.4, 12); s.add(0, 'crash', 60, 1, 0.8); s.drums(8, { tom: '..xxxx' }, 7); s.bar += 8; }
+  ring(8, 'bell', 0.9); ring(8, 'bell', 0.5, 12); ring(8, 'brass', 0.45, -12); run(fall, 1); s.pad(fall, 'choir', 0.55, 12); s.each(fall, (c, t, l, i) => { if (i % 4 === 0) s.add(t, 'hit', root(c) + 24, 3, 0.7); }); s.bar += 8;
+  return louder(s.end(4), 1.05);
+}
 const louder = (song, k) => { for (const e of song.events) e.vel *= k; return song; };
 
-export const SONGS = { cells: () => merry(142, false), boss: () => merry(178, true), works, island, temple, sunset, sail, captain };
+export const SONGS = { cells: () => merry(142, false), boss: () => merry(178, true), works, island, temple, sunset, sail, captain, ice, night };
 
 const sting = (bpm, parts) => { const s = score(bpm); for (const [line, inst, vel, up = 0] of parts) s.line(tune(line), inst, vel, up); return louder({ events: s.end(0).events, eighth: 60 / bpm / 2 }, 1.7); };
 /** Short phrases for big moments. */

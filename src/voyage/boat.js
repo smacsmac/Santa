@@ -28,6 +28,8 @@ export class Boat {
     return true;
   }
   launch(S) { this.vh = 5.5; this.h = 1; this.hop = 0; this.high = true; S.sound('boing'); S.sound('fuel'); S.pop('WHEE!'); this.spray(S, 18); }
+  /** Up on the back of a wave: higher for whoever helps. */
+  surf(S) { this.vh = Math.max(this.vh, 2.7); this.h = Math.max(this.h, 0.5); this.hop = 0; this.high = false; S.sound('surge'); S.view.dip = -4; this.spray(S, 12); }
   spray(S, n) { for (let i = 0; i < n; i++) S.bit3(this.x + (Math.random() - 0.5) * 80, 1, -46 + Math.random() * 90, { vx: (Math.random() - 0.5) * 5, vh: 1 + Math.random() * 3, vz: 0, r: 2 + Math.random() * 3, color: i % 3 ? '#ffffff' : '#b8ecf8', life: 30 }); }
   update(S, ctl) {
     this.t++;

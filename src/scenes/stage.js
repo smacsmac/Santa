@@ -10,12 +10,13 @@ import { STORY } from '../stage/story.js';
 import { Flight } from '../stage/flight.js';
 import { Finale, crewBoat } from '../stage/finale.js';
 import { drawPlace } from '../stage/scenery.js';
-import { strike, think, ride, riding, drawRide, equip } from '../stage/team.js';
+import { strike, think, ride, riding, drawRide, equip, trade } from '../stage/team.js';
+import { partner, owned } from '../stage/heroes.js';
 import { SABERS } from '../stage/saber.js';
 import { drawHud, drawMessages, drawThumbs, drawPause, drawPicker, pickerAt, PAUSE_MENU, pauseRow } from '../stage/hud.js';
 import { sprite, turned, bubble, bigText } from '../stage/draw.js';
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), other = (kind) => (kind === 'santa' ? 'princess' : 'santa');
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Stage {
   constructor(game) {
@@ -32,10 +33,10 @@ export class Stage {
     this.pending = { at, again };
     if (resume && saved().princess) { // the party may have changed since then, and she is not in her cell any more
       const party = this.game.party, heroes = [...party.heroes], inside = STARTS[resume.at].zone === 'temple';
-      if (heroes.length < 2) heroes.push(other(heroes[0]));
+      if (heroes.length < 2) heroes.push(partner(heroes[0]));
       resume = { ...resume, at: inside ? 'outside' : resume.at, quest: { ...resume.quest, players: party.players, heroes, saber: true } };
     }
-    if (resume) { Object.assign(this, { quest: { ...resume.quest, hard: !!this.game.party?.hard, colors: { ...saved().colors } }, sweets: resume.sweets, saved: new Set(resume.saved), time: resume.time, checkpoint: resume.at }); this.pending = { at: resume.at, again: true, slow: true }; }
+    if (resume) { Object.assign(this, { quest: { ...resume.quest, hard: !!this.game.party?.hard }, sweets: resume.sweets, saved: new Set(resume.saved), time: resume.time, checkpoint: resume.at }); this.pending = { at: resume.at, again: true, slow: true }; }
     this.ready = false;
     this.paused = false;
     this.game.levelArt.need();
@@ -44,8 +45,8 @@ export class Stage {
   /** Who sets out, and with what. Until the princess is free the story is told in full. */
   begin(at) {
     const start = STARTS[at], first = !saved().princess, party = this.game.party ?? { players: 1, heroes: ['santa'] }, heroes = [...party.heroes];
-    if (heroes.length < 2 && (!first || start.duo)) heroes.push(other(heroes[0]));
-    this.quest = { first, players: party.players, heroes, jet: !first || !!start.jet, saber: !first || !!start.saber, hard: !!party.hard, colors: { ...saved().colors } };
+    if (heroes.length < 2 && (!first || start.duo)) heroes.push(partner(heroes[0]));
+    this.quest = { first, players: party.players, heroes, jet: !first || !!start.jet, saber: !first || !!start.saber, hard: !!party.hard };
     Object.assign(this, { sweets: 0, saved: new Set(), time: 0, checkpoint: at });
   }
   load({ at, again }) {
@@ -124,6 +125,7 @@ export class Stage {
     }
     input.playing = !this.paused && !this.finale;
     input.armed = this.team[0].saber !== null;
+    input.choosy = owned().length > 1;
     if (this.finale) { this.finale.update(input); return; }
     if (this.paused) { this.menu(input); return; }
     if (this.lost) { this.losing(input); return; }
@@ -140,7 +142,7 @@ export class Stage {
       if (!two.ai && this.quest.players < 2 && two.idle > 1500) two.ai = true;
       this.ctl2 = c;
     }
-    if (!this.script) this.ctl = input.ctl(0);
+    if (!this.script) { this.ctl = input.ctl(0); for (const h of this.team) if (!h.ai && input.hit('swap', h.second ? 1 : 0)) trade(this, h); }
     this.step();
   }
   step() {
@@ -326,6 +328,7 @@ export class Stage {
     const { device } = this.game.input, touch = device === 'touch';
     if (what === 'roll') return tr(touch ? 'BLUE BUTTON: ROLL' : device === 'pad' ? 'B: ROLL' : 'C: ROLL');
     if (what === 'pick') return tr(touch ? 'TOUCH IT TWICE' : device === 'pad' ? 'LEFT / RIGHT, THEN A' : 'ARROWS, THEN SPACE');
+    if (what === 'swap') return tr(touch ? 'PURPLE BUTTON: CHANGE HERO' : device === 'pad' ? 'BACK OR LB: CHANGE HERO' : 'TAB: CHANGE HERO');
     if (what === 'slash') return tr(touch ? 'GREEN BUTTON: SABRE' : 'X: SABRE');
     return tr({ move: ['ARROWS: MOVE', 'LEFT THUMB: MOVE'], jump: [device === 'pad' ? 'A: JUMP' : 'SPACE: JUMP', 'BUTTON: JUMP'], fly: ['HOLD JUMP TO FLY', 'HOLD JUMP TO FLY'], soar: ['ARROWS: FLY', 'LEFT THUMB: FLY'] }[what][touch ? 1 : 0]);
   }

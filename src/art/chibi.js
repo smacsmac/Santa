@@ -27,7 +27,7 @@ export function pen(w, h, { k = 1, line = k > 1.4 ? 2 : 1, light = [-0.45, -0.75
 }
 /** Units to pixels, turned by `tilt` radians. */
 export const frame = (X, Y, k, tilt = 0) => { const c = Math.cos(tilt) * k, s = Math.sin(tilt) * k; return (x, y, sharp) => (sharp ? [X + x * c - y * s, Y + x * s + y * c, 1] : [X + x * c - y * s, Y + x * s + y * c]); };
-const spread = (at) => (pts) => pts.map(([x, y, z]) => at(x, y, z));
+export const spread = (at) => (pts) => pts.map(([x, y, z]) => at(x, y, z));
 
 /** A plump five-pointed star. */
 export function star(q, x, y, r, a = -0.2) {
@@ -36,7 +36,7 @@ export function star(q, x, y, r, a = -0.2) {
   q.S(q.shape(pts, 4), GOLD, { R: r / q.k, bias: 0.06 });
 }
 /** Big shining eyes, the heart of the whole look. */
-function eyes(q, at, o, { spots, color, lash }) {
+export function eyes(q, at, o, { spots, color, lash }) {
   const { p, M, k } = q, big = k > 1.4, tilt = o.tilt ?? 0;
   spots.forEach(([x, y, rx, ry], i) => {
     const [ex, ey] = at(x, y);
@@ -51,7 +51,7 @@ function eyes(q, at, o, { spots, color, lash }) {
   });
 }
 /** Open and laughing, a small cat's smile, or a wobble. */
-function mouth(q, at, o, x, y) {
+export function mouth(q, at, o, x, y) {
   const { p, M, k } = q, big = k > 1.4, tilt = o.tilt ?? 0;
   if (o.face === 'ouch') { p.fill(M().ellipse(...at(x, y + 1), 2.4 * k, 2 * k, tilt), DARK).fill(M().ellipse(...at(x, y + 1.4), 1.4 * k, 1 * k, tilt), 0xc83c50); return; }
   const shut = o.face === 'calm' || o.face === 'blink';
@@ -61,7 +61,7 @@ function mouth(q, at, o, x, y) {
   const m = q.shape([at(x - 2.4, y - 1), at(x, y - 1.6), at(x + 2.4, y - 1), at(x + 2.1, y + 2), at(x, y + 3.4), at(x - 2.1, y + 2)]);
   p.fill(m.grow(big ? k * 0.7 : 1), DARK).fill(m, 0x9c2038).fill(M().ellipse(...at(x, y + 2.4), 1.8 * k, 1.5 * k, tilt).and(m), 0xf47c80);
 }
-const cheeks = (q, at, spots, tilt = 0) => { for (const [x, y, rx, ry] of spots) q.p.fill(q.M().ellipse(...at(x, y), rx * q.k, ry * q.k, tilt), (a, b) => (bayer(a, b) > 0.36 ? 0xffb8b0 : BLUSH)); };
+export const cheeks = (q, at, spots, tilt = 0) => { for (const [x, y, rx, ry] of spots) q.p.fill(q.M().ellipse(...at(x, y), rx * q.k, ry * q.k, tilt), (a, b) => (bayer(a, b) > 0.36 ? 0xffb8b0 : BLUSH)); };
 
 /** Santa, looking right. o: { hat: how far the tail swings up, tilt, face } */
 export function santaHead(q, X, Y, o = {}) {

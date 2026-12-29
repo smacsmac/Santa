@@ -12,6 +12,11 @@ const HOURS = [
   [0.84, [0x28286c, 0x743c88, 0xd85478, 0xff8850, 0xffc058], 0xf88c60, 0x343c84, 0xffc88c, 0xf8ccc0],
   [1, [0x20205c, 0x5c2c78, 0xc04478, 0xf87040, 0xffb450], 0xec7458, 0x34306c, 0xffb880, 0xecbcc4],
 ];
+// Weather lies over the hour like a coloured sheet: how much of it, then the same colours as above
+const WEATHER = {
+  mist: [0.84, [0x84a8cc, 0x9cc0dc, 0xb8d8e8, 0xd4ecf4, 0xe8f8fc], 0xc4e4f0, 0x2c6c9c, 0xf4ffff, 0xdceefc],
+  storm: [0.9, [0x181c38, 0x2c3054, 0x444870, 0x646488, 0x8c8098], 0x605c84, 0x18305c, 0xb4c8e4, 0xb8bcdc],
+};
 /** Everything the painter needs to know about an hour, blended from the two nearest in the list. */
 export function hour(k) {
   let i = 1;
@@ -48,12 +53,15 @@ export class Sea {
     this.tex = cells(4, 90, 3.2);
     this.pal = new Uint32Array(SEA * 24);
     this.k = -1;
+    this.air = { mist: 0, storm: 0 };
   }
   /** New colours, a little at a time as the hours go by. */
-  tint(k) {
-    if (Math.abs(k - this.k) < 0.004) return;
+  tint(k, air) {
+    if (Math.abs(k - this.k) < 0.004 && Object.keys(air).every((n) => Math.abs(air[n] - this.air[n]) < 0.02)) return;
     this.k = k;
+    this.air = { ...air };
     const h = this.now = hour(k), { d, g, im } = this.sky;
+    for (const [n, w] of Object.entries(air)) if (w > 0) { const [most, sky, ...rest] = WEATHER[n], a = most * w; h.sky = h.sky.map((c, i) => mix(c, sky[i], a)); ['far', 'close', 'line', 'light'].forEach((q, i) => { h[q] = mix(h[q], rest[i], a); }); }
     this.light = `rgb(${h.light >> 16},${(h.light >> 8) & 255},${h.light & 255})`;
     for (let y = 0; y < SKY; y++) {
       const t = Math.min(0.999, Math.max(0, y / HOR)) * 4, row = [0, 1, 2, 3].map((x) => { const u = Math.min(3.999, Math.max(0, (Math.floor(t * 9 + bayer(x, y)) + 0.5) / 9)), i = Math.floor(u); return px(mix(h.sky[i], h.sky[i + 1], u - i)); });
@@ -69,22 +77,30 @@ export class Sea {
     }
   }
   /** far: distance sailed. */
-  draw(g, view, art, far, t, k) {
-    this.tint(k);
+  draw(g, view, art, far, t, k, air = { mist: 0, storm: 0 }) {
+    this.tint(k, air);
+    const veil = Math.max(air.mist, air.storm);
     const H = HOR + view.bob, sway = view.turn;
     g.drawImage(this.sky.c, 0, view.bob - 2);
     // The sun goes down to the right of the course
     const sx = Math.round(404 - sway * 0.5), sy = Math.round(H - 62 + 62 * Math.min(1, k) ** 1.15), R = Math.round(15 + k * 15), hot = mix(0xfffce0, 0xffd860, k);
     this.sun = [sx, sy, R];
-    glow(g, sx, sy, 90 + Math.round(k * 5) * 8, mix(0xfff0c0, 0xff8040, Math.round(k * 5) / 5), 0.75);
+    if (veil < 0.95) glow(g, sx, sy, 90 + Math.round(k * 5) * 8, mix(0xfff0c0, 0xff8040, Math.round(k * 5) / 5), 0.75 * (1 - veil));
     // Clouds and coasts: one picture by day, one at sundown
     const strip = (pair, y, dx) => { const w = pair[0].width, o = -((((dx % w) + w) % w)); pair.forEach((c, i) => { const a = i ? Math.min(1, k * 1.5) : 1; if (a <= 0.01) return; g.globalAlpha = a; for (let x = o; x < 640; x += w) g.drawImage(c, Math.round(x), Math.round(y)); }); g.globalAlpha = 1; };
-    strip(art.banks, H - 50, sway * 0.4 + t * 0.06);
-    strip(art.coast, H - 33, sway + 200);
+    if (veil < 0.95) { strip(art.banks, H - 50, sway * 0.4 + t * 0.06); strip(art.coast, H - 33, sway + 200); }
+    if (air.storm > 0.02) { g.globalAlpha = air.storm; for (const [y, dx, v] of [[-26, 300, 0.5], [6, 0, 0.9], [H - 52, 520, 0.3]]) { const w = art.stormy.width; for (let x = -((((sway * 0.4 + dx + t * v) % w) + w) % w); x < 640; x += w) g.drawImage(art.stormy, Math.round(x), Math.round(y)); } g.globalAlpha = 1; }
+    g.globalAlpha = 1 - veil * 0.92;
     for (let y = -R; y <= R && sy + y < H + 1; y++) { const w = Math.floor(Math.sqrt(R * R - y * y)); const c = mix(hot, 0xff8838, k * 0.8 * (Math.round((y / R + 1) * 4) / 8)); g.fillStyle = `rgb(${c >> 16},${(c >> 8) & 255},${c & 255})`; g.fillRect(sx - w, sy + y, w * 2 + 1, 1); }
+    g.globalAlpha = 1;
     this.water(view, far);
     g.drawImage(this.sea.c, 0, Math.round(H));
-    this.glitter(g, sx, H, t, k, hot);
+    if (veil < 0.95) this.glitter(g, sx, H, t, k, hot, 1 - veil);
+  }
+  /** A sheet of mist standing on the water at distance z: what is behind it fades. */
+  veil(g, view, z, a) {
+    const H = HOR + view.bob, y = H + LIFT * DEEP / (z + DEEP), top = H - 74;
+    for (let i = 0; i < 12; i++) { const u = i / 12; g.fillStyle = `rgba(226,244,252,${a * Math.sin(Math.PI * Math.min(1, u * 0.72 + 0.12))})`; const y0 = Math.round(top + (y - top) * u); g.fillRect(0, y0, 640, Math.round(top + (y - top) * (u + 1 / 12)) - y0); }
   }
   water(view, far) {
     const { d, g, im } = this.sea, { tex, pal } = this;
@@ -101,12 +117,12 @@ export class Sea {
     g.putImageData(im, 0, 0);
   }
   /** The road of light under the sun. */
-  glitter(g, sx, H, t, k, hot) {
+  glitter(g, sx, H, t, k, hot, much = 1) {
     g.fillStyle = `rgb(${hot >> 16},${(hot >> 8) & 255},${hot & 255})`;
     for (let i = 0; i < 74; i++) {
       const y = i * 2 + (i * i) * 0.036, w = (4 + y * 0.24) * (0.5 + 0.5 * k), n = Math.sin(i * 12.9 + t * 0.09) + Math.sin(i * 4.1 - t * 0.055), l = w * (0.7 + 0.5 * Math.sin(i * 7.7 + t * 0.07));
       if (l < 1.5) continue;
-      g.globalAlpha = (1 - i / 78) * (0.45 + 0.55 * k);
+      g.globalAlpha = (1 - i / 78) * (0.45 + 0.55 * k) * much;
       g.fillRect(Math.round(sx + n * w * 0.7 - l), Math.round(H + 1 + y), Math.round(l * 2), 1 + (i > 26 ? 1 : 0));
     }
     g.globalAlpha = 1;

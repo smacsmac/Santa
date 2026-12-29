@@ -3,7 +3,9 @@
 import { tr } from '../core/lang.js';
 import { sprite } from './draw.js';
 import { glow } from '../core/fx.js';
-import { keep, saved } from '../core/save.js';
+import { keep, saved, paint } from '../core/save.js';
+import { base } from './heroes.js';
+import { seat } from './team.js';
 import { GROUND, LANE } from './player.js';
 import { hue, tint } from './saber.js';
 import { VAULT, ARENA, WINDOW, ISLAND, DOOR, ALTAR, CELL } from './level.js';
@@ -301,9 +303,8 @@ export const STORY = {
     q.jet = true;
     q.fuel = 100;
     q.pose = 'raise';
-    q.saber = S.quest.colors.princess;
-    if (q.saber === p.saber) q.saber = S.quest.colors.princess = p.saber === 7 ? 6 : 7;
-    keep({ colors: { ...S.quest.colors } });
+    yield* wait(24);
+    q.saber = yield* pick(S, q, 'HER SABRE: WHICH COLOUR?', p.saber);
     S.sound('ignite');
     S.shake(6);
     S.shout = { text: tr('THE PRINCESS JOINS YOU!'), t: 0, long: true };
@@ -354,6 +355,7 @@ export const STORY = {
     S.reach('outside');
     S.hint(tr('PLAYER 2 CAN JOIN AT ANY TIME!'), 300);
     S.hint(tr('2ND GAMEPAD OR NUMPAD'), 260);
+    S.hint(S.how('swap'), 300);
   },
   *boat(S) {
     const p = S.p, me = santa(S), b = S.boat;
@@ -395,8 +397,9 @@ export const STORY = {
 };
 
 /** Nine blades fan out like a rainbow; the scene waits until one is chosen. */
-function* pick(S, h) {
-  const k = S.picker = { i: saved().colors[h.kind] ?? 5, t: 0, x: h.x, kind: h.kind };
+function* pick(S, h, title = 'CHOOSE YOUR COLOUR', taken = -1) {
+  const who = base(h.kind), k = S.picker = { i: saved().sabers[seat(S, h)][who] ?? 5, t: 0, title };
+  if (k.i === taken) k.i = taken === 7 ? 6 : 7;
   S.next = false;
   S.sound('ignite');
   while (!(S.next && k.t > 30)) { k.t++; S.next = false; yield; }
@@ -404,7 +407,6 @@ function* pick(S, h) {
   for (k.done = 1; k.done < 26; k.done++) { k.t++; yield; }
   S.picker = null;
   S.next = false;
-  S.quest.colors[h.kind] = k.i;
-  keep({ colors: { ...saved().colors, [h.kind]: k.i } });
+  paint(seat(S, h), who, k.i);
   return k.i;
 }

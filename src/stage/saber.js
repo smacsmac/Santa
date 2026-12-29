@@ -1,4 +1,5 @@
 // The light sabre: nine colours, a blade that slides out, and the trail it leaves.
+// The knight's sword follows the same strokes.
 import { css, mix } from '../core/pix.js';
 import { glow } from '../core/fx.js';
 import { sprite } from './draw.js';
@@ -10,13 +11,14 @@ export const SABERS = [
 const RAD = Math.PI / 180, LENGTH = 44;
 /** The colour of a blade right now; the rainbow never sits still. */
 export function hue(i, t = 0, along = 0) {
+  if (i === 'steel') return 0xb8d8f8;
   const c = SABERS[i]?.[1];
   if (c !== null && c !== undefined) return c;
   const u = (((t * 0.045 + along * 3.2) % 8) + 8) % 8, k = Math.floor(u);
   return mix(SABERS[k][1], SABERS[(k + 1) % 8][1], u - k);
 }
 /** Light around a blade: whole steps through the rainbow, so few glows need painting. */
-export const tint = (i, t = 0) => SABERS[i][1] ?? SABERS[(Math.floor(t / 22) % 8 + 8) % 8][1];
+export const tint = (i, t = 0) => i === 'steel' ? 0xc0e0ff : SABERS[i][1] ?? SABERS[(Math.floor(t / 22) % 8 + 8) % 8][1];
 /** A glowing rod from x, y; angle in radians, up is negative. */
 export function rod(g, x, y, a, len, color, t = 0, glowing = 1) {
   if (len < 2) return;
@@ -33,8 +35,20 @@ export function drawSaber(g, S, p, hx, hy, deg, tick) {
   if (p.blade <= 0) return;
   const a = p.face > 0 ? -deg * RAD : Math.PI + deg * RAD, c = Math.cos(a), s = Math.sin(a);
   if (p.swing && tick < 16) trail(g, S, p, tick);
+  if (p.saber === 'steel') { sword(g, hx, hy, a, LENGTH * p.blade, S.t); return; }
   for (let i = -5; i < 6; i++) { g.fillStyle = i < -3 || (i > 0 && i < 3) ? '#282c40' : '#b8c8dc'; g.fillRect(Math.round(hx + c * i) - 1, Math.round(hy + s * i) - 1, 3, 3); }
   rod(g, hx + c * 6, hy + s * 6, a, LENGTH * p.blade, p.saber, S.t);
+}
+/** A blade of honest steel, with a glint running along it. */
+export function sword(g, x, y, a, len, t = 0) {
+  const c = Math.cos(a), s = Math.sin(a), at = (i, v, w, col) => { g.fillStyle = col; g.fillRect(Math.round(x + c * i - s * v - w / 2), Math.round(y + s * i + c * v - w / 2), w, w); }, n = Math.round(len);
+  for (let i = 5; i < n; i++) at(i, 0, i > n - 4 ? 4 : 6, '#140c1e');
+  for (let i = 5; i < n - 1; i++) { const tip = i > n - 4 ? 2 : 4; at(i, 0, tip, '#8ca4c8'); at(i, -0.8, Math.min(2, tip), '#f4faff'); }
+  const k = 5 + ((t * 0.9) % 70); if (k < n - 2) at(k, 0, 4, '#ffffff');
+  for (let i = -6; i < 6; i++) at(i, 0, 3, i < 4 ? (i & 1 ? '#5c3418' : '#94582c') : '#140c1e');
+  for (let v = -6; v <= 6; v++) at(5, v, 4, '#140c1e');
+  for (let v = -5; v <= 5; v++) at(5, v, 2, v < 0 ? '#fff088' : '#e09020');
+  at(-7, 0, 4, '#ffc838');
 }
 function trail(g, S, p, tick) {
   const down = p.stroke % 2, k = Math.min(1, tick / 9), e = 1 - (1 - k) ** 2, from = down ? 128 : -58, to = down ? -58 : 118, head = from + (to - from) * e, tail = from + (to - from) * Math.max(0, e - 0.75 + (tick > 9 ? (tick - 9) * 0.1 : 0));

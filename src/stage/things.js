@@ -146,6 +146,7 @@ export const faller = (kind, x, top = 224) => ({
     this.vz -= 0.3;
     this.z += this.vz;
     const hit = S.team.find((h) => !h.globe && Math.abs(h.x - x) < 17 && this.z < h.z + h.tall && this.z > h.z - 6);
+    if (hit?.does.shield && hit.guard) { hit.blocks(S, x + hit.face); this.burst(S); return; } // held overhead just in time
     if (hit) S.hurt(x, hit);
     if (this.z <= 0) this.burst(S);
   },

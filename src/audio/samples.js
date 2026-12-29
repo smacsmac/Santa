@@ -165,6 +165,11 @@ export function buildLevelSamples() {
   // At sea: water along the hull, a lane change, the snow launcher, pirates and their ducks
   s.surf = { loop: [0, 1], data: seam(filter(make(1.15, (t) => white() * (0.7 + 0.3 * sin(2, t) * sin(3, t))), 'low', 1250, 0.7)) };
   s.swish = { data: normalise(filter(make(0.3, (t) => white() * Math.sin((Math.PI * t) / 0.3) ** 1.6), 'band', (t) => 2600 - 5200 * t, 0.9)) };
+  // Weather, and a boat that thinks it is a submarine
+  s.thunder = { data: normalise(filter(make(2.2, (t) => white() * (Math.exp(-t * 2) * (0.55 + 0.45 * sin(3.1, t) * sin(5.3, t)) + 0.8 * Math.exp(-t * 24))), 'low', (t) => 160 + 900 * Math.exp(-t * 7))) };
+  s.surge = { data: normalise(filter(make(0.9, (t) => white() * Math.sin((Math.PI * t) / 0.9) ** 1.5), 'low', (t) => 500 + 2400 * Math.sin((Math.PI * t) / 0.9), 0.8)) };
+  s.dive = { data: normalise(filter(make(0.8, (t) => { const b = (t * 13) % 1, f = 620 - 440 * t; return wave(f * t * (1 + 0.2 * b)) * Math.exp(-b * 2.2) * fade(t, 0.8) + white() * 0.5 * Math.exp(-t * 9); }), 'low', 1900)) };
+  s.parry = { data: normalise(make(0.5, (t) => (sin(1568, t) + 0.6 * sin(2349, t) + 0.4 * sin(3951, t)) * Math.exp(-t * 11) + white() * 0.7 * Math.exp(-t * 60))) };
   s.launch = { data: normalise(filter(make(0.34, (t) => Math.tanh(2.6 * wave(190 * t - 210 * t * t) * Math.exp(-t * 13)) + white() * 0.8 * Math.exp(-t * 26)), 'low', (t) => 500 + 3600 * Math.exp(-t * 22))) };
   s.quack = { data: normalise(filter(make(0.42, (t) => { const u = t % 0.21, f = 430 - 620 * u; return u > 0.17 ? 0 : (((u * f) % 1) - 0.5 + 0.4 * square((u * f * 2.02) % 1)) * Math.min(1, u / 0.012) * Math.exp(-u * 5); }), 'band', (t) => 1500 - 1800 * (t % 0.21), 3)) };
   s.horn = { data: normalise(filter(make(1.1, (t) => { let v = 0; for (let h = 1; h < 8; h++) v += Math.sin(TAU * 116.5 * h * t * (1 + 0.004 * Math.min(1, t * 5))) / h + 0.7 * Math.sin(TAU * 174.6 * h * t) / h; return v * Math.min(1, t / 0.09, (1.1 - t) / 0.3); }), 'low', 900)) };

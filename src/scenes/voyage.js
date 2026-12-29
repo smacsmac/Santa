@@ -3,12 +3,13 @@
 import { drawText } from '../core/font.js';
 import { Particles, glow } from '../core/fx.js';
 import { tr } from '../core/lang.js';
-import { saved, keep } from '../core/save.js';
+import { keep } from '../core/save.js';
 import { bubble, bigText, spot } from '../stage/draw.js';
 import { drawMessages, drawPause, PAUSE_MENU, pauseRow } from '../stage/hud.js';
-import { View, FAR, near, BOW } from '../voyage/view.js';
+import { View, FAR, near, HOR } from '../voyage/view.js';
 import { Sea } from '../voyage/sea.js';
-import { chart, BOSS } from '../voyage/course.js';
+import { chart, BOSS, SECTIONS } from '../voyage/course.js';
+import { partner, next, owned } from '../stage/heroes.js';
 import { place, over } from '../voyage/items.js';
 import { raider, duck, chaser, galleon, lane2 } from '../voyage/pirates.js';
 import { Gunner } from '../voyage/gunner.js';
@@ -17,7 +18,7 @@ import { stamp } from '../voyage/stamp.js';
 import { TALE } from '../voyage/tale.js';
 import { drawVoyageHud, drawVoyageThumbs, drawTally } from '../voyage/hud.js';
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), other = (kind) => (kind === 'santa' ? 'princess' : 'santa');
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const BULBS = [[-39, 6, 0xf04048], [-46, -14, 0xf8d040], [-44, -34, 0x48b860], [-32, -52, 0x48a0e8], [39, 6, 0x48b860], [46, -14, 0x48a0e8], [44, -34, 0xf04048], [32, -52, 0xf8d040], [0, 12, 0xf8d040], [-22, 11, 0x48a0e8], [22, 11, 0xf04048]];
 
 export class Voyage {
@@ -27,9 +28,9 @@ export class Voyage {
     const party = this.game.party ?? { players: 1, heroes: ['santa'] };
     if (!again || !this.heroes) {
       const heroes = [...party.heroes];
-      if (heroes.length < 2) heroes.push(other(heroes[0]));
+      if (heroes.length < 2) heroes.push(partner(heroes[0]));
       Object.assign(this, { heroes, players: party.players, hard: !!party.hard, sweets: 0, time: 0, tally: { pirate: 0, gift: 0 }, told: new Set() });
-      if (resume) { Object.assign(this, { sweets: resume.sweets, time: resume.time, tally: { ...resume.tally } }); at = resume.at; for (const k of ['lanes', 'jump', 'low', 'cocoa', 'fly']) this.told.add(k); }
+      if (resume) { Object.assign(this, { sweets: resume.sweets, time: resume.time, tally: { ...resume.tally } }); at = resume.v ? resume.at : [0, 1, 1, 2, 3][resume.at] ?? 0; for (const k of ['lanes', 'jump', 'low', 'cocoa', 'fly']) this.told.add(k); }
     }
     this.pending = { at, again: again || !!resume };
     this.clock = 0;
@@ -53,16 +54,18 @@ export class Voyage {
     this.items2 = c.list.filter((q) => q.at >= this.far && !q.event); this.events = c.list.filter((q) => q.at >= this.far && q.event); this.coast = c.shores.filter((q) => q.at > this.far - 200);
     this.gates = c.starts.slice(1).map((z, i) => ({ at: z, n: i + 1, lit: z <= this.far })).filter((q) => q.at > this.far);
     this.k = this.goal;
+    this.air = { mist: 0, storm: 0 }; this.bolt = 0;
+    if (SECTIONS[at]?.air) this.air[SECTIONS[at].air] = 1;
     this.speed = this.cruise;
     input.part(this.players > 1);
     this.game.sound.hush();
-    this.music(at === BOSS ? 'captain' : 'sail');
-    if (at === 0 && !again) this.run('cast'); else { this.boat.inv = 90; this.shout = { text: tr('GO!'), t: 0 }; }
+    this.music(at === BOSS ? 'captain' : SECTIONS[at].tune);
+    if (at === 0 && !again) this.run('cast'); else { this.boat.inv = 90; this.shout = { text: tr(SECTIONS[at]?.name ?? 'GO!'), t: 0, long: true }; }
     if (at === BOSS) this.meet();
   }
   /** How low the sun should be by now. */
   get goal() { return this.leaving || (this.boss && this.boss.out) ? 1 : 0.86 * Math.min(1, this.far / this.chart.end) + (this.boss ? 0.09 * (1 - this.boss.hp / 100) : 0); }
-  get cruise() { return (this.hard ? 9.4 : 8.2) * (1 + Math.min(3, this.section) * 0.045); }
+  get cruise() { return (this.hard ? 9.6 : 8.4) * (1 + Math.min(3, this.section) * 0.045); }
   get gunner() { return !this.solo; }
   get clockText() { const s = Math.floor(this.time / 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
   run(name) { this.script = TALE[name](this); this.hints = []; }
@@ -74,6 +77,8 @@ export class Voyage {
     if (!this.ready) { if (game.levelArt.art && (this.clock > 1 || this.pending.again)) this.load(this.pending); else return; }
     input.playing = input.aiming = !this.paused && !this.script && !this.lost;
     input.armed = true;
+    input.choosy = owned().length > 1;
+    for (const i of [0, 1]) if (!this.paused && input.hit('swap', i) && !(i && this.solo)) this.trade(i);
     if (this.paused) { this.menu(input); return; }
     this.next = input.hit('ok') || input.hit('jump') || input.pointer.tapped;
     if (this.lost) { this.losing(); return; }
@@ -104,9 +109,9 @@ export class Voyage {
   step(one, two, input) {
     this.t++;
     if (this.card) this.card.t++; else if (!this.script) this.time++;
-    if (this.script) { if (this.script.next().done) { this.script = null; if (this.section === 0) this.shout = { text: tr('GO!'), t: 0 }; } if (!this.ready) return; } else if (this.hints[0]) { const h = this.hints[0]; if (++h.t > h.life) this.hints.shift(); }
+    if (this.script) { if (this.script.next().done) { this.script = null; if (this.section === 0) this.shout = { text: tr(SECTIONS[0].name), t: 0, long: true }; } if (!this.ready) return; } else if (this.hints[0]) { const h = this.hints[0]; if (++h.t > h.life) this.hints.shift(); }
     if (this.bubble) this.bubble.t++;
-    if (this.shout && ++this.shout.t > 64) this.shout = null;
+    if (this.shout && ++this.shout.t > (this.shout.long ? 110 : 64)) this.shout = null;
     if (this.flash > 0) this.flash -= 0.05;
     const { boat, view } = this;
     // Speed: full ahead, slower after a bump, and very fast on cocoa
@@ -114,12 +119,15 @@ export class Voyage {
     this.speed += (want - this.speed) * 0.05;
     this.far += this.speed;
     this.k += clamp(this.goal - this.k, -0.002, 0.0012);
+    for (const n of ['mist', 'storm']) this.air[n] += clamp((SECTIONS[this.section]?.air === n ? 1 : 0) - this.air[n], -0.007, 0.005);
+    // Lightning, a long way off
+    if (this.bolt > 0) this.bolt--; else if (this.air.storm > 0.8 && this.t % 97 === 0 && Math.random() < 0.24) { this.bolt = 26; this.boltX = 60 + Math.random() * 520; this.sound('thunder'); }
     boat.update(this, one);
     view.x += (boat.x * 0.46 - view.x) * 0.12;
     const u = this.far * 0.00019;
     view.bend = Math.cos(u) * 0.42 * Math.min(1, this.far / 3000); view.turn = Math.sin(u) * 96;
     view.dip = (view.dip ?? 0) * 0.86;
-    view.bob = this.game.calm ? 0 : Math.round(Math.sin(this.t * 0.028) * 1.5 + view.dip - Math.min(4, boat.h * 0.04));
+    view.bob = this.game.calm ? 0 : Math.round(Math.sin(this.t * 0.028) * (1.5 + this.air.storm * 5) + view.dip - Math.min(4, boat.h * 0.04));
     if (!this.lost) this.spawn();
     for (const q of [...this.items, ...this.foes, ...this.coals]) if (!q.gone) q.update(this);
     if (this.boss?.gone) this.boss = null;
@@ -153,15 +161,15 @@ export class Voyage {
     }
     while (events.length && events[0].at - far < (events[0].event === 'hint' ? 620 : 900)) {
       const e = events.shift();
-      if (e.event === 'hint') this.tell(e.arg); else if (this.foes.filter((f) => !f.out).length < (this.hard ? 3 : 2)) { this.foes.push({ raider, duck, chaser }[e.event](this, e.event === 'raider' ? { hat: e.arg } : undefined)); this.tell('pirates'); }
+      if (e.event === 'hint') this.tell(e.arg); else if (e.event === 'arch') this.shores.push({ at: e.at + 400, kind: 'arch', x: 0 }); else if (this.foes.filter((f) => !f.out).length < (this.hard ? 3 : 2)) { this.foes.push({ raider, duck, chaser }[e.event](this, e.event === 'raider' ? { hat: e.arg } : undefined)); this.tell('pirates'); }
     }
     // Somebody at the launcher wants something to aim at
     this.quiet = this.foes.some((f) => !f.out) ? 0 : this.quiet + 1;
-    if (this.gunner && !this.boss && this.quiet > (this.hard ? 170 : 260) && this.told.has('pirates') && !this.gates.some((q) => q.at - far < 900)) { this.quiet = 0; this.foes.push(Math.random() < 0.3 ? duck(this) : raider(this, { hat: this.section > 1 && Math.random() < 0.4 ? 'blue' : 'red' })); }
+    if (this.gunner && SECTIONS[this.section] && this.quiet > (this.hard ? 170 : 260) && this.told.has('pirates') && !this.gates.some((q) => q.at - far < 900)) { this.quiet = 0; const { duty } = SECTIONS[this.section]; this.foes.push(duty[Math.floor(Math.random() * duty.length)] === 'duck' ? duck(this) : raider(this, { hat: this.section > 1 && Math.random() < 0.4 ? 'blue' : 'red' })); }
     while (this.coast.length && this.coast[0].at - far < 3400) this.shores.push(this.coast.shift());
     if (this.boss && !this.boss.out && this.t % 26 === 0 && this.boss.z < 700 && Math.floor(this.t / 160) % 2) { this.lure = this.t % 160 < 26 ? Math.floor(Math.random() * 3) : this.lure ?? 1; this.items.push(place('o', this.lure, far + this.boss.z - 30, { h: 40, falls: 14, drop: 2.4 })); } // sweets trickle out of the pirates' hold
     if (this.boss && !this.boss.out && this.boss.z < 700 && this.t % 1100 === 700) this.items.push(place('p', Math.floor(Math.random() * 3), far + 900));
-    if (this.t % 620 === 300 && Math.random() < 0.8) { const side = Math.random() < 0.5 ? -1 : 1; for (let i = 0; i < 3; i++) this.fish.push({ x: side * (215 + i * 62), z: 40 + i * 120, t: -i * 18, side }); }
+    if (this.t % 620 === 300 && !SECTIONS[this.section]?.air) { const side = Math.random() < 0.5 ? -1 : 1; for (let i = 0; i < 3; i++) this.fish.push({ x: side * (215 + i * 62), z: 40 + i * 120, t: -i * 18, side }); }
   }
   sail() {
     for (const q of this.shores) q.z = q.at - this.far;
@@ -180,8 +188,8 @@ export class Voyage {
     this.sting('friend');
     this.pop('CHECKPOINT');
     if (this.boat.hearts < this.full) { this.boat.hearts++; this.sound('heal'); }
-    keep({ voyage: { at: n, sweets: this.sweets, time: this.time, tally: { ...this.tally } } });
-    if (n === BOSS) this.meet();
+    keep({ voyage: { v: 2, at: n, sweets: this.sweets, time: this.time, tally: { ...this.tally } } });
+    if (n === BOSS) this.meet(); else { this.shout = { text: tr(SECTIONS[n].name), t: 0, long: true }; this.music(SECTIONS[n].tune); }
   }
   /** The Captain appears. */
   meet() { this.music('captain'); this.boss = galleon(this); this.foes.push(this.boss); this.bossOn = true; this.sound('horn'); this.shout = { text: tr('CAPTAIN ICICLE'), t: 0 }; this.greet = 150; }
@@ -209,6 +217,19 @@ export class Voyage {
     sound.play('confirm');
     if (this.choice === 0) this.paused = false; else if (this.choice === 1) this.retry(); else this.game.go('title', { menu: true });
   }
+  /** Somebody on board would rather be somebody else. */
+  trade(seat) {
+    if (this.script || this.lost || this.t < (this.swapped ?? 0)) return;
+    const { heroes } = this, looks = next(heroes[seat], { look: heroes[1 - seat], ai: seat === 0 && this.solo });
+    if (!looks) { this.sound('deny'); return; }
+    this.swapped = this.t + 20;
+    heroes[seat] = looks[0]; heroes[1 - seat] = looks[1];
+    const { party } = this.game, [x, y] = this.boat.at(this);
+    if (party) party.heroes = heroes.slice(0, party.heroes.length);
+    this.sound('pop'); this.sound('star');
+    for (let i = 0; i < 22; i++) { const a = i * 0.57; this.fx.add({ kind: 'spark', x: x + Math.cos(a) * 26, y: y - 56 + Math.sin(a) * 34, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2, r: 1.8, life: 30 }); }
+  }
+  how(what) { const { device } = this.game.input; return what === 'swap' ? tr(device === 'touch' ? 'PURPLE BUTTON: CHANGE HERO' : device === 'pad' ? 'BACK OR LB: CHANGE HERO' : 'TAB: CHANGE HERO') : ''; }
   retry() { this.game.go('voyage', { at: this.section, again: true }); }
 
   // --- Rules ------------------------------------------------------------------------------------------
@@ -286,7 +307,8 @@ export class Voyage {
   draw(g) {
     if (!this.ready) { this.drawLoading(g); return; }
     const { boat, view, art } = this;
-    this.sea.draw(g, view, art, this.far, this.t, this.k);
+    this.sea.draw(g, view, art, this.far, this.t, this.k, this.air);
+    if (this.bolt > 12) this.drawBolt(g);
     this.gun.lay(g, this);
     for (const q of this.coals) q.ring?.(g, this);
     for (const f of this.foes) if (f.warn > 0 && !f.out) lane2(g, this, f.lane, 0.34, '255,60,70', 30);
@@ -296,10 +318,12 @@ export class Voyage {
     for (let at = first; at - this.far < 1900; at += 130) row.push({ z: at - this.far, buoy: at });
     for (const list of [this.shores, this.items, this.foes, this.coals, this.gates, this.fish]) for (const q of list) if (q.z !== undefined && q.z > -300) row.push(q);
     row.push({ z: boat.z || 0, boat: true });
+    if (this.air.mist > 0.02) for (const z of [420, 800, 1300, 1900]) row.push({ z, veil: true });
     row.sort((a, b) => b.z - a.z);
-    for (const q of row) if (q.boat) { this.drawBits(g, true); this.drawBoat(g); } else if (q.buoy !== undefined) this.drawBuoys(g, q); else if (q.kind && q.at !== undefined) this.drawShore(g, q); else if (q.n) this.drawGate(g, q); else if (q.side) this.drawFish(g, q); else q.draw(g, this);
+    for (const q of row) if (q.veil) this.sea.veil(g, view, q.z, this.air.mist * 0.42); else if (q.boat) { this.drawBits(g, true); this.drawBoat(g); } else if (q.buoy !== undefined) this.drawBuoys(g, q); else if (q.kind && q.at !== undefined) this.drawShore(g, q); else if (q.n) this.drawGate(g, q); else if (q.side) this.drawFish(g, q); else q.draw(g, this);
     this.drawBits(g, false);
     if (boat.boost > 0 && !this.game.calm) this.drawRush(g);
+    if (this.air.storm > 0.02) this.drawRain(g);
     // Evening light over everything, then the lamps
     g.globalCompositeOperation = 'multiply'; g.fillStyle = this.sea.light; g.fillRect(0, 0, 640, 360); g.globalCompositeOperation = 'source-over';
     if (this.k > 0.35 && !boat.z && !this.lost) { const [x, y] = boat.at(this), a = (this.k - 0.35) * 1.1, c = Math.cos(boat.lean * 0.3), s = Math.sin(boat.lean * 0.3); for (const [i, [u, v, col]] of BULBS.entries()) if ((this.t + i * 11) % 70 < 56) glow(g, x + u * c - v * s, y + v * c + u * s, 11, col, a); }
@@ -339,7 +363,22 @@ export class Voyage {
     g.globalAlpha = 1;
   }
   drawBuoys(g, q) { for (const [x, i] of [[-156, 0], [-52, 1], [52, 1], [156, 0]]) { const [X, Y, s] = this.view.at(x, Math.sin(this.t * 0.06 + q.buoy + x) * 1.6, q.z); if (s > 0.15) stamp(g, this.art.buoy[i], X, Y + 6 * s, s * 0.8); } }
-  drawShore(g, q) { const img = this.art.shore[q.kind], [X, Y, s] = this.view.at(q.x, q.kind === 'whale' ? Math.sin(this.t * 0.03 + q.at) * 5 : 0, q.z); stamp(g, img, X, Y + 18 * s, s * 1.15); if (q.kind === 'tower' && this.k > 0.4) glow(g, X, Y - 210 * s, Math.max(10, Math.round(s * 10) * 8), 0xffe080, 0.7 * (0.6 + 0.4 * Math.sin(this.t * 0.05))); }
+  drawShore(g, q) { if (q.kind === 'arch') { const [X, Y, s] = this.view.at(0, 0, q.z); if (s > 0.1) stamp(g, this.art.arch, X, Y + 14 * s, s * 1.12); return; } const img = this.art.shore[q.kind], [X, Y, s] = this.view.at(q.x, q.kind === 'whale' ? Math.sin(this.t * 0.03 + q.at) * 5 : 0, q.z); stamp(g, img, X, Y + 18 * s, s * 1.15); if (q.kind === 'tower' && this.k > 0.4) glow(g, X, Y - 210 * s, Math.max(10, Math.round(s * 10) * 8), 0xffe080, 0.7 * (0.6 + 0.4 * Math.sin(this.t * 0.05))); }
+  /** Rain on the wind, and a flash far away. */
+  drawRain(g) {
+    const { t } = this, a = this.air.storm;
+    g.strokeStyle = `rgba(200,220,255,${0.34 * a})`; g.lineWidth = 1; g.beginPath();
+    for (let i = 0; i < 90; i++) { const v = 9 + (i % 4) * 2, x = 700 - ((i * 97.3 + t * v * 0.45) % 760), y = ((i * 53.7 + t * v) % 400) - 30, l = 9 + (i % 4) * 4; g.moveTo(x, y); g.lineTo(x - l * 0.45, y + l); }
+    g.stroke();
+    if (this.bolt > 18 && !this.game.calm) { g.fillStyle = `rgba(220,228,255,${(this.bolt - 18) * 0.02})`; g.fillRect(0, 0, 640, 360); }
+  }
+  drawBolt(g) {
+    let x = this.boltX, y = 0; const H = HOR + this.view.bob;
+    glow(g, x, H - 30, 90, 0xc0d0ff, 0.5);
+    g.strokeStyle = '#f4f8ff'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y);
+    for (let i = 0; y < H; i++) { x += Math.sin(this.boltX * 7 + i * 2.3) * 13; y += 11 + (i % 3) * 4; g.lineTo(Math.round(x), Math.min(H, y)); }
+    g.stroke();
+  }
   drawGate(g, q) { const [X, Y, s] = this.view.at(0, 0, q.z); if (s > 0.1) stamp(g, this.art.gate[q.z < 260 ? 1 : 0], X, Y + 14 * s, s); }
   drawFish(g, q) { if (q.t < 0) return; const u = (q.t % 65) / 65, [X, Y, s] = this.view.at(q.x, Math.sin(u * Math.PI) * 58 - 6, q.z), a = Math.cos(u * Math.PI) * -0.7; if (u < 0.1 || u > 0.9) this.bit3(q.x, 2, q.z, { vx: (Math.random() - 0.5) * 3, vh: 2, r: 3, life: 18, still: true }); g.save(); g.translate(Math.round(X), Math.round(Y)); g.rotate(a * 0.9); const w = 108 * s * 0.8; g.drawImage(this.art.dolphin[0], -w / 2, -w * 0.29, w, w * 0.574); g.restore(); }
   /** Streaks past the ears at full speed. */
@@ -357,4 +396,3 @@ export class Voyage {
     g.fillStyle = '#e83038'; g.fillRect(260, 180, Math.round(120 * this.game.levelArt.progress), 4);
   }
 }
-export { BOW, saved };

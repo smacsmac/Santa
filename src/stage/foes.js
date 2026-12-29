@@ -103,6 +103,7 @@ const snowball = (x, z, vx, vz, flat = 0) => ({
       return;
     }
     const hit = S.team.find((p) => !p.globe && Math.abs(p.x - this.x) < 13 && this.z > p.z - 2 && this.z < p.z + p.tall - 2);
+    if (hit?.blocks(S, this.x - this.vx * 4)) { this.vx *= -0.8; this.vz = flat ? 0 : 2.4; this.back = true; return; } // back where it came from
     if (hit) S.hurt(this.x, hit);
     if (hit || (this.z <= 0 && !S.pitAt(this.x)) || this.z < -90) this.burst(S);
   },

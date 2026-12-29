@@ -8,6 +8,7 @@ const KINDS = {
   i: { name: 'ice', hi: 17, deep: 26, solid: true, shot: true, foot: 12 }, c: { name: 'cane', hi: 12, deep: 18, solid: true, foot: 10 }, m: { name: 'mine', hi: 18, deep: 20, solid: true, shot: true, foot: 14, bob: 3 },
   B: { name: 'berg', hi: 999, deep: 30, solid: true, foot: 16 }, T: { name: 'tentacle', hi: 999, deep: 20, solid: true, shot: true, foot: 14 },
   g: { name: 'garland', lo: 37, hi: 130, deep: 14, solid: true, foot: 13 }, s: { name: 'gull', lo: 34, hi: 110, deep: 16, solid: true, shot: true, h: 40, foot: 12 },
+  w: { name: 'swell', deep: 10, foot: 22 },
   r: { name: 'ramp', foot: 12, deep: 24 }, u: { name: 'cocoa', foot: 14, deep: 36, bob: 2 }, p: { name: 'gift', h: 44, shot: true, foot: 0, bob: 5 }, h: { name: 'heart', h: 10, foot: 0, bob: 4 }, o: { name: 'mint', h: 9, foot: 0, bob: 2 }, O: { name: 'treat', h: 10, foot: 0, bob: 4 },
 };
 const HALF = { ice: 50, cane: 52, mine: 44, berg: 48, tentacle: 42, garland: 52, gull: 46 };
@@ -27,7 +28,7 @@ function update(S) {
   if (this.falls) { this.falls--; this.h = Math.max(0, this.h - this.drop); this.at += S.speed * 0.4; }
   this.z = this.at - S.far;
   if (this.gone) return;
-  if (this.z < -260) { this.gone = true; return; }
+  if (this.z < (this.name === 'swell' ? -70 : -260)) { this.gone = true; return; }
   if (this.home) { // a present on its way down to the crew
     this.home++;
     const u = Math.min(1, this.home / 34);
@@ -44,6 +45,7 @@ function update(S) {
   const dx = Math.abs(this.x - b.x);
   if (small) { if (dx < 60 && Math.abs(this.h - b.h - 8) < 34) { this.gone = true; S.eat(this); } return; }
   if (this.name === 'cocoa') { if (dx < 60 && b.h < 46) { this.gone = true; S.rush(this); } return; }
+  if (this.name === 'swell') { if (b.h < 14 && this.z < 20 && !this.used) { this.used = true; b.surf(S); } return; }
   if (this.name === 'ramp') { if (dx < 50 && b.h < 8 && this.z < 24 && !this.used) { this.used = true; b.launch(S); } return; }
   if (!this.solid || dx > HALF[this.name]) return;
   if (this.lo !== undefined ? b.h > this.lo && b.h < this.hi : b.h < this.hi) {

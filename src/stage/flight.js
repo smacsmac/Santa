@@ -3,7 +3,7 @@ import { sprite, turned, exhaust } from './draw.js';
 import { glow, Particles } from '../core/fx.js';
 import { tile } from './scenery.js';
 import { SANTA } from '../art/santa.js';
-import { HEROES } from './player.js';
+import { HEROES } from './heroes.js';
 import { tr } from '../core/lang.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), WATER = 312;

@@ -3,7 +3,7 @@ import { drawText } from '../core/font.js';
 import { bigText, plate, sprite } from './draw.js';
 import { tile } from './scenery.js';
 import { SANTA } from '../art/santa.js';
-import { HEROES } from './player.js';
+import { HEROES } from './heroes.js';
 import { glow } from '../core/fx.js';
 import { tr } from '../core/lang.js';
 

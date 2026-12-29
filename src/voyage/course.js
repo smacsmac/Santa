@@ -3,6 +3,7 @@
 //   i ice      c candy cane   m sea urchin             (I C M: with mints to jump for)
 //   B iceberg  T tentacle: no jumping over these       r ramp
 //   g garland  s seagull: stay low                     p present on a balloon, for the gunner
+//   w a wave across all three lanes: it lifts the boat
 // Words that start with ! are events. A pattern name with ~ is mirrored.
 import { rng } from '../core/pix.js';
 
@@ -15,27 +16,29 @@ const P = {
   low: '.o. .o. ggg .o. .o. ... ...', lowhop: '.o. ... cCc ... ... ... .o. ggg .o. ... ...', gulls: 'o.. o.. s.. o.. .os .o. .o. ... ...',
   dash: '.u. .o. .o. .i. .o. .o. iii .o. .o. .mo .o. .o. ... ...', fly: '.r. ... .^. .^. .^. .^. ... .O. ...', flyside: 'or. ... .^. .^. .^. .^. ... BOB ... ... ...',
   urchins: '.oo m.o ..o ..o .om .o. oo. omm o.. o.. ... ...', arms: 'o.. o.. oT. o.. .o. ..o T.o ..o ..o ... ...', alley: 'BoB .o. BoB ... .oB .o. Bo. ... ... ...', gate2: 'Bo. .o. ... ggg ... ... .oB ... ...',
+  sweets: 'oOo .o. ... .o. oOo ... ...', maze: 'Bo. .o. .oB ... .oB .o. Bo. .o. BoB .o. ... ...', surge: '... .w. ... .o. o.. .w. ... .m. ... .w. .O. ... ...',
   gift: '... .p. ... ...', gifts: 'p.. ... ..p ... ...', life: '... h.. ... ... ...', treat: 'BOB ... ... ...', treat2: '... OBO ... ... ...',
 };
 const parts = (s) => s.trim().split(/\s+/);
-/** One entry per stretch between two gates. `hours`: how low the sun is when it starts. */
-const SECTIONS = [
-  { shore: ['palm', 'palm', 'tower', 'whale'], text: `
-    rest rest !hint:lanes line left line~ ..o ..o ..o .o. .o. rest split rest side~ rest
-    !hint:jump rest hop hop rest !raider rest wave side !hint:low rest low low rest gift
-    !hint:cocoa rest dash wave !raider rest !hint:fly rest fly slalom !duck hopone rest low rest` },
-  { shore: ['palm', 'tower', 'shelf', 'whale'], text: `
-    rest line !raider rest wave rest wave~ hop rest !raider:blue side slalom~ gifts rest
-    !duck rest line rest !duck rest left~ hopone fly low !raider rest wave !raider:blue rest wave~ life
-    dash rest !duck slalom lowhop rest !raider rest gulls gift rest !duck side split rest` },
-  { shore: ['shelf', 'pine', 'shelf', 'tower'], text: `
-    rest alley rest !chaser rest wave rest urchins gift !raider arms rest hops
-    dash alley !chaser rest rest wave~ life !duck gulls~ rest arms~ !raider:blue rest gate2 flyside
-    treat rest !chaser rest wave rest urchins~ gifts !duck rest !raider lowhop alley rest hops treat2 rest` },
-  { shore: ['pine', 'shelf', 'pine', 'whale'], text: `
-    rest !raider !raider:blue wave rest slalom gift !duck rest arms !chaser rest rest wave~ gate2
-    dash urchins !raider:blue !duck rest hops life rest !chaser rest wave !raider rest arms~ gifts
-    flyside alley !duck rest !duck rest gulls treat hops !raider !raider:blue rest slalom~ dash wave life rest rest` },
+/**
+ * One entry per stretch between two gates, each a small world of its own.
+ *  air    the weather: null, 'mist' or 'storm'
+ *  tune   the music
+ *  shore  what lies beside the route; near: distance from the middle, gap: how closely it stands
+ *  duty   who turns up when the gunner has had nothing to do for a while
+ */
+export const SECTIONS = [
+  { name: 'THE CANDY ISLANDS', air: null, tune: 'sail', shore: ['lolly', 'cake', 'palm', 'lolly', 'cake', 'whale', 'tower'], near: [330, 240], gap: [330, 260], duty: ['raider', 'duck'], text: `
+    rest !hint:lanes line left~ sweets side !hint:jump rest hop rest
+    !raider sweets~ !hint:fly rest fly !hint:low rest low gift
+    !hint:cocoa rest dash !raider slalom treat rest` },
+  { name: 'THE ICE PASS', air: 'mist', tune: 'ice', shore: ['cliff', 'crag', 'cliff'], near: [292, 30], gap: [150, 40], duty: ['duck'], text: `
+    rest left !arch maze rest low urchins !duck !arch arms rest gulls gift
+    !arch !hint:cocoa dash arms~ life !duck urchins~ !arch gate2 treat2 rest` },
+  { name: 'THE PIRATE STORM', air: 'storm', tune: 'boss', shore: ['reef', 'wreck', 'reef', 'tower'], near: [330, 200], gap: [420, 380], duty: ['raider', 'raider', 'duck'], text: `
+    rest !raider surge !raider:blue rest wave !chaser rest surge !duck gifts
+    !raider alley !chaser rest surge~ life !raider:blue dash
+    lowhop !duck !raider surge arms gift !chaser treat rest rest` },
 ];
 export const BOSS = SECTIONS.length;
 
@@ -53,7 +56,7 @@ function rows(text, hard, seed) {
     z += ROW;
   };
   for (const w of parts(text)) {
-    if (w[0] === '!') { const [name, arg] = w.slice(1).split(':'); out.push({ at: z, event: name, arg }); if (hard && name !== 'hint' && r() < 0.75) out.push({ at: z + ROW * (name === 'duck' ? 2 : 7), event: name, arg: arg === 'blue' ? undefined : 'blue' }); continue; }
+    if (w[0] === '!') { const [name, arg] = w.slice(1).split(':'); out.push({ at: z, event: name, arg }); if (hard && name !== 'hint' && name !== 'arch' && r() < 0.75) out.push({ at: z + ROW * (name === 'duck' ? 2 : 7), event: name, arg: arg === 'blue' ? undefined : 'blue' }); continue; }
     const flip = w.endsWith('~'), list = P[flip ? w.slice(0, -1) : w];
     for (const row of list ? parts(list) : [w]) lay(flip ? [...row].reverse().join('') : row);
   }
@@ -68,7 +71,7 @@ export function chart(hard) {
     starts.push(at);
     for (const e of q.list) list.push({ ...e, at: e.at + at });
     let side = i % 2 ? 1 : -1;
-    for (let z = at + 500, n = 0; z < at + q.length; z += 460 + r() * 520, n++, side = -side) shores.push({ at: z, kind: s.shore[Math.floor(r() * s.shore.length)], x: side * (380 + r() * 330) });
+    for (let z = at + (s.air ? 900 : 200), n = 0; z < at + q.length + (s.air ? 0 : 600); z += s.gap[0] + r() * s.gap[1], n++, side = -side) { const kind = s.shore[Math.floor(r() * s.shore.length)]; shores.push({ at: z, kind, x: side * (s.near[0] + r() * s.near[1] + (kind === 'whale' ? 60 : 0)) }); }
     at += q.length;
   });
   starts.push(at);

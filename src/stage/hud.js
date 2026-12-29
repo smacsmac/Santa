@@ -1,7 +1,7 @@
 // Hearts, sweets, friends and fuel, plus thumb controls on touch screens.
 import { drawText } from '../core/font.js';
 import { plate, bigText } from './draw.js';
-import { JUMP_PAD, ROLL_PAD, SABER_PAD, PAUSE_PAD } from '../core/input.js';
+import { JUMP_PAD, ROLL_PAD, SABER_PAD, SWAP_PAD, PAUSE_PAD } from '../core/input.js';
 import { css, mix } from '../core/pix.js';
 import { glow } from '../core/fx.js';
 import { tr } from '../core/lang.js';
@@ -87,7 +87,7 @@ export function drawPicker(g, S) {
   });
   g.drawImage(S.art.props.hilt, fanX - 6, FAN.y - 14 + Math.sin(k.t * 0.07) * 2);
   if (k.t < 20) return;
-  drawText(g, tr('CHOOSE YOUR COLOUR'), 320, 30, { size: 2, style: 'gold' });
+  drawText(g, tr(k.title), 320, 30, { size: 2, style: 'gold' });
   drawText(g, tr(SABERS[k.i][0]), 320, 292, { size: 2, style: 'white' });
   if (!k.done) { const s = Math.sin(k.t * 0.14) * 2; for (const d of [-1, 1]) { g.fillStyle = css(mix(c, 0xffffff, 0.5)); for (let i = 0; i < 8; i++) g.fillRect(Math.round(320 + d * (110 + s + i)), 300 - 8 + i, 1, 17 - i * 2); } drawText(g, S.how('pick'), 320, 326, { style: S.t % 60 < 42 ? 'steel' : 'dim' }); }
 }
@@ -113,6 +113,7 @@ export function drawThumbs(g, input, S) {
     for (let i = 0; i < 16; i++) g.fillRect(SABER_PAD.x - 6 + i, SABER_PAD.y + 6 - i, 3, 3);
     for (let i = 0; i < 5; i++) g.fillRect(SABER_PAD.x - 12 + i, SABER_PAD.y + 12 - i, 4, 4);
   }
+  if (input.choosy) swapButton(g);
   // The roll: an arrow chasing its tail
   const busy = S.p?.roll;
   ring(ROLL_PAD.x, ROLL_PAD.y, ROLL_PAD.r, busy ? 0.5 : 0.24, '#50c8ff'); ring(ROLL_PAD.x, ROLL_PAD.y, ROLL_PAD.r - 4, 0.12);
@@ -122,6 +123,14 @@ export function drawThumbs(g, input, S) {
   g.fillRect(PAUSE_PAD.x - 6, PAUSE_PAD.y - 6, 4, 13); g.fillRect(PAUSE_PAD.x + 2, PAUSE_PAD.y - 6, 4, 13);
   g.globalAlpha = 1;
 }
+/** Two arrows passing each other: somebody else's turn. */
+export function swapButton(g) {
+  const { x, y, r } = SWAP_PAD;
+  for (const [q, a, c] of [[r, 0.3, '#b060ff'], [r - 4, 0.12, '#ffffff']]) { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); }
+  g.globalAlpha = 0.9; g.fillStyle = '#ffffff';
+  for (const d of [-1, 1]) { g.fillRect(x - 8, y + d * 4 - 1, 16, 2); for (let i = 0; i < 4; i++) g.fillRect(x + d * (8 - i) - (d < 0 ? 0 : 1), y + d * 4 - i, 1, i * 2 + 1); }
+  g.globalAlpha = 1;
+}
 export const PAUSE_MENU = ['RESUME', 'LAST LANTERN', 'QUIT'];
 export const pauseRow = (i) => 150 + i * 30;
 export function drawPause(g, S) {
@@ -129,4 +138,5 @@ export function drawPause(g, S) {
   g.fillRect(0, 0, 640, 360);
   bigText(g, tr('PAUSE'), 320, 80, 'fire', 2);
   PAUSE_MENU.forEach((s, i) => drawText(g, tr(s), 320, pauseRow(i), { size: 2, style: S.choice !== i ? 'steel' : S.clock % 22 < 14 ? 'gold' : 'white' }));
+  if (S.game.input.choosy) drawText(g, S.how('swap'), 320, 268, { style: 'steel' });
 }

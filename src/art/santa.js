@@ -48,6 +48,7 @@ export function drawHero(look, pose, jet) {
     S(M().capsule(sx, sy, 4.4, ex, ey, 4.2).capsule(ex, ey, 4.2, wx, wy, 3.8), look.coat, { R: 5, ...opt });
     S(M().ellipse(wx + 4 * s, wy + 4 * c, 3.6), look.glove, { R: 4, bias: i ? -0.1 : 0.1 });
     S(M().stroke([[wx - 2.6 * c, wy + 2.6 * s], [wx + 2.6 * c, wy - 2.6 * s]], 2), look.trim, { R: 3, ...opt });
+    if (i && !o.guard) { const n = 1 / o.reach; look.shield?.(q, sx + (wx - sx) * n + 4 * s, sy + (wy - sy) * n + 4 * c, false); }
   };
   arm(1);
   if (jet) rocket(q, along(-16.6, -6), along(-18.6, 20), 7.6, look);
@@ -59,6 +60,7 @@ export function drawHero(look, pose, jet) {
   if (o.behind) arm(0); // big heads: a raised arm goes up behind them
   look.head(q, X, Y, { ...o, tilt: (o.tilt + o.lean * 0.35) * RAD }, 1);
   if (!o.behind) arm(0);
+  if (o.guard) { const l = limb(1); look.shield?.(q, l.wx, l.wy, true); }
   const n = limb(0);
   p.hand = [Math.round(n.wx + 4 * Math.sin(n.b)), Math.round(n.wy + 4 * Math.cos(n.b)), o.blade];
   p.tail = [...along(-17.2, -6.4).map(Math.round), o.lean];
@@ -103,6 +105,8 @@ export const POSES = {
   lift: [[34, 6, -52, 12], [74, 4, 0, 9], [118, 6, 56, 4], [156, 14, 108, -3]].map(([a, e, blade, lean]) => ({ lean, thigh: [38, -34], knee: [28, 16], arm: [a, -30], elbow: [e, 26], blade, hat: 0.2, face: 'open', reach: 1.3 })),
   raise: cycle(4, (a) => ({ lean: -3, thigh: [12, -12], knee: [8, 6], arm: [126, -30], elbow: [20, 30], blade: 84 + 2 * Math.sin(a), breath: Math.sin(a) * 0.6, hat: 0.3 + 0.1 * Math.sin(a), face: 'open', reach: 2.8, behind: true })),
   cheer: cycle(2, (a) => ({ arm: [228, 146], elbow: [-14, 8], thigh: [10, -12], knee: [8, 6], face: 'joy', hat: 0.15 * Math.cos(a), breath: Math.cos(a) * 1.2, reach: 2 })),
+  // Behind the shield: only for whoever has one
+  guard: cycle(2, (a) => ({ lean: 4, thigh: [34, -30], knee: [38, 14], arm: [-30, 78], elbow: [40, 14], blade: 150, guard: true, duck: 2, breath: Math.sin(a) * 0.4, hat: 0.05, reach: 1.1 })),
   down: [{ lean: -8, thigh: [84, 74], knee: [12, 20], arm: [-24, -34], elbow: [10, 8], face: 'ouch', hat: 0.3 }],
 };
 
@@ -130,21 +134,26 @@ export function drawRoll(look, a, jet) {
   return q.p;
 }
 
-/** All frames as { name: [canvas...], hands, tails: { name: [[x, y, angle]...] } }, with or without the jetpack. */
-export function heroFrames(look, jet, skip = []) {
-  const out = { hands: {}, tails: {} };
-  for (const [name, list] of Object.entries(POSES)) {
-    if ((!jet && ['jet', 'dash', 'cut', 'lift', 'raise'].includes(name)) || (jet && name === 'sit') || skip.includes(name)) continue;
-    const drawn = list.map((pose) => drawHero(look, pose, jet));
-    out.hands[name] = drawn.map((p) => p.hand);
-    out.tails[name] = drawn.map((p) => p.tail);
+/**
+ * All frames as { name: [canvas...], hands, tails: { name: [[x, y, angle]...] } }, with or without the jetpack.
+ * only: names of the poses wanted. With a `dye` the answer is two sets: the usual clothes, and the other ones.
+ */
+export function heroFrames(look, jet, only = null, dye = null) {
+  const out = { hands: {}, tails: {} }, twin = dye && { hands: out.hands, tails: out.tails };
+  const put = (name, drawn) => {
+    if (drawn[0].hand) { out.hands[name] = drawn.map((p) => p.hand); out.tails[name] = drawn.map((p) => p.tail); }
+    if (dye) twin[name] = drawn.map((p) => dye(p.clone()).canvas());
     out[name] = drawn.map((p) => p.canvas());
+  };
+  for (const [name, list] of Object.entries(POSES)) {
+    if (only ? !only.includes(name) : (!jet && ['jet', 'dash', 'cut', 'lift', 'raise'].includes(name)) || (jet && name === 'sit') || (name === 'guard' && !look.shield)) continue;
+    put(name, list.map((pose) => drawHero(look, pose, jet)));
   }
-  if (jet) { const drawn = cycle(4, (a) => drawRide(look, a)); out.hands.fly = drawn.map((p) => p.hand); out.tails.fly = drawn.map((p) => p.tail); out.fly = drawn.map((p) => p.canvas()); }
-  out.roll = cycle(8, (a) => drawRoll(look, a, jet).canvas());
-  return out;
+  if (jet) put('fly', cycle(4, (a) => drawRide(look, a)));
+  if (!only || only.includes('roll')) put('roll', cycle(8, (a) => drawRoll(look, a, jet)));
+  return dye ? [out, twin] : out;
 }
-export const santaFrames = (jet) => heroFrames(SUIT, jet);
+export const santaFrames = (jet, dye) => heroFrames(SUIT, jet, null, dye);
 
 /** Every flame the level needs: [size][lean step][flicker]. Leaning turns them; 0 blows straight down. */
 export const FLAMES = { sizes: [[14, 5], [26, 7.4], [38, 9.2], [50, 11]], step: 12, leans: 9 };
