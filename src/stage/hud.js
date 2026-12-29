@@ -23,9 +23,6 @@ function tank(g, S, h, x) {
   g.drawImage(S.art.props.cocoa[0], x + 3, 28);
   g.fillStyle = '#08041a'; g.fillRect(x + 30, 41, 106, 11);
   g.fillStyle = low ? '#701828' : '#2c2848'; g.fillRect(x + 32, 43, 102, 7);
-  // In the air the tank tires: what it can still hold gets shorter
-  const cap = turbo ? 1 : (h.cap ?? 100) / 100, end = Math.round(102 * cap);
-  if (end < 102) { for (let i = end; i < 102; i++) for (let j = 0; j < 7; j++) if ((i + j) % 4 < 2) { g.fillStyle = '#50406c'; g.fillRect(x + 32 + i, 43 + j, 1, 1); } g.fillStyle = '#a890d0'; g.fillRect(x + 32 + end, 42, 1, 9); }
   const w = Math.round(102 * f);
   g.fillStyle = low ? '#ff5040' : turbo ? ['#40d8f0', '#58f0a0', '#f8e050', '#ff80b0'][(t >> 2) & 3] : f >= 1 ? '#58c850' : '#f0a030'; g.fillRect(x + 32, 43, w, 7);
   g.fillStyle = low ? '#ffb0a0' : turbo ? '#ffffff' : f >= 1 ? '#c0f8a0' : '#ffe080'; g.fillRect(x + 32, 44, w, 2);
