@@ -82,7 +82,10 @@ export class Region {
     if (k === BANK) {
       g.fillStyle = 'rgba(120,150,210,0.16)'; g.fillRect(X, Y, T, T);
       if (this.at(x, y + 1) !== BANK && this.at(x, y + 1) !== VOID) g.drawImage(art.land.cliff[h % 3], X, Y);
-      else for (const [i, j, a, b, w, d] of [[-1, 0, 0, 0, 1, T], [1, 0, T - 1, 0, 1, T], [0, -1, 0, 0, T, 1]]) if (this.at(x + i, y + j) < BANK) for (let q = 0; q < 4; q++) { g.fillStyle = q ? `rgba(255,255,255,${0.7 - q * 0.18})` : '#90a8d4'; g.fillRect(X + a - i * q, Y + b - j * q, w, d); }
+      else for (const [i, j] of [[-1, 0], [1, 0], [0, -1]]) if (this.at(x + i, y + j) < BANK) for (let q = 0; q < T; q++) { // the rim of the ledge: a soft, uneven roll of snow
+        const at = (i ? y : x) * T + q, o = Math.round(2 + 1.3 * Math.sin(at * 0.31) + 1.1 * Math.sin(at * 0.83 + 1)), dot = (n, c) => { g.fillStyle = c; if (i) g.fillRect(i < 0 ? X + n : X + T - 1 - n, Y + q, 1, 1); else g.fillRect(X + q, Y + n, 1, 1); };
+        dot(o, 'rgba(120,140,205,0.5)'); dot(o + 1, 'rgba(255,255,255,0.75)'); dot(o + 2, 'rgba(255,255,255,0.4)'); if (at % 3) dot(Math.max(0, o - 1), 'rgba(120,140,205,0.2)');
+      }
       return;
     }
     this.lap(g, x, y, k, h);
