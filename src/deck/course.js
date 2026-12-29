@@ -37,7 +37,7 @@ const WORDS = {
  */
 export const SECTIONS = [
   { name: 'EVENING FALLS', tune: 'sail', hour: [0.05, 0.4], text: `
-    wait !hint:jump line floe rest arc !hint:guard !raider rest !hint:dive berg rest dip rest gift
+    wait !hint:jump line floe rest !hint:dive berg rest arc !hint:guard !raider rest dip rest gift
     mine !raider rest chest floe reef life berg !glider rest gulls rest zig !duck rest whale rest stars mine jellies` },
   { name: 'THE FLOATING PRISON', tune: 'boss', hour: [0.4, 0.68], text: 'rest line floe rest !raider berg rest gift mine rest !prison line', loop: ['floe', 'berg', 'mine', 'line', 'dip', 'arc', 'gift', 'reef', 'chest'] },
   { name: 'UNDER THE STARS', tune: 'night', hour: [0.7, 1], text: `

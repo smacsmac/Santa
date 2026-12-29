@@ -184,10 +184,10 @@ const PLANS = [
 export function captain(S) {
   const full = S.hard ? 26 : 18;
   return base({
-    kind: 'boss', name: 'CAPTAIN ICICLE', x: -140, slot: 128, full, left: full, shown: 100, clock: 0, turn: 0, queue: [], pose: 'walk', posed: 0, load: [0, 0],
+    kind: 'boss', name: 'CAPTAIN ICICLE', x: -140, slot: 134, full, left: full, shown: 100, clock: 0, turn: 0, queue: [], pose: 'walk', posed: 0, load: [0, 0],
     get hp() { return (100 * this.left) / this.full; },
     mid() { return this.aim ?? [this.x - 40, this.h + 96]; },
-    hand() { return [this.x - 78, this.h + 232]; },
+    hand() { return [this.x - 42, this.h + 178]; },
     gun(i) { return [this.x + SHIP.guns[i][0] - SHIP.bow, this.h + SHIP.wl - SHIP.guns[i][1]]; },
     struck(S2, power) {
       if (this.out) return;
@@ -209,7 +209,7 @@ export function captain(S) {
       for (const i of [0, 1]) if (this.load[i] > 0 && !--this.load[i]) this.fire(S2, i);
       if (this.away) { this.x -= 1.1; this.sink += 0.3; if (this.age % 8 === 0) { S2.puff(this.x - 40 - Math.random() * 120, 40 + Math.random() * 160, '#ffffff', 12); if (this.age % 24 === 0) S2.sound('crack'); } if (this.x < -140) this.gone = true; return; }
       this.x += (this.slot - this.x) * 0.02;
-      if (this.out || S2.script || S2.lost || this.x < 90) return;
+      if (this.out || S2.script || S2.lost || this.x < 118) return;
       for (const q of this.queue) q[0]--;
       while (this.queue[0]?.[0] <= 0) this.start(S2, this.queue.shift());
       if (this.queue.length || this.load[0] || this.load[1] || this.fling) { if (this.fling && !--this.fling) this.heave(S2); return; }
@@ -235,11 +235,11 @@ export function captain(S) {
       g.drawImage(prow[this.hp < 40 || this.out ? 1 : 0], -SHIP.bow, -SHIP.wl);
       const set = skipper[this.out ? 'dizzy' : this.pose] ?? skipper.walk, img = set[Math.floor(this.age / 9) % set.length];
       sprite(g, img, SHIP.deck[0] - SHIP.bow, SHIP.deck[1] - SHIP.wl + 8);
-      if (this.fling > 0 && this.what === 'giant') g.drawImage(S2.art.props.snowball, SHIP.deck[0] - SHIP.bow - 34, SHIP.deck[1] - SHIP.wl - 126, 34, 34);
+      if (this.fling > 0 && this.what === 'giant') g.drawImage(S2.art.props.snowball, SHIP.deck[0] - SHIP.bow + 23, SHIP.deck[1] - SHIP.wl - 61, 34, 34);
       for (const i of [0, 1]) if (this.load[i]) { const [u, v] = SHIP.guns[i], k = this.load[i]; glow(g, u - SHIP.bow + 4, v - SHIP.wl, 30, 0xff6030, 0.5 + 0.5 * Math.sin(k * 0.5)); if (k % 8 < 5) S2.bang(g, u - SHIP.bow - 14, v - SHIP.wl - 26); }
       if (this.flash > 0) { this.flash--; glow(g, -30, -100, 100, 0xffffff, 0.6); }
       g.restore();
-      if (this.fling > 12) S2.bang(g, this.x - 78, y - 268);
+      if (this.fling > 12) S2.bang(g, this.x + 2, y - 150);
     },
   });
 }

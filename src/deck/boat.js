@@ -43,6 +43,7 @@ export class Raft {
     if (this.boost > 0 && !--this.boost) S.sound('door');
     for (const k of ['inv', 'sore', 'ache', 'cheer']) if (this[k] > 0) this[k]--;
     this.dome = clamp(this.dome + (this.h < -4 || (down && this.h < 4) ? 0.12 : -0.08), 0, 1);
+    if (!this.inv) this.fresh = false; // no blinking while setting out
     this.lean += (clamp(this.h > 0 || this.h < -3 ? -this.vh * 0.045 : 0, -0.2, 0.2) - this.lean) * 0.16;
     // The jet leaves fire above the water and bubbles below
     const [x, y] = this.tail(S);
@@ -53,7 +54,7 @@ export class Raft {
   at(S) { const float = clamp(1 - Math.abs(this.h) / 24, 0, 1); return [Math.round(this.x + (this.sore ? Math.sin(this.sore * 0.9) * this.sore * 0.12 : 0)), Math.round(S.y(this.h + float * S.wave(BX) * 0.8) + (this.h < -20 ? Math.sin(S.t * 0.05) * 1.5 : 0))]; }
   tail(S) { const [x, y] = this.at(S); return [x + SIDE.tail[0] - SIDE.cx, y + SIDE.tail[1] - SIDE.wl]; }
   draw(g, S) {
-    if (this.inv && this.inv % 8 < 3 && !S.script) return;
+    if (this.inv && this.inv % 8 < 3 && !this.fresh && !S.script) return;
     const { art, t, heroes } = S, [x, y] = this.at(S), { side } = art, at = ([u, v]) => [u - SIDE.cx, v - SIDE.wl], hurt = this.sore > 6;
     g.save();
     g.translate(x, y);

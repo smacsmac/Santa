@@ -59,7 +59,7 @@ export class Deck extends Voyage {
     input.part(this.players > 1);
     this.game.sound.hush();
     this.music(SECTIONS[at].tune);
-    if (flip) { this.run('arrive'); this.script.next(); this.cam = 40 + (this.boat.h - 90) * 0.95; } else { this.boat.inv = 90; this.title(); }
+    if (flip) { this.run('arrive'); this.script.next(); this.cam = 40 + (this.boat.h - 90) * 0.95; } else { this.boat.inv = 90; this.boat.fresh = true; this.title(); }
   }
   title() { this.shout = { text: tr(SECTIONS[this.section].name), t: 0, long: true }; }
   chapter(n) { this.section = n; this.from = this.far; const { list, end } = lay(n, this.hard, this.far); this.items2 = list; this.end = end; this.over = false; }
