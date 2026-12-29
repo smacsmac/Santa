@@ -5,8 +5,8 @@ import { SANTA } from '../art/santa.js';
 import { sprite } from '../stage/draw.js';
 import { glow } from '../core/fx.js';
 import { tr } from '../core/lang.js';
-import { Ball, GX } from './guard.js';
-import { clamp } from './view.js';
+import { Ball, GX, urchin } from './guard.js';
+import { VW, clamp } from './view.js';
 
 const ease = (t) => 1 - (1 - clamp(t, 0, 1)) ** 3;
 /** Object.defineProperties keeps getters alive, which spreading would not. */
@@ -33,14 +33,14 @@ const crewman = (g, S, f, art, x, y) => {
 };
 /** hat: red throws one at a time, blue is tougher and throws two. */
 export function raider(S, { hat = 'raider' } = {}) {
-  const at = slot(S, [88, 34], false);
+  const at = slot(S, [190, 80], false);
   if (at === undefined) return null;
   return base({
     kind: 'raider', slot: at, hat, hp: hat === 'bluer' ? 2 : 1, wait: S.hard ? 26 : 44, left: hat === 'bluer' ? 6 : 5,
     hand() { return [this.x + 6, this.h + 66]; },
     update(S2) {
       this.age++;
-      this.h = S2.wave(this.x) + (this.slot < 60 ? 7 : 0);
+      this.h = S2.wave(this.x) + (this.slot < 120 ? 7 : 0);
       if (this.out) { this.out++; this.vh -= 0.17; this.lift = (this.lift ?? 0) + this.vh; this.spin -= 0.16; this.x -= 1.5; this.sink += 0.55; if (this.lift < -60 && !this.wet) { this.wet = true; S2.spray(this.x, 12); } if (this.out > 120) this.gone = true; return; }
       if (this.away) { this.x -= 2.2; if (this.x < -110) this.gone = true; return; }
       this.x = -90 + (this.slot + 90) * ease(++this.t / 80) + Math.sin(this.age * 0.03) * 5;
@@ -48,11 +48,11 @@ export function raider(S, { hat = 'raider' } = {}) {
       if (this.throwing > 0) { this.shot(S2); return; }
       if (--this.wait > 0) return;
       if (S2.boat.h < -60) { this.wait = 12; return; } // nobody to throw at
-      this.throwing = S2.hard ? 40 : 52; S2.sound('honk');
+      this.throwing = S2.hard ? 40 : 52; this.ammo = S2.ammo(); S2.sound('honk');
     },
     shot(S2) {
       const n = --this.throwing, pair = this.hat === 'bluer' || (S2.hard && this.left % 3 === 0);
-      if (n === 12) this.toss(S2, { arc: this.left % 2 ? 18 : 58 });
+      if (n === 12) { this.toss(S2, this.ammo === 'spike' ? { kind: 'spike', arc: 20 } : { arc: this.left % 2 ? 18 : 58 }); this.ammo = null; }
       if (n > 0) return;
       if (pair && !this.again) { this.again = true; this.throwing = S2.hard ? 20 : 34; return; }
       this.again = false;
@@ -72,12 +72,12 @@ export function raider(S, { hat = 'raider' } = {}) {
 function badge(g, S, f, x, y) {
   if (f.flash > 0) { f.flash--; glow(g, x, y + 50, 40, 0xffffff, 0.7); }
   if (f.out) return;
-  if (f.throwing > 12) S.bang(g, x, y);
+  if (f.throwing > 12) { if (f.ammo === 'spike') urchin(g, S, x + 6, y + 10); else S.bang(g, x, y); }
   if (f.hp > 1 && f.hp < 9) for (let i = 0; i < f.hp; i++) { g.fillStyle = '#08041a'; g.fillRect(Math.round(x - f.hp * 4 + i * 8), Math.round(y + 10), 7, 5); g.fillStyle = '#ff5060'; g.fillRect(Math.round(x - f.hp * 4 + i * 8) + 1, Math.round(y + 11), 5, 3); }
 }
 /** Hovers high above the wake and throws downwards. */
 export function glider(S) {
-  const at = slot(S, [70, 128], true);
+  const at = slot(S, [90, 205], true);
   if (at === undefined) return null;
   return base({
     kind: 'glider', air: true, slot: at, wait: S.hard ? 30 : 50, left: 4, h: 190,
@@ -85,7 +85,7 @@ export function glider(S) {
     update(S2) {
       this.age++;
       if (this.out) { this.out++; this.vh -= 0.15; this.h += this.vh; this.spin -= 0.2; this.x -= 1.6; if (this.h < -20) { this.gone = true; S2.spray(this.x, 14); S2.sound('splash'); } return; }
-      this.h = (this.slot > 100 ? 178 : 146) + Math.sin(this.age * 0.05) * 9 + clamp(S2.boat.h, 0, 160) * 0.6;
+      this.h = (this.slot > 140 ? 184 : 150) + Math.sin(this.age * 0.05) * 9 + clamp(S2.boat.h, 0, 160) * 0.6;
       if (this.away) { this.x -= 2.6; this.h += 20; if (this.x < -90) this.gone = true; return; }
       this.x = -80 + (this.slot + 80) * ease(++this.t / 80) + Math.sin(this.age * 0.021) * 12;
       if (this.t < 80 || S2.script || S2.lost) return;
@@ -103,7 +103,7 @@ export function glider(S) {
 /** Straight at the stern on an inflatable duck: knock it away, or jump over it. */
 export function duck(S) {
   return base({
-    kind: 'duck', x: -80, speed: S.hard ? 3.1 : 2.1,
+    kind: 'duck', x: -80, speed: S.hard ? 3.5 : 2.5,
     update(S2) {
       this.age++;
       this.h = S2.wave(this.x);
@@ -111,7 +111,7 @@ export function duck(S) {
       if (this.out) { this.out++; this.vh -= 0.16; this.lift = (this.lift ?? 0) + this.vh; this.spin -= 0.24; this.x -= 3; if (this.lift < 0 && this.out > 8) { this.gone = true; S2.spray(this.x, 16); S2.sound('splash'); } return; }
       this.x += this.speed;
       if (S2.t % 5 === 0) S2.bit(this.x - 40, 2, { vx: -1.5, vh: 1.4, r: 3, life: 18 });
-      if (this.x > 720) { this.gone = true; return; }
+      if (this.x > VW + 80) { this.gone = true; return; }
       const b = S2.boat, hull = this.x > GX - 58 && this.x < GX + 220;
       if (!hull || this.past) return;
       if (b.h > 26) { if (b.vh < 0 && b.h < 74) { b.vh = 4; b.hop = 0; S2.sound('boing'); S2.pop('BOING!'); this.struck(S2, 9); } return; }
@@ -151,13 +151,13 @@ export function prison(S) {
       if (this.shook) this.shook--;
       if (this.glee) this.glee--;
       if (this.away) { this.x -= 1.8; this.sink += 0.35; if (this.x < -200) this.gone = true; return; }
-      this.x += (78 - this.x) * 0.024;
-      if (this.out || S2.script || S2.lost || this.x < 60) return;
+      this.x += (124 - this.x) * 0.024;
+      if (this.out || S2.script || S2.lost || this.x < 104) return;
       if (this.throwing > 0) { this.shot(S2); return; }
-      if (--this.wait <= 0 && S2.boat.h > -60) { this.throwing = S2.hard ? 38 : 50; this.n = (this.n ?? 0) + 1; S2.sound('honk'); }
+      if (--this.wait <= 0 && S2.boat.h > -60) { this.throwing = S2.hard ? 38 : 50; this.n = (this.n ?? 0) + 1; this.ammo = S2.ammo(); S2.sound('honk'); }
     },
     shot(S2) {
-      if (--this.throwing === 12) this.toss(S2, { arc: this.n % 3 === 0 ? 60 : 14, kind: this.n % 4 === 3 ? 'coal' : 'snow', fast: this.n % 4 === 3 ? 1.2 : 1 });
+      if (--this.throwing === 12) { this.toss(S2, this.ammo === 'spike' ? { kind: 'spike', arc: 20 } : { arc: this.n % 3 === 0 ? 60 : 14, kind: this.n % 4 === 3 ? 'coal' : 'snow', fast: this.n % 4 === 3 ? 1.2 : 1 }); this.ammo = null; }
       if (this.throwing > 0) return;
       if (S2.hard && this.n % 2 === 0 && !this.again) { this.again = true; this.throwing = 20; return; }
       this.again = false;
@@ -170,21 +170,21 @@ export function prison(S) {
       g.drawImage(jail[open ? 2 : 1], dx, dy);
       if (!open) { const n = Math.min(3, Math.round(((this.full - this.hp) / this.full) * 3.4)); g.drawImage(lock[n], dx + JAIL.lock[0] - 26, dy + JAIL.lock[1] - 20); if (S2.t % 60 < 30) glow(g, dx + JAIL.lock[0] - 6, dy + JAIL.lock[1], 24, 0xffe080, 0.4); }
       if (this.flash > 0) { this.flash--; glow(g, dx + JAIL.lock[0], dy + JAIL.lock[1], 46, 0xffffff, 0.8); }
-      if (!open) { crewman(g, S2, this, 'bluer', dx + JAIL.jailer[0] + 2, dy + JAIL.jailer[1]); if (this.throwing > 12) S2.bang(g, dx + JAIL.jailer[0] + 4, dy + JAIL.jailer[1] - 78); }
+      if (!open) { crewman(g, S2, this, 'bluer', dx + JAIL.jailer[0] + 2, dy + JAIL.jailer[1]); if (this.throwing > 12) { const u = dx + JAIL.jailer[0] + 4, v = dy + JAIL.jailer[1] - 78; if (this.ammo === 'spike') urchin(g, S2, u, v + 4); else S2.bang(g, u, v); } }
     },
   });
 }
 // What the Captain has up his sleeve. [delay, where from ('high' and 'low' guns, or his own hand), what]
 const PLANS = [
-  [[[0, 'low']], [[0, 'high']], [[0, 'hand', 'snow']], [[0, 'low'], [50, 'high']]],
-  [[[0, 'high'], [34, 'low']], [[0, 'hand', 'snow'], [40, 'low']], [[0, 'low'], [34, 'low']], 'duck', [[0, 'hand', 'giant']]],
-  [[[0, 'high'], [30, 'low'], [60, 'high']], [[0, 'hand', 'giant'], [64, 'low']], 'duck', [[0, 'low'], [30, 'high'], [60, 'hand', 'snow']], [[0, 'high'], [26, 'high']]],
+  [[[0, 'low']], [[0, 'hand', 'spike']], [[0, 'high']], [[0, 'hand', 'snow']], [[0, 'low'], [50, 'high']]],
+  [[[0, 'high'], [34, 'low']], [[0, 'hand', 'spike'], [40, 'low']], [[0, 'hand', 'giant']], 'duck', [[0, 'hand', 'spike']], [[0, 'low'], [34, 'low']]],
+  [[[0, 'high'], [30, 'hand', 'spike']], [[0, 'hand', 'giant'], [64, 'low']], 'duck', [[0, 'low'], [30, 'high'], [60, 'hand', 'spike']], [[0, 'high'], [26, 'high']], [[0, 'hand', 'spike'], [50, 'high']]],
 ];
 /** Captain Icicle's ship, close behind, for the last time tonight. */
 export function captain(S) {
   const full = S.hard ? 26 : 18;
   return base({
-    kind: 'boss', name: 'CAPTAIN ICICLE', x: -140, slot: 134, full, left: full, shown: 100, clock: 0, turn: 0, queue: [], pose: 'walk', posed: 0, load: [0, 0],
+    kind: 'boss', name: 'CAPTAIN ICICLE', x: -150, slot: 204, full, left: full, shown: 100, clock: 0, turn: 0, queue: [], pose: 'walk', posed: 0, load: [0, 0],
     get hp() { return (100 * this.left) / this.full; },
     mid() { return this.aim ?? [this.x - 40, this.h + 96]; },
     hand() { return [this.x - 42, this.h + 178]; },
@@ -209,7 +209,7 @@ export function captain(S) {
       for (const i of [0, 1]) if (this.load[i] > 0 && !--this.load[i]) this.fire(S2, i);
       if (this.away) { this.x -= 1.1; this.sink += 0.3; if (this.age % 8 === 0) { S2.puff(this.x - 40 - Math.random() * 120, 40 + Math.random() * 160, '#ffffff', 12); if (this.age % 24 === 0) S2.sound('crack'); } if (this.x < -140) this.gone = true; return; }
       this.x += (this.slot - this.x) * 0.02;
-      if (this.out || S2.script || S2.lost || this.x < 118) return;
+      if (this.out || S2.script || S2.lost || this.x < 184) return;
       for (const q of this.queue) q[0]--;
       while (this.queue[0]?.[0] <= 0) this.start(S2, this.queue.shift());
       if (this.queue.length || this.load[0] || this.load[1] || this.fling) { if (this.fling && !--this.fling) this.heave(S2); return; }
@@ -220,11 +220,11 @@ export function captain(S) {
       this.queue = plan.map(([d, ...rest]) => [d * (S2.hard ? 0.72 : 1), ...rest]);
     },
     start(S2, [, from, what]) {
-      if (from === 'hand') { this.fling = S2.hard ? 34 : 46; this.what = what; this.act('throw', this.fling + 14); S2.sound('laugh2'); return; }
+      if (from === 'hand') { this.fling = S2.hard ? 34 : 46; this.what = what; if (what === 'spike') S2.tell('hop'); this.act('throw', this.fling + 14); S2.sound('laugh2'); return; }
       this.load[from === 'high' ? 0 : 1] = S2.hard ? 36 : 50; S2.sound('alert');
     },
     fire(S2, i) { if (this.out) return; const [x, h] = this.gun(i); S2.sound('launch'); S2.shake(3); S2.puff(x + 10, h, '#d8d0e8', 12); S2.balls.push(new Ball(S2, this.mark(i), { x: x + 8, h, kind: 'coal', arc: i ? 22 : -6 })); },
-    heave(S2) { if (this.out) return; const [x, h] = this.hand(); S2.sound('throw'); S2.balls.push(new Ball(S2, this.mark(2), { x, h, kind: this.what, arc: this.what === 'giant' ? 20 : 34 })); },
+    heave(S2) { if (this.out) return; const [x, h] = this.hand(); S2.sound('throw'); S2.balls.push(new Ball(S2, this.mark(2), { x, h, kind: this.what, arc: this.what === 'snow' ? 34 : 20 })); },
     /** A returned ball goes back into the very gun it came from. */
     mark(i) { const me = this; return { get out() { return me.out; }, get gone() { return me.gone; }, mid() { return i < 2 ? me.gun(i) : [me.x - 82, me.h + 180]; }, struck: (S2, power) => me.struck(S2, power) }; },
     draw(g, S2) {
@@ -236,10 +236,11 @@ export function captain(S) {
       const set = skipper[this.out ? 'dizzy' : this.pose] ?? skipper.walk, img = set[Math.floor(this.age / 9) % set.length];
       sprite(g, img, SHIP.deck[0] - SHIP.bow, SHIP.deck[1] - SHIP.wl + 8);
       if (this.fling > 0 && this.what === 'giant') g.drawImage(S2.art.props.snowball, SHIP.deck[0] - SHIP.bow + 23, SHIP.deck[1] - SHIP.wl - 61, 34, 34);
+      if (this.fling > 0 && this.what === 'spike') urchin(g, S2, SHIP.deck[0] - SHIP.bow + 40, SHIP.deck[1] - SHIP.wl - 44);
       for (const i of [0, 1]) if (this.load[i]) { const [u, v] = SHIP.guns[i], k = this.load[i]; glow(g, u - SHIP.bow + 4, v - SHIP.wl, 30, 0xff6030, 0.5 + 0.5 * Math.sin(k * 0.5)); if (k % 8 < 5) S2.bang(g, u - SHIP.bow - 14, v - SHIP.wl - 26); }
       if (this.flash > 0) { this.flash--; glow(g, -30, -100, 100, 0xffffff, 0.6); }
       g.restore();
-      if (this.fling > 12) S2.bang(g, this.x + 2, y - 150);
+      if (this.fling > 12 && this.what !== 'spike') S2.bang(g, this.x + 2, y - 150);
     },
   });
 }

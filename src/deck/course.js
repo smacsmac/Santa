@@ -10,13 +10,13 @@ const hill = (a, b) => (u) => a + (b - a) * Math.sin(Math.PI * u);
 const WORDS = {
   rest: () => 170, wait: () => 420,
   line: (o, x) => { row(o, x, 6, 42, () => 40); return 300; },
-  arc: (o, x) => { row(o, x, 8, 34, hill(70, 158)); return 330; },
+  arc: (o, x) => { row(o, x, 9, 38, hill(74, 160)); return 400; },
   dip: (o, x) => { row(o, x, 8, 36, hill(-24, -104)); return 360; },
-  floe: (o, x) => { o(put('floe', x + 130, { up: 1 })); row(o, x + 20, 7, 36, hill(80, 160)); return 360; },
-  berg: (o, x) => { o(put('berg', x + 130, { up: -1 })); row(o, x + 50, 5, 40, () => -104); return 400; },
+  floe: (o, x) => { o(put('floe', x + 160, { up: 1 })); row(o, x + 30, 8, 38, hill(84, 156)); return 420; },
+  berg: (o, x) => { o(put('berg', x + 170, { up: -1 })); row(o, x + 90, 5, 40, () => -104); return 440; },
   bergs: (o, x) => { o(put('berg', x + 130, { up: -1 })); o(put('berg', x + 268, {})); row(o, x + 40, 9, 40, () => -108); return 540; },
-  mine: (o, x) => { o(put('mine', x + 110, { h: 2, up: 1 })); row(o, x + 20, 6, 36, hill(84, 150)); return 330; },
-  mines: (o, x) => { o(put('mine', x + 110, { h: 2, up: 1 })); o(put('mine', x + 460, { h: 2, up: 1 })); row(o, x + 230, 4, 36, () => 40); return 680; },
+  mine: (o, x) => { o(put('mine', x + 130, { h: 2, up: 1 })); row(o, x + 30, 6, 38, hill(84, 150)); return 370; },
+  mines: (o, x) => { o(put('mine', x + 130, { h: 2, up: 1 })); o(put('mine', x + 580, { h: 2, up: 1 })); row(o, x + 310, 4, 36, () => 40); return 820; },
   reef: (o, x) => { o(put('coral', x + 100)); o(put('coral', x + 290)); row(o, x + 40, 8, 44, () => 40); return 480; },
   gulls: (o, x) => { o(put('gull', x + 120, { h: 124 })); o(put('gull', x + 300, { h: 132 })); row(o, x + 20, 9, 40, () => 36); return 470; },
   gull: (o, x) => { o(put('gull', x + 80, { h: 128 })); return 220; },
@@ -26,10 +26,10 @@ const WORDS = {
   whale: (o, x) => { o(put('whale', x + 130)); for (let i = 0; i < 13; i++) { const u = i / 12; o(put(i === 6 ? 'star' : 'mint', x + 210 + i * 27, { h: 90 + 226 * 4 * u * (1 - u) * 0.98 })); } return 760; },
   stars: (o, x) => { for (let i = 0; i < 3; i++) o(put(i === 1 ? 'star' : 'treat', x + 60 + i * 70, { h: i === 1 ? 176 : 142 })); return 330; },
   cocoa: (o, x) => { o(put('cocoa', x + 40)); row(o, x + 140, 12, 46, (u) => 40 + 30 * Math.sin(u * 9)); return 820; },
-  gift: (o, x) => { o(put('gift', x + 80, { h: 138 })); return 220; },
+  gift: (o, x) => { o(put('gift', x + 100, { h: 138 })); return 380; },
   life: (o, x) => { o(put('heart', x + 60, { h: 40 })); return 180; },
-  zig: (o, x) => { o(put('floe', x + 120, { up: 1 })); row(o, x + 30, 6, 36, hill(80, 156)); o(put('berg', x + 520, { up: -1 })); row(o, x + 430, 5, 40, () => -104); return 780; },
-  zag: (o, x) => { o(put('berg', x + 120, { up: -1 })); row(o, x + 40, 5, 40, () => -104); o(put('mine', x + 530, { h: 2, up: 1 })); row(o, x + 440, 6, 36, hill(84, 150)); return 760; },
+  zig: (o, x) => { o(put('floe', x + 150, { up: 1 })); row(o, x + 40, 7, 38, hill(84, 156)); o(put('berg', x + 640, { up: -1 })); row(o, x + 560, 5, 40, () => -104); return 910; },
+  zag: (o, x) => { o(put('berg', x + 160, { up: -1 })); row(o, x + 80, 5, 40, () => -104); o(put('mine', x + 640, { h: 2, up: 1 })); row(o, x + 540, 6, 38, hill(84, 150)); return 880; },
   sink: (o, x) => { o(put('mine', x + 90, { h: -96 })); o(put('mine', x + 300, { h: -70 })); row(o, x + 20, 9, 42, () => 40); return 470; },
 };
 /**
@@ -48,7 +48,7 @@ export const SECTIONS = [
 /** Lay out one section from `at` on: { list: things and events in order, end }. The hard way is tighter and has more in it. */
 export function lay(n, hard, at = 0) {
   const s = SECTIONS[n], list = [], r = rng(40 + n + (hard ? 9 : 0)), k = hard ? 1.16 : 1;
-  let x = at + 520;
+  let x = at + 620;
   for (const word of s.text.trim().split(/\s+/)) {
     if (word[0] === '!') { const [event, arg] = word.slice(1).split(':'); list.push({ at: x, event, arg }); continue; }
     x += scene(list, word, x, k, hard, r);

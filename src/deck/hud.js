@@ -11,7 +11,7 @@ import { RUSH } from '../voyage/boat.js';
 import { HEROES } from '../stage/heroes.js';
 
 const bar = (g, x, y, w, k, c) => { g.fillStyle = '#08041a'; g.fillRect(x - 2, y - 2, w + 4, 11); g.fillStyle = '#2c2848'; g.fillRect(x, y, w, 7); const n = Math.round(w * Math.max(0, Math.min(1, k))); g.fillStyle = c; g.fillRect(x, y, n, 7); g.fillStyle = '#ffffff'; g.fillRect(x, y + 1, n, 2); };
-export const DUEL_PAD = { x: 54, y: 304, r: 32 };
+export const DUEL_PAD = { x: 54, y: 304, r: 32 }, HOP_PAD = { x: 128, y: 326, r: 26 };
 export function drawDeckHud(g, S) {
   const { t, boat: b, guard } = S, { props } = S.art, touch = S.game.input.device === 'touch' ? 34 : 0;
   plate(g, 3, 3, 14 + S.full * 20 + 58, 26, 0.5);
@@ -48,6 +48,7 @@ export function drawDeckThumbs(g, S) {
   ring(ROLL_PAD, S.boat.sub ? 0.5 : 0.24, '#50c8ff'); arrow(ROLL_PAD, -1);
   ring(DUEL_PAD, S.guard.swing ? 0.5 : 0.24, '#50f080');
   for (let i = 0; i < 20; i++) g.fillRect(DUEL_PAD.x - 7 + i, DUEL_PAD.y + 7 - i, 4, 4); for (let i = 0; i < 6; i++) g.fillRect(DUEL_PAD.x - 15 + i, DUEL_PAD.y + 15 - i, 4, 4);
+  if (S.players > 1) { ring(HOP_PAD, S.guard.up ? 0.5 : 0.26, '#c070ff'); arrow(HOP_PAD, 1); }
   if (input.choosy) swapButton(g);
   g.fillStyle = '#ffffff'; g.globalAlpha = 0.9; g.fillRect(PAUSE_PAD.x - 6, PAUSE_PAD.y - 6, 4, 13); g.fillRect(PAUSE_PAD.x + 2, PAUSE_PAD.y - 6, 4, 13); g.globalAlpha = 1;
 }

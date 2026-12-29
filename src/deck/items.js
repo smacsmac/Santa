@@ -3,12 +3,12 @@ import { stamp } from '../voyage/stamp.js';
 import { glow } from '../core/fx.js';
 import { LINES } from '../art/deep.js';
 import { BODY } from './boat.js';
-import { BX, FLOOR, clamp, pick } from './view.js';
+import { BX, VW, FLOOR, clamp, pick } from './view.js';
 
 // solid: [half its width, bottom, top] - bump into the front and it hurts, slide over or under it and it does not
 // sting: radius - never touch these. sweet: radius - always do.
 const KINDS = {
-  floe: { solid: [50, -14, 32] }, berg: { solid: [62, -26, 140] }, coral: { solid: [58, FLOOR, -40] },
+  floe: { solid: [46, -14, 30] }, berg: { solid: [62, -26, 140] }, coral: { solid: [58, FLOOR, -40] },
   mine: { sting: 17 }, jelly: { sting: 18 }, gull: { sting: 16 },
   mint: { sweet: 12 }, treat: { sweet: 16 }, star: { sweet: 20 }, gift: { sweet: 24 }, heart: { sweet: 18 }, cocoa: { sweet: 26 }, chest: { sweet: 30 },
   whale: {}, pole: {},
@@ -56,17 +56,17 @@ function take(S) {
 }
 function draw(g, S) {
   const { art, t } = S, D = art.deep, { x } = this, y = S.y(this.y ?? this.h), put2 = (img, dy, k = 1) => stamp(g, img, x, y + dy, k);
-  if (x === undefined || x > 760) return;
+  if (x === undefined || x > VW + 120) return;
   if (this.broken) return;
   switch (this.name) {
     case 'berg': { const img = D.berg[this.i % 2]; g.drawImage(img, Math.round(x - 75), Math.round(S.y(S.wave(x) * 0.4) - LINES.berg)); break; }
     case 'floe': { const img = D.floe[this.i % 3]; g.drawImage(img, Math.round(x - img.width / 2), Math.round(S.y(S.wave(x) * 0.7) - LINES.floe)); break; }
     case 'coral': { const img = D.coral[this.i % 3]; g.drawImage(img, Math.round(x - img.width / 2), Math.round(S.y(FLOOR - 8) - 190)); break; }
-    case 'mine': { if (this.h < -20) { g.fillStyle = '#283058'; for (let v = 24; y + v < S.y(FLOOR); v += 7) g.fillRect(Math.round(x + Math.sin(v * 0.05 + t * 0.03) * 3) - 1, Math.round(y + v), 3, 5); } const img = D.mine[Math.floor(t / 14) % 2]; stamp(g, img, x, y, 0.78, 0.5, 0.5); break; }
+    case 'mine': { if (this.h < -20) { g.fillStyle = '#283058'; for (let v = 24; y + v < S.y(FLOOR); v += 7) g.fillRect(Math.round(x + Math.sin(v * 0.05 + t * 0.03) * 3) - 1, Math.round(y + v), 3, 5); } const img = D.mine[Math.floor(t / 14) % 2]; stamp(g, img, x, y, 0.84, 0.5, 0.5); break; }
     case 'jelly': { glow(g, x, y, 44, this.i % 2 ? 0x50a8f0 : 0xf070c0, 0.5); const img = D.jelly[this.i % 2][Math.floor(t / 8 + this.i) % 6]; g.drawImage(img, Math.round(x - 30), Math.round(y - 28)); break; }
     case 'gull': g.drawImage(D.gull[Math.floor(this.t / 5) % 6], Math.round(x - 46), Math.round(y - 36)); break;
-    case 'mint': { const img = art.mint[Math.floor(t / 7 + this.i) % 6]; stamp(g, img, x, y, 0.62, 0.5, 0.5); break; }
-    case 'treat': stamp(g, art.treat[this.i % art.treat.length], x, y + Math.sin(t * 0.06 + this.i) * 3, 0.8, 0.5, 0.5); break;
+    case 'mint': { const img = art.mint[Math.floor(t / 7 + this.i) % 6]; stamp(g, img, x, y, 0.8, 0.5, 0.5); break; }
+    case 'treat': stamp(g, art.treat[this.i % art.treat.length], x, y + Math.sin(t * 0.06 + this.i) * 3, 0.95, 0.5, 0.5); break;
     case 'star': glow(g, x, y, 40, 0xffe080, 0.6 + 0.3 * Math.sin(t * 0.1)); g.drawImage(D.star[Math.floor(t / 8) % 4], Math.round(x - 24), Math.round(y - 24)); break;
     case 'gift': put2(D.gift[this.i % 3], 62 + Math.sin(t * 0.05) * 4, 0.86); break;
     case 'heart': stamp(g, art.heart[0], x, y + Math.sin(t * 0.08) * 3, 0.8, 0.5, 0.5); break;
@@ -79,8 +79,14 @@ function draw(g, S) {
 /** A little help for new captains: which way round this one? */
 export function arrows(g, S) {
   for (const q of S.items) {
-    if (!q.up || q.broken || q.side || q.x === undefined || q.x > 650 || q.x < BX + 30) continue;
-    const d = q.up, x = Math.round(clamp(q.x - (d < 0 ? 78 : 0), 30, 616)), y = Math.round(S.y(d < 0 ? -8 : 74) + Math.sin(S.t * 0.16) * 4 * -d), on = S.t % 30 < 20;
-    for (const [w, c] of [[13, '#08041a'], [11, on ? '#ffd840' : '#ffffff']]) { g.fillStyle = c; for (let i = 0; i < w; i++) g.fillRect(x - i, y - d * (w - i) + (d > 0 ? 0 : 0), i * 2 + 1, 1); g.fillRect(x - Math.round(w * 0.4), d > 0 ? y : y - w + 2, Math.round(w * 0.8) + 1, w - 2); }
+    if (!q.up || q.broken || q.side || q.x === undefined || q.x > BX + 420 || q.x < BX + 30) continue;
+    arrow(g, S, q.x - (q.up < 0 ? 78 : 0), S.y(q.up < 0 ? -8 : 78), q.up);
   }
+  // A spiky one on its way: nothing for a sabre
+  for (const b of S.balls) if (b.kind === 'spike' && b.state === 'in') arrow(g, S, b.x, S.y(b.h + 30), 1);
+}
+/** d: 1 for up, -1 for down. */
+function arrow(g, S, x, y, d) {
+  x = Math.round(clamp(x, 30, VW - 24)); y = Math.round(y + Math.sin(S.t * 0.16) * 4 * -d);
+  for (const [w, c] of [[18, '#08041a'], [15, S.t % 30 < 20 ? '#ffd840' : '#ffffff']]) { g.fillStyle = c; for (let i = 0; i < w; i++) g.fillRect(x - i, y - d * (w - i), i * 2 + 1, 1); g.fillRect(x - Math.round(w * 0.4), d > 0 ? y : y - w + 2, Math.round(w * 0.8) + 1, w - 2); }
 }

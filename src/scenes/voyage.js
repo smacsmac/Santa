@@ -298,8 +298,8 @@ export class Voyage {
   spot(g, x, y, w, a) { spot(g, x, y, Math.max(6, Math.round(w / 3) * 3), a); }
   chevron(g, x, y, w, c) { g.fillStyle = c; const n = Math.max(2, Math.round(w)); for (let i = 0; i < n; i++) { const h = Math.max(1, Math.round(w * 0.16)); g.fillRect(Math.round(x - i), Math.round(y - (n - i) * 0.42), 1, h); g.fillRect(Math.round(x + i), Math.round(y - (n - i) * 0.42), 1, h); } }
   /** A red button of a warning. */
-  bang(g, x, y, k = 1) {
-    x = Math.round(clamp(x, 16, 624)); y = Math.round(y - Math.abs(Math.sin(this.t * 0.22)) * 4 * k);
+  bang(g, x, y, k = 1, w = 640) {
+    x = Math.round(clamp(x, 16, w - 16)); y = Math.round(y - Math.abs(Math.sin(this.t * 0.22)) * 4 * k);
     for (const [r, c] of [[10, '#08041a'], [9, '#ffffff'], [7.5, '#f02840']]) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r * k, 0, 7); g.fill(); }
     g.fillStyle = '#ffffff'; g.fillRect(x - k, y - 5 * k, 2 * k, 6 * k); g.fillRect(x - k, y + 3 * k, 2 * k, 2 * k);
   }

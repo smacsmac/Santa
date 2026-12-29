@@ -11,7 +11,7 @@ import { drawMessages, drawPause } from '../stage/hud.js';
 import { drawTally } from '../voyage/hud.js';
 import { partner, owned, base, KINDS } from '../stage/heroes.js';
 import { SANTA } from '../art/santa.js';
-import { WL, BX, clamp } from '../deck/view.js';
+import { VW, VH, NEAR, WL, BX, clamp, lerp } from '../deck/view.js';
 import { Night } from '../deck/night.js';
 import { Raft } from '../deck/boat.js';
 import { Guard, GX } from '../deck/guard.js';
@@ -19,7 +19,7 @@ import { raider, glider, duck, prison, captain } from '../deck/foes.js';
 import { put, arrows } from '../deck/items.js';
 import { lay, scene, SECTIONS } from '../deck/course.js';
 import { TALE } from '../deck/tale.js';
-import { drawDeckHud, drawDeckThumbs } from '../deck/hud.js';
+import { drawDeckHud, drawDeckThumbs, HOP_PAD } from '../deck/hud.js';
 
 export const FIRST = 4; // saved journeys count on from the four gates of the first half
 
@@ -31,7 +31,7 @@ export class Deck extends Voyage {
       const heroes = [...party.heroes];
       if (heroes.length < 2) heroes.push(partner(heroes[0]));
       const from = resume ?? { sweets: 0, time: 0, tally: {} };
-      Object.assign(this, { heroes, players: party.players, hard: !!party.hard, sweets: from.sweets, time: from.time, tally: { pirate: 0, gift: 0, back: 0, ...from.tally }, told: new Set() });
+      Object.assign(this, { heroes, players: party.players, hard: !!party.hard, sweets: from.sweets, time: from.time, tally: { pirate: 0, gift: 0, back: 0, hop: 0, ...from.tally }, told: new Set() });
       if (resume && !flip) at = clamp(resume.at - FIRST, 0, 3);
     }
     this.pending = { at, again: again || !!resume, flip };
@@ -46,7 +46,7 @@ export class Deck extends Voyage {
     this.night ??= new Night();
     Object.assign(this, {
       art: this.game.levelArt.art, ready: true, t: 0, section: at, far: 0, items: [], foes: [], balls: [], bits: [], bubbles: [], pops: [], hints: [], falling: [], fx: new Particles(),
-      script: null, bubble: null, card: null, shout: null, boss: null, bossOn: false, lost: 0, flash: 0, dark: 0, next: false, held: {}, idle: 0, quiet: 0, heave: 0, cam: 0, tilt: 0, whip: 0, look: 0, aurora: at === 3 ? 0.8 : 0, drift: false, wish: false, leaper: null, over: false, thumb: null,
+      script: null, bubble: null, card: null, shout: null, boss: null, bossOn: false, lost: 0, flash: 0, dark: 0, next: false, held: {}, idle: 0, quiet: 0, heave: 0, cam: 0, tilt: 0, whip: 0, look: 0, aurora: at === 3 ? 0.8 : 0, drift: false, wish: false, leaper: null, over: false, thumb: null, pitched: 0, spiked: false,
     });
     this.aboard = at > 1 || saved().knight; // the third sailor, once there is one
     this.guard = new Guard();
@@ -59,7 +59,7 @@ export class Deck extends Voyage {
     input.part(this.players > 1);
     this.game.sound.hush();
     this.music(SECTIONS[at].tune);
-    if (flip) { this.run('arrive'); this.script.next(); this.cam = 40 + (this.boat.h - 90) * 0.95; } else { this.boat.inv = 90; this.boat.fresh = true; this.title(); }
+    if (flip) { this.run('arrive'); this.script.next(); this.cam = 110; } else { this.boat.inv = 90; this.boat.fresh = true; this.title(); }
   }
   title() { this.shout = { text: tr(SECTIONS[this.section].name), t: 0, long: true }; }
   chapter(n) { this.section = n; this.from = this.far; const { list, end } = lay(n, this.hard, this.far); this.items2 = list; this.end = end; this.over = false; }
@@ -85,8 +85,10 @@ export class Deck extends Voyage {
     // On a touch screen the whole left side is the sabre
     const s = input.touch.stick, tap = !!s && this.thumb !== s;
     if (seat === 0) this.thumb = s;
-    const any = seat === 1 && input.busy(1) && !input.hit('swap', 1) && !input.hit('start', 1);
-    return { ...c, jump: c.jump || up, press: c.press || (up && !was.up), down, dive: c.roll || (down && !was.down), fire: seat ? any : c.slash || tap, help: seat === 0 && tap };
+    const hop = tap && this.players > 1 && Math.hypot(s.x0 - HOP_PAD.x, s.y0 - HOP_PAD.y) < HOP_PAD.r + 10, press = c.press || (up && !was.up);
+    // The second player jumps with the jump button, or up; every other button is the sabre
+    const any = seat === 1 && !press && input.busy(1) && !['swap', 'start', 'jump', 'up', 'down'].some((a) => input.hit(a, 1));
+    return { ...c, jump: c.jump || up, press, down, dive: c.roll || (down && !was.down), fire: seat ? any : c.slash || (tap && !hop), hop: seat ? press : hop, help: seat === 0 && tap };
   }
   step(one, two) {
     this.t++;
@@ -106,13 +108,13 @@ export class Deck extends Voyage {
     if (this.script) boat.bed = boat.roof = null;
     if (!this.tilt || !this.script) boat.update(this, one);
     for (const f of this.foes) f.update(this);
-    guard.update(this, !!two?.fire || (!!one.fire && (this.solo || (one.help && this.players > 1))));
+    guard.update(this, !!two?.fire || (!!one.fire && (this.solo || (one.help && this.players > 1))), !!two?.hop || !!one.hop);
     for (const b of this.balls) if (!b.gone) b.update(this);
     if (this.boss?.gone) this.boss = null;
     for (const list of ['items', 'foes', 'balls']) this[list] = this[list].filter((q) => !q.gone);
     // The picture follows the boat up and down
     this.heave *= 0.86;
-    const h = boat.h, want = this.look + (h < 0 ? h * 0.62 : h < 90 ? h * 0.45 : 40 + (h - 90) * 0.95) - this.heave;
+    const h = boat.h, want = lerp(this.look + (h < 0 ? h * 0.2 : h < 90 ? h * 0.15 : 13 + (h - 90) * 0.6) - this.heave, 110, this.tilt);
     this.cam += (want - this.cam) * (this.tilt ? 1 : 0.14);
     this.fx.update();
     for (const b of this.bits) { b.t++; b.x += b.vx - this.speed * 0.3; b.h += b.vh; b.vh -= 0.16; if (b.h < -4 && b.vh < 0) { b.vh *= 0.8; b.vx *= 0.9; } }
@@ -121,7 +123,7 @@ export class Deck extends Voyage {
     this.bubbles = this.bubbles.filter((b) => b.h < 0 && b.x > -10);
     for (const q of this.pops) q.t++;
     this.pops = this.pops.filter((q) => q.t < 70);
-    if (this.wish ? this.t % 60 === 0 : this.k > 0.7 && this.t % 420 === 100) this.falling.push({ x: 160 + Math.random() * 520, y: 110 + Math.random() * 130, t: 0 });
+    if (this.wish ? this.t % 60 === 0 : this.k > 0.7 && this.t % 420 === 100) this.falling.push({ x: 240 + Math.random() * 760, y: 130 + Math.random() * 170, t: 0 });
     for (const s of this.falling) s.t++;
     this.falling = this.falling.filter((s) => s.t < 48);
     this.game.sound.loop('surf', boat.h < -30 ? 0.25 : 0.5 + Math.min(0.4, this.speed / 14));
@@ -130,7 +132,7 @@ export class Deck extends Voyage {
   /** Things come over the edge on the right; pirates and good advice come when their word is reached. */
   spawn() {
     const { far, items2 } = this;
-    while (items2.length && items2[0].at - far < (items2[0].event ? 330 : 420)) {
+    while (items2.length && items2[0].at - far < (items2[0].event ? 400 : VW - BX + 130)) {
       const q = items2.shift();
       if (!q.event) { this.items.push(q); continue; }
       if (q.event === 'hint') this.tell(q.arg); else this.call(q.event);
@@ -138,10 +140,17 @@ export class Deck extends Voyage {
     if (this.script) return;
     // While something big is going on, the sea keeps coming
     const { loop } = SECTIONS[this.section];
-    if (loop) { if (!items2.length && far > this.end - 900) { const words = loop.slice(0, 5 + Math.min(this.turns = (this.turns ?? 0) + 1, 9)), x = this.end, n = scene(items2, words[Math.floor(Math.random() * words.length)], x, this.hard ? 1.16 : 1, this.hard); items2.sort((a, b) => a.at - b.at); this.end = x + n + (this.hard ? 150 : 260); } } else if (!items2.length && !this.over && far > this.end - 340) { this.over = true; this.items.push(put('pole', this.end, { n: this.section + 1 })); }
+    if (loop) { if (!items2.length && far > this.end - 1100) { const words = loop.slice(0, 5 + Math.min(this.turns = (this.turns ?? 0) + 1, 9)), x = this.end, n = scene(items2, words[Math.floor(Math.random() * words.length)], x, this.hard ? 1.16 : 1, this.hard); items2.sort((a, b) => a.at - b.at); this.end = x + n + (this.hard ? 150 : 260); } } else if (!items2.length && !this.over && far > this.end - 660) { this.over = true; this.items.push(put('pole', this.end, { n: this.section + 1 })); }
     // Whoever stands at the stern should never be bored
     this.quiet = this.foes.some((f) => !f.out && !f.away) || this.balls.length ? 0 : this.quiet + 1;
     if (this.quiet > (this.hard ? 90 : 170) && !this.over && this.section !== 3 && this.far - this.from > 1500) { this.quiet = 0; this.call(['raider', 'glider', 'raider', 'duck'][Math.floor(Math.random() * (this.section ? 4 : 3))]); }
+  }
+  /** What the next pirate has in hand: snow, or now and then an urchin, never two in a row. */
+  ammo() {
+    const dry = ++this.pitched - (this.last ?? 0);
+    if (this.pitched < 4 || dry < 2 || (dry < 4 && Math.random() > (this.hard ? 0.55 : 0.48))) return 'snow';
+    this.last = this.pitched; this.tell('hop');
+    return 'spike';
   }
   call(name) {
     const f = { raider, glider, duck, prison, captain, bluer: () => raider(this, { hat: 'bluer' }) }[name](this);
@@ -157,7 +166,7 @@ export class Deck extends Voyage {
     this.music(SECTIONS[n].tune);
     keep({ voyage: { v: 2, at: FIRST + n, sweets: this.sweets, time: this.time, tally: { ...this.tally } } });
   }
-  retry() { this.game.go('deck', { at: this.section, again: true }); }
+  retry() { this.told.delete('hop'); this.game.go('deck', { at: this.section, again: true }); }
   /** Home for the night. */
   finish() { keep({ boat: true, knight: true, voyage: null }); }
   skip() {
@@ -172,6 +181,8 @@ export class Deck extends Voyage {
   }
 
   // --- Rules ------------------------------------------------------------------------------------------
+  /** Words above the crew. */
+  pop(str) { this.say(str, BX, this.boat.h + 158); }
   berth(seat) { const [x, y] = this.boat.at(this); return [x + (seat ? -68 : 24), y]; }
   hurt() { const was = this.boat.hearts; super.hurt(); if (this.boat.hearts < was) this.guard.combo = 0; }
   losing() {
@@ -179,7 +190,7 @@ export class Deck extends Voyage {
     this.t++;
     b.sore = 20; b.inv = 0; b.lean += (0.16 - b.lean) * 0.03; b.h = Math.max(-128, b.h - 1.1); b.dome = Math.min(1, b.dome + 0.05);
     if (n % 5 === 0) this.fizz(BX + (Math.random() - 0.5) * 150, b.h + 20 + Math.random() * 40);
-    this.cam += (b.h * 0.62 - this.cam) * 0.1;
+    this.cam += (b.h * 0.2 - this.cam) * 0.1;
     this.speed *= 0.95; this.far += this.speed;
     for (const q of this.items) q.x = BX + q.at - this.far;
     this.fx.update();
@@ -197,12 +208,13 @@ export class Deck extends Voyage {
     if (this.told.has(key) && !again) return;
     this.told.add(key);
     const { input } = this.game, i = input.device === 'touch' ? 2 : input.device === 'pad' ? 1 : 0, L = input.label(1), touch = i === 2 && L === 'NUMPAD';
-    const back = this.solo ? ['X: SEND THE SNOWBALLS BACK!', 'X: SEND THE SNOWBALLS BACK!', 'TOUCH THE LEFT SIDE: SEND THEM BACK!'] : touch ? 'PLAYER 2: TOUCH THE LEFT SIDE!' : this.hard ? 'PLAYER 2: ANY BUTTON, AT THE RIGHT MOMENT!' : 'PLAYER 2: ANY BUTTON SENDS THEM BACK!';
+    const back = this.solo ? ['X: SEND THE SNOWBALLS BACK!', 'X: SEND THE SNOWBALLS BACK!', 'TOUCH THE LEFT SIDE: SEND THEM BACK!'] : touch ? 'PLAYER 2: GREEN BUTTON SENDS THEM BACK!' : { NUMPAD: 'PLAYER 2: ENTER OR + SENDS THEM BACK!', GAMEPAD: 'PLAYER 2: X SENDS THEM BACK!', KEYBOARD: 'PLAYER 2: X SENDS THEM BACK!' }[L];
+    const hop = this.solo ? 'URCHINS CANNOT BE HIT: JUMP OVER THEM!' : touch ? 'URCHINS! PLAYER 2: PURPLE BUTTON TO JUMP' : { NUMPAD: 'URCHINS! PLAYER 2: 0 TO JUMP', GAMEPAD: 'URCHINS! PLAYER 2: A TO JUMP', KEYBOARD: 'URCHINS! PLAYER 2: SPACE TO JUMP' }[L];
     const s = {
       jump: ['SPACE: JUMP! HOLD IT TO GO HIGHER', 'A: JUMP! HOLD IT TO GO HIGHER', 'RED BUTTON: JUMP! HOLD IT TO GO HIGHER'], dive: ['DOWN ARROW: DIVE UNDER THE ICE!', 'DOWN: DIVE UNDER THE ICE!', 'BLUE BUTTON: DIVE UNDER THE ICE!'],
-      guard: back, gun: back, lock: 'SEND THE BALLS BACK TO BREAK THE LOCK!', cocoa: 'HOT COCOA: FULL SPEED, SMASH EVERYTHING!',
+      guard: back, gun: back, hop, lock: 'SEND THE BALLS BACK TO BREAK THE LOCK!', cocoa: 'HOT COCOA: FULL SPEED, SMASH EVERYTHING!',
     }[key];
-    if (s) { if (key === 'lock') this.hints = []; this.hints.push({ text: tr(Array.isArray(s) ? s[i] : s), life: 230, t: 0 }); }
+    if (s) { if (key === 'lock') this.hints = []; this.hints[key === 'hop' ? 'unshift' : 'push']({ text: tr(Array.isArray(s) ? s[i] : s), life: 230, t: 0 }); }
   }
   bit(x, h, o) { if (this.bits.length < 340) this.bits.push({ x, h, t: 0, vx: 0, vh: 0, r: 3, life: 30, color: '#ffffff', ...o }); }
   fizz(x, h, r = 2 + Math.random() * 3) { if (h < -4 && this.bubbles.length < 90) this.bubbles.push({ x, h, r, t: 0 }); }
@@ -211,31 +223,45 @@ export class Deck extends Voyage {
   puff(x, h, color, n) { for (let i = 0; i < n; i++) this.bit(x + (Math.random() - 0.5) * 20, h + (Math.random() - 0.5) * 20, { vx: (Math.random() - 0.5) * 6 + 1, vh: Math.random() * 3.6 - 0.6, r: 3 + Math.random() * 5, color, life: 30 }); }
 
   // --- Drawing --------------------------------------------------------------------------------------------
-  draw(g) {
-    if (!this.ready) { this.drawLoading(g); return; }
-    const { boat, art, night } = this;
+  /** The world is painted on a larger canvas than the rest of the game, so more of it fits; see render() in main.js. */
+  get wide() { return this.ready ? (this.big ??= this.canvas()) : null; }
+  canvas() { const c = Object.assign(document.createElement('canvas'), { width: VW, height: VH }); this.pen = c.getContext('2d', { alpha: false }); this.pen.imageSmoothingEnabled = false; return c; }
+  /** From a place in the world to the same place on the sheet of glass above it. */
+  up(x, y) { return [x / NEAR, y / NEAR]; }
+  world() {
+    const { boat, art, night, game } = this, g = (this.wide, this.pen), z = 1 + (NEAR - 1) * this.tilt, q = game.quake * 1.2;
+    // Coming out of the turn, the camera is still as close as it was in the first half
+    g.setTransform(z, 0, 0, z, Math.round((VW / 2) * (1 - z)), Math.round((VH / 2) * (1 - z)));
+    if (q > 0) g.translate(Math.round((Math.random() - 0.5) * q), Math.round((Math.random() - 0.5) * q));
     night.lamps.length = 0;
     night.draw(g, this);
-    const late = this.foes.filter((f) => f.kind !== 'duck');
+    const late = this.foes.filter((f) => f.kind !== 'duck'), back = (n) => n === 'coral' || n === 'chest' || n === 'pole' || n === 'berg';
     for (const f of late) if (!f.air) f.draw(g, this);
-    for (const q of this.items) if (q.name === 'coral' || q.name === 'chest' || q.name === 'pole' || q.name === 'berg') q.draw(g, this);
+    for (const i of this.items) if (back(i.name)) i.draw(g, this);
     for (const f of late) if (f.air) f.draw(g, this);
     boat.draw(g, this);
     if (this.leaper) { const { x, h, a } = this.leaper, set = art.knightJet.roll; sprite(g, set[Math.floor(a / 3) % set.length], x, this.y(h), false, SANTA.cx, SANTA.foot); }
-    for (const q of this.items) if (!(q.name === 'coral' || q.name === 'chest' || q.name === 'pole' || q.name === 'berg')) q.draw(g, this);
+    for (const i of this.items) if (!back(i.name)) i.draw(g, this);
     for (const f of this.foes) if (f.kind === 'duck') f.draw(g, this);
     this.drawBits(g);
     night.front(g, this);
     // Night over everything, then whatever gives light of its own
-    g.globalCompositeOperation = 'multiply'; g.fillStyle = night.light; g.fillRect(0, 0, 640, 360); g.globalCompositeOperation = 'source-over';
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = night.light; g.fillRect(-20, -20, VW + 40, VH + 40); g.globalCompositeOperation = 'source-over';
     for (const [x, y, r, c, a] of night.lamps) glow(g, x, y, r, c, a);
     if (!this.lost) boat.shine(g, this, 0.45 + this.k * 0.4);
     for (const b of this.balls) b.draw(g, this);
     this.fx.draw(g);
     if (!this.hard && !this.script && !this.lost) arrows(g, this);
+  }
+  /** A sign over something that is about to happen; large enough to read from here. */
+  bang(g, x, y) { super.bang(g, x, y, 1.4, VW); }
+  draw(g) {
+    if (!this.ready) { this.drawLoading(g); return; }
+    const { boat, art } = this;
+    this.world();
     if (this.whip > 0) this.drawWhip(g);
     if (boat.boost > 0 && !this.game.calm) this.drawDash(g);
-    for (const q of this.pops) { const y = q.y - 26 * (1 - (1 - Math.min(1, q.t / 40)) ** 2); if (q.t > 54 && q.t % 4 < 2) continue; if (q.heart) g.drawImage(art.props.heart, Math.round(q.x - 10), Math.round(y - 10)); else drawText(g, q.str, clamp(q.x, 60, 580), clamp(y, 40, 340), { style: q.cheer ? 'fire' : 'gold', size: q.cheer ? 2 : 1 }); }
+    for (const q of this.pops) { const [x, y0] = this.up(q.x, q.y), y = y0 - 22 * (1 - (1 - Math.min(1, q.t / 40)) ** 2); if (q.t > 54 && q.t % 4 < 2) continue; if (q.heart) g.drawImage(art.props.heart, Math.round(x - 10), Math.round(y - 10)); else drawText(g, q.str, clamp(x, 60, 580), clamp(y, 44, 340), { style: q.cheer ? 'fire' : 'gold', size: q.cheer ? 2 : 1 }); }
     if (this.flash > 0) { g.globalAlpha = Math.min(1, this.flash); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 640, 360); g.globalAlpha = 1; }
     if (!this.card && !this.drift && !this.tilt) drawDeckHud(g, this);
     if (!this.lost) drawMessages(g, this, 37);
@@ -248,8 +274,9 @@ export class Deck extends Voyage {
   }
   speak(g) {
     const { who, str, t } = this.bubble, y = this.y(this.boat.h), { cage, boss } = this;
-    const [u, v] = who === 'boss' ? [boss ? Math.max(24, boss.x - 82) : 60, boss ? this.y(boss.h + 236) : 100] : who === 'cage' ? [cage ? cage.x - 20 : 80, cage ? this.y(cage.h + 122) : 140] : who === 'gun' ? [GX + 2, y - 122] : who === 'mate' ? [BX - 18, y - 112] : [BX + 26, y - 114];
-    bubble(g, str, clamp(u, 20, 620), v, Math.floor(t * 0.8));
+    const [u, v] = who === 'boss' ? [boss ? Math.max(24, boss.x - 82) : 60, boss ? this.y(boss.h + 240) : 100] : who === 'cage' ? [cage ? cage.x - 20 : 80, cage ? this.y(cage.h + 122) : 140] : who === 'gun' ? [GX + 2, y - 122] : who === 'mate' ? [BX - 18, y - 112] : [BX + 26, y - 114];
+    const [x, w] = this.up(u, v);
+    bubble(g, str, clamp(x, 20, 620), w, Math.floor(t * 0.8));
   }
   drawBits(g) {
     for (const b of this.bits) { const r = Math.max(1, Math.round(b.r * (1 - (b.t / b.life) * 0.5))); g.globalAlpha = Math.min(1, 1.6 * (1 - b.t / b.life)); g.fillStyle = b.color; g.fillRect(Math.round(b.x - r / 2), Math.round(this.y(b.h) - r / 2), r, r); }

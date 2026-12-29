@@ -8,17 +8,17 @@ const wait = function* (n) { for (let i = 0; i < n; i++) yield; };
 function* say(S, who, str) { S.bubble = { who, str: tr(str), t: 0 }; const n = 70 + tr(str).length * 2.2; for (let i = 0; i < n; i++) { yield; if (S.next && i > 10) break; } S.bubble = null; yield* wait(8); }
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 /** Whatever was still in the way goes, so nobody gets hurt in the middle of a sentence. */
-const calm = (S) => { S.items = S.items.filter((q) => q.x < 200 || q.name === 'pole'); S.items2.length = 0; S.balls.length = 0; S.boat.sub = 0; };
+const calm = (S) => { S.items = S.items.filter((q) => q.x < BX - 100 || q.name === 'pole'); S.items2.length = 0; S.balls.length = 0; S.boat.sub = 0; };
 
 export const TALE = {
   /** The camera has swung round to the side: the boat comes out of the turn and lands. */
   *arrive(S) {
     const b = S.boat;
-    S.tilt = 1; b.h = 168; b.vh = 0; b.spin = 0.04; b.x = 320; S.whip = 1;
+    S.tilt = 1; b.h = 168; b.vh = 0; b.spin = 0.04; b.x = 480; S.whip = 1;
     for (let i = 0; i <= 74; i++) {
       const k = i / 74;
       b.spin = Math.min(1, 0.04 + smooth(i / 26)); S.whip = Math.max(0, 1 - i / 40); S.tilt = 1 - smooth(i / 70);
-      b.h = 168 + Math.sin(k * 2.6) * 26 - 80 * k * k; b.vh = 0; b.x = 320 + (BX - 320) * smooth(k);
+      b.h = 168 + Math.sin(k * 2.6) * 26 - 80 * k * k; b.vh = 0; b.x = 480 + (BX - 480) * smooth(k);
       yield;
     }
     S.tilt = 0; b.spin = 1; b.x = BX; b.h = Math.max(b.h, 60); b.vh = -2;
@@ -75,14 +75,14 @@ export const TALE = {
     S.finish();
     // The boat drifts, and the picture climbs towards the sky
     S.drift = true;
-    for (let i = 0; i < 130; i++) { S.look = 92 * smooth(i / 130); S.aurora = Math.max(S.aurora, i / 130); if (S.next && i > 60) break; yield; }
-    S.look = 92; S.aurora = 1; S.wish = true;
+    for (let i = 0; i < 130; i++) { S.look = 116 * smooth(i / 130); S.aurora = Math.max(S.aurora, i / 130); if (S.next && i > 60) break; yield; }
+    S.look = 116; S.aurora = 1; S.wish = true;
     yield* say(S, 'gun', 'LOOK AT ALL THOSE STARS...');
     if (S.mate || S.aboard) yield* say(S, 'mate', 'THE NORTH POLE IS JUST BEHIND THEM.');
     yield* say(S, 'helm', 'WE WILL BE HOME FOR CHRISTMAS!');
     b.cheer = 9999;
     S.sting('found');
-    S.card = { t: 0, title: tr('WE MADE IT!'), up: 14, x: 418, rows: [['CANDY', S.sweets], ['PIRATES', S.tally.pirate], ['SENT BACK', S.tally.back], ['PRESENTS', S.tally.gift], ['TIME', S.clockText]] };
+    S.card = { t: 0, title: tr('WE MADE IT!'), up: 14, x: 418, rows: [['CANDY', S.sweets], ['PIRATES', S.tally.pirate], ['SENT BACK', S.tally.back], ['JUMPED OVER', S.tally.hop], ['PRESENTS', S.tally.gift], ['TIME', S.clockText]] };
     for (let i = 0; ; i++) { if (i === 250) S.card.under = tr('ROBIN UNLOCKED!'); if (i > 250 && S.next) break; yield; }
     S.sound('confirm');
     S.card = { t: 0, title: tr('TO BE CONTINUED...'), life: 9999 };

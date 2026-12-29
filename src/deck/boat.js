@@ -6,14 +6,15 @@ import { sprite } from '../stage/draw.js';
 import { glow } from '../core/fx.js';
 import { BX, DEEP, clamp } from './view.js';
 
-const LIFTOFF = 3.4, PULL = 0.17, HOLD = 18;
+// Hold the button and the jet carries the boat up, then lets it hang in the air for a while
+const LIFTOFF = 3.3, PULL = 0.13, HOLD = 18, HANG = 60, SINK = 0.7;
 /** How far the hull and the crew reach: bottom, top, top of the glass, half the length (for bumping, and for being stung). */
-export const BODY = { low: -14, top: 80, dome: 118, long: 84, slim: 52 };
+export const BODY = { low: -14, top: 80, dome: 118, long: 60, slim: 50 };
 
 export class Raft {
-  constructor(S) { Object.assign(this, { h: 0, vh: 0, hop: 0, want: 0, sub: 0, dome: 0, burn: 0, boost: 0, inv: 0, sore: 0, ache: 0, cheer: 0, hearts: S.full, lean: 0, leap: false, spin: 1, bed: null, roof: null, x: BX, ride: 0 }); }
+  constructor(S) { Object.assign(this, { h: 0, vh: 0, hop: 0, hang: 0, want: 0, sub: 0, dome: 0, burn: 0, boost: 0, inv: 0, sore: 0, ache: 0, cheer: 0, hearts: S.full, lean: 0, leap: false, spin: 1, bed: null, roof: null, x: BX, ride: 0 }); }
   get dry() { return this.h > 0 || this.vh > 0; }
-  jump(S) { this.vh = LIFTOFF; this.h = Math.max(this.h, 0) + 0.1; this.hop = HOLD; this.want = 0; this.leap = false; S.sound('jump'); S.sound('puff'); S.spray(BX, 14); }
+  jump(S) { this.vh = LIFTOFF; this.h = Math.max(this.h, 0) + 0.1; this.hop = HOLD; this.hang = HANG; this.want = 0; this.leap = false; S.sound('jump'); S.sound('puff'); S.spray(BX, 14); }
   /** From the nose of a whale. */
   launch(S) { this.vh = 8.6; this.h = 1; this.hop = 0; this.ride = 60; S.sound('boing'); S.sound('fuel'); S.sound('surge'); S.pop('WHEE!'); S.spray(BX, 30, 7); }
   update(S, ctl) {
@@ -24,6 +25,7 @@ export class Raft {
     if (this.want && this.sore < 12) { if (on || (this.h >= -6 && this.vh <= 0.6 && this.h <= 1)) this.jump(S); else if (this.h < -6) { this.sub = 0; this.leap = true; this.vh = Math.max(this.vh, 2.6); } }
     if (this.h > 0 || (this.vh > 0 && this.h >= 0)) {
       if (this.hop > 0 && !down) { this.hop--; if (ctl.jump || this.hop > HOLD - 6) { this.vh = LIFTOFF; this.burn = 1; } else { this.hop = 0; this.vh -= PULL; } } else this.vh -= PULL * (down ? 2.6 : 1);
+      if (this.vh < -SINK && ctl.jump && this.hang > 0 && !down && !this.ride) { this.hang--; this.vh = -SINK; this.burn = 1; }
       if (down && this.vh > 0 && !this.ride) this.vh *= 0.8;
       this.h += this.vh;
       if (this.h <= 0) { S.sound('splash'); S.spray(BX, 22); if (down) { this.h = -1; this.vh *= 0.6; this.sub = Math.max(this.sub, 12); } else { this.h = this.vh = 0; S.heave = 3; } }
@@ -33,7 +35,7 @@ export class Raft {
       if (this.h < DEEP) { this.h = DEEP; this.vh = Math.max(0, this.vh); }
       if (this.h >= 0 && this.vh > 0) { // up again: a leap for whoever wants one
         S.sound('splash'); S.spray(BX, this.vh > 3 ? 24 : 10);
-        if (this.leap || ctl.jump) { this.h = 0.1; this.vh = 3.8; this.hop = 10; this.leap = false; S.sound('puff'); } else if (this.vh > 3) { this.h = 0.1; this.vh = 1.5; this.hop = 0; } else this.h = this.vh = 0;
+        if (this.leap || ctl.jump) { this.h = 0.1; this.vh = 3.6; this.hop = 10; this.hang = HANG; this.leap = false; S.sound('puff'); } else if (this.vh > 3) { this.h = 0.1; this.vh = 1.5; this.hop = 0; } else this.h = this.vh = 0;
       }
     }
     // Ice overhead, or something solid underneath

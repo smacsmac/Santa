@@ -25,21 +25,26 @@ const screen = document.getElementById('screen'), out = screen.getContext('2d', 
 const buffer = document.createElement('canvas');
 buffer.width = W;
 buffer.height = H;
-const g = buffer.getContext('2d', { alpha: false });
-g.imageSmoothingEnabled = false;
+const pen = buffer.getContext('2d', { alpha: false });
+pen.imageSmoothingEnabled = false;
 
-/** Fit the window; pixels are enlarged by a whole number, then eased to size. */
+// Some scenes show more of the world: they paint it on a larger canvas of their
+// own, and what they draw here lies on top like a sheet of glass.
+const glass = document.createElement('canvas');
+glass.width = W;
+glass.height = H;
+const over = glass.getContext('2d');
+over.imageSmoothingEnabled = false;
+
+/** Fit the window; pixels are enlarged by a whole number, then eased to size. A larger world needs a number that suits both. */
 function resize() {
-  const s = Math.min(innerWidth / W, innerHeight / H), k = Math.max(1, Math.min(6, Math.ceil(s * (devicePixelRatio || 1) - 0.01)));
+  const s = Math.min(innerWidth / W, innerHeight / H), need = Math.max(1, Math.min(6, Math.ceil(s * (devicePixelRatio || 1) - 0.01))), k = game.scene?.wide ? (need > 3 ? 6 : 3) : need;
   screen.width = W * k;
   screen.height = H * k;
   screen.style.width = `${Math.floor(W * s)}px`;
   screen.style.height = `${Math.floor(H * s)}px`;
   out.imageSmoothingEnabled = false;
 }
-addEventListener('resize', resize);
-resize();
-
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const game = {
   art: {}, scenes: {}, scene: null, next: null, wipe: 0, quake: 0,
@@ -50,7 +55,14 @@ const game = {
   /** Change scene between one picture and the next. */
   cut(name, params) { this.scene.leave?.(); this.scene = this.scenes[name]; this.scene.enter(params); },
 };
-const present = () => out.drawImage(buffer, 0, 0, screen.width, screen.height);
+const present = (wide) => {
+  if (!!wide !== present.wide) { present.wide = !!wide; resize(); }
+  out.drawImage(wide ?? buffer, 0, 0, screen.width, screen.height);
+  if (wide) out.drawImage(glass, 0, 0, screen.width, screen.height);
+};
+present.wide = false;
+addEventListener('resize', resize);
+resize();
 
 /** Slanted bars for the character select background. */
 function slantedBars() {
@@ -75,6 +87,7 @@ const steps = [
 ];
 
 async function boot() {
+  const g = pen;
   for (let i = 0; i < steps.length; i++) {
     g.fillStyle = '#05030c';
     g.fillRect(0, 0, W, H);
@@ -128,8 +141,9 @@ function tick() {
   if (game.quake > 0) game.quake--;
 }
 function render() {
+  const { wide } = game.scene, g = wide ? over : pen;
   g.setTransform(1, 0, 0, 1, 0, 0);
-  if (game.quake > 0) g.translate(Math.round((Math.random() - 0.5) * game.quake * 0.8), Math.round((Math.random() - 0.5) * game.quake * 0.8));
+  if (wide) g.clearRect(0, 0, W, H); else if (game.quake > 0) g.translate(Math.round((Math.random() - 0.5) * game.quake * 0.8), Math.round((Math.random() - 0.5) * game.quake * 0.8));
   game.scene.draw(g);
   g.setTransform(1, 0, 0, 1, 0, 0);
   if (game.next) {
@@ -140,7 +154,7 @@ function render() {
       g.fillRect(Math.round(x0), y, Math.max(0, Math.round(x1 - x0)), 24);
     }
   }
-  present();
+  present(wide);
 }
 
 window.game = game; // handy from the browser console

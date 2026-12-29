@@ -18,7 +18,8 @@ Un jeu d'action de Noël dans l'esprit du SNES, en 640×360 (2,5 fois la résolu
 | Changer de héros | Tab (ou E, Retour arrière) | 9 ou 7 | Back ou LB | Bouton violet |
 | En bateau : changer de voie, sauter | Flèches, Espace | | Croix ou stick, A | Glisser le pouce, bouton rouge |
 | De côté : sauter, plonger | Espace, Bas | | A, Bas ou B | Boutons rouge et bleu |
-| De côté : renvoyer les boules | X (seul) | N'importe quel bouton | X (seul), n'importe quel bouton (joueur 2) | Toucher à gauche |
+| De côté, à l'arrière : renvoyer les boules | X | Entrée ou + | X ou RT | Bouton vert, à gauche |
+| De côté, à l'arrière : sauter les oursins | (seul : le bateau saute) | 0 ou 8 | A ou Y | Bouton violet, à gauche |
 | En bateau : viser, tirer | X (droit devant) ou un clic | 4 et 6 (et 8 et 5 en difficile), 0 | Croix ou stick, A | Toucher le pirate |
 | Valider | Entrée ou Espace | 0 | A ou Start | Toucher |
 | Pause, ou passer une cinématique | Entrée ou Échap | | Start | En haut à droite |
@@ -74,8 +75,10 @@ On voit le bateau de derrière, d'en haut. Le jetpack sert de moteur. Le joueur 
 
 Le bateau s'envole, la vue pivote, et on continue de gauche à droite, du crépuscule à la nuit étoilée.
 
-- **Joueur 1** : il saute par-dessus la glace et les oursins, et **plonge** sous les icebergs. Une bulle de verre se referme alors sur le bateau, qui devient sous-marin. Au fond, il y a des coffres. En *Standard*, une flèche montre s'il faut sauter ou plonger.
-- **Joueur 2** : debout à l'arrière, face aux pirates, il **renvoie les boules de neige** au sabre. En *Standard*, presque n'importe quel moment convient ; en *Difficile*, il faut attendre que la boule soit proche. Au tout dernier moment, c'est « PARFAIT ! » et la boule repart deux fois plus fort.
+- **Joueur 1** : il saute par-dessus la glace et les oursins, et **plonge** sous les icebergs. Tant qu'on garde le bouton appuyé, le jetpack fait planer le bateau. En plongée, une bulle de verre se referme sur le bateau, qui devient sous-marin. Au fond, il y a des coffres. En *Standard*, une flèche montre s'il faut sauter ou plonger.
+- **Joueur 2** : debout à l'arrière, face aux pirates, il **renvoie les boules de neige** au sabre. En *Standard*, on a de la marge ; en *Difficile*, il faut attendre que la boule soit proche. Au tout dernier moment, c'est « PARFAIT ! » et la boule repart deux fois plus fort.
+- **Les oursins** ne se frappent pas : il faut sauter par-dessus. Le joueur 2 saute sur place, ou le joueur 1 fait sauter ou plonger tout le bateau.
+- **Frapper dans le vide** plusieurs fois de suite essouffle : mieux vaut viser que d'appuyer sans arrêt.
 - **Avec Robin à l'arrière**, le bouclier arrête une boule manquée, puis il lui faut un instant pour revenir.
 - **La baleine** lance le bateau vers une guirlande de bonbons. Le **chocolat chaud** permet de tout casser.
 - **La prison flottante** : chaque boule renvoyée abîme le cadenas. Quand il cède, Robin saute à bord.
