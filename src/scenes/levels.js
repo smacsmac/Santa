@@ -1,7 +1,7 @@
 // Level select: a window onto each stop of the journey.
 import { drawText } from '../core/font.js';
 import { tr } from '../core/lang.js';
-import { saved } from '../core/save.js';
+import { saved, keep } from '../core/save.js';
 import { Particles, glow } from '../core/fx.js';
 import { sprite } from '../stage/draw.js';
 import { SANTA } from '../art/santa.js';
@@ -15,24 +15,23 @@ import { FIRST } from './deck.js';
 import { WALKER } from '../art/walkers.js';
 
 const CARD = { w: 268, h: 176, y: 62 };
-const LEVELS = [{ tag: 'LEVEL 0', name: 'THE ESCAPE', go: 'stage', saved: 'resume' }, { tag: 'LEVEL 1', name: 'THE BOAT', go: 'voyage', saved: 'voyage' }, { tag: 'LEVEL 2', name: 'CHRISTMAS TOWN', go: 'town', saved: 'town', dear: true }];
+const LEVELS = [{ tag: 'LEVEL 0', name: 'THE ESCAPE', go: 'stage', saved: 'resume' }, { tag: 'LEVEL 1', name: 'THE BOAT', go: 'voyage', saved: 'voyage' }, { tag: 'LEVEL 2', name: 'CHRISTMAS TOWN', go: 'farms' }];
 const SHIFT = [0, 146, 292];
 const rowY = (i) => 268 + i * 24;
 
 export class Levels {
   constructor(game) { this.game = game; this.fx = new Particles(); }
-  enter({ at = 0 } = {}) {
+  enter({ at = saved().level } = {}) {
     this.t = 0;
     this.cursor = at;
     this.pan = SHIFT[at];
-    this.sure = false; // a farm is not thrown away by a single press
     this.row = 0;
     this.menu = false; // true while asking: continue or start again?
     this.picked = 0;
     this.glass = Object.assign(document.createElement('canvas'), { width: 640, height: 360 });
     this.trip = null;
   }
-  get rows() { return this.sure ? ['KEEP MY FARM', 'START ALL OVER'] : ['CONTINUE', 'NEW GAME']; }
+  get rows() { return ['CONTINUE', 'NEW GAME']; }
   x(i) { return Math.round(42 + i * 288 - this.pan); }
   update(input) {
     const { game } = this, { sound } = game, t = ++this.t, p = input.pointer;
@@ -42,15 +41,15 @@ export class Levels {
     if (this.picked) { if (++this.picked > 40) { const l = LEVELS[this.cursor]; const resume = this.menu && this.row === 0 ? saved()[l.saved] : null; game.go(resume?.v && resume.at >= FIRST ? 'deck' : l.go, resume ? { resume } : {}); } return; }
     if (t < 12) return;
     const over = LEVELS.findIndex((_, i) => p.x > this.x(i) && p.x < this.x(i) + CARD.w && p.y > CARD.y && p.y < CARD.y + CARD.h);
-    if (input.hit('back') || (p.tapped && p.y > 334 && p.x < 130)) { sound.play('move'); if (this.sure) { this.sure = false; this.row = 0; } else if (this.menu) this.menu = false; else game.go('select'); return; }
+    if (input.hit('back') || (p.tapped && p.y > 334 && p.x < 130)) { sound.play('move'); if (this.menu) this.menu = false; else game.go('select'); return; }
     if (this.menu) {
       const step = input.hit('down') || input.hit('up') ? 1 : 0, on = this.rows.findIndex((_, i) => Math.abs(p.x - this.x(this.cursor) - CARD.w / 2) < 130 && Math.abs(p.y - rowY(i) - 7) < 12), was = this.row;
       if (step) this.row = 1 - this.row;
       if ((p.moved || p.tapped) && on >= 0) this.row = on;
       if (this.row !== was) sound.play('move');
-      if (p.tapped && over >= 0 && over !== this.cursor) { this.menu = this.sure = false; this.cursor = over; return; }
+      if (p.tapped && over >= 0 && over !== this.cursor) { this.menu = false; this.cursor = over; return; }
       if (!input.hit('ok') && !(p.tapped && on >= 0)) return;
-      if (this.sure && !this.row) { this.sure = false; sound.play('confirm'); } else if (this.row && LEVELS[this.cursor].dear && !this.sure) { this.sure = true; this.row = 0; sound.play('deny'); } else this.start();
+      this.start();
       return;
     }
     const step = (input.hit('right') ? 1 : 0) - (input.hit('left') ? 1 : 0), was = this.cursor;
@@ -61,7 +60,7 @@ export class Levels {
     if (!input.hit('ok') && !(p.tapped && over >= 0)) return;
     if (saved()[LEVELS[this.cursor].saved]) { this.menu = true; this.row = 0; sound.play('confirm'); } else this.start();
   }
-  start() { this.picked = 1; this.game.sound.play('confirm'); this.game.sound.duck(0.35, 1.2); }
+  start() { this.picked = 1; keep({ level: this.cursor }); this.game.sound.play('confirm'); this.game.sound.duck(0.35, 1.2); }
   draw(g) {
     const { t, cursor } = this, { bars } = this.game.art;
     g.drawImage(bars, -((t * 0.6) % 80 | 0), 0);
@@ -81,7 +80,6 @@ export class Levels {
       drawText(g, tr(l.name), x + 10, y + CARD.h - 14, { align: 'left', style: on ? 'gold' : 'white' });
       g.restore();
     });
-    if (this.sure) drawText(g, tr('START AGAIN? THIS FARM WILL BE GONE!'), 320, 318, { style: 'red' });
     if (!this.menu) for (const [d, on] of [[-1, cursor > 0], [1, cursor < LEVELS.length - 1]]) if (on) { g.fillStyle = t % 40 < 26 ? '#ffd048' : '#fff8d0'; for (let i = 0; i < 9; i++) g.fillRect(320 + d * (308 - i), 150 - i, 1, i * 2 + 1); }
     if (this.menu) this.rows.forEach((s, i) => drawText(g, tr(s), this.x(cursor) + CARD.w / 2, rowY(i), { size: 2, style: i !== this.row ? 'steel' : this.picked ? (t % 6 < 3 ? 'gold' : 'white') : t % 22 < 14 ? 'gold' : 'white' }));
     drawText(g, tr(this.game.input.device === 'touch' ? 'BACK' : 'ESC: BACK'), 14, 346, { align: 'left', style: 'dim' });

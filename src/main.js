@@ -13,6 +13,9 @@ import { Backdrop } from './scenes/backdrop.js';
 import { Title } from './scenes/title.js';
 import { Select } from './scenes/select.js';
 import { Levels } from './scenes/levels.js';
+import { Farms } from './scenes/farms.js';
+import { Pads } from './scenes/pads.js';
+import { Goodbye } from './scenes/goodbye.js';
 import { Options } from './scenes/options.js';
 import { Stage } from './scenes/stage.js';
 import { Voyage } from './scenes/voyage.js';
@@ -56,9 +59,14 @@ const game = {
   /** Change scene between one picture and the next. */
   cut(name, params) { this.scene.leave?.(); this.scene = this.scenes[name]; this.scene.enter(params); },
 };
+/** wide: a canvas that shows more of the world, or a list of them: { img, x, y, z, w, h }, z being how large it looks. */
 const present = (wide) => {
   if (!!wide !== present.wide) { present.wide = !!wide; resize(); }
-  out.drawImage(wide ?? buffer, 0, 0, screen.width, screen.height);
+  if (Array.isArray(wide)) { // one sheet for each player, and each of them at a distance of its own
+    const k = screen.width / W, q = Math.max(0, game.quake) * 0.8, dx = Math.round((Math.random() - 0.5) * q), dy = Math.round((Math.random() - 0.5) * q);
+    for (const { img, x, y, z, w, h } of wide) { const s = z * k; out.imageSmoothingEnabled = Math.abs(s - Math.round(s)) > 0.01; out.drawImage(img, (x + dx) * k, (y + dy) * k, w * s, h * s); }
+    out.imageSmoothingEnabled = false;
+  } else out.drawImage(wide ?? buffer, 0, 0, screen.width, screen.height);
   if (wide) out.drawImage(glass, 0, 0, screen.width, screen.height);
 };
 present.wide = false;
@@ -107,7 +115,8 @@ async function boot() {
   s.height = game.art.logo.jetpack.height;
   game.scratch = s.getContext('2d');
   game.backdrop = new Backdrop(game.art);
-  game.scenes = { title: new Title(game), select: new Select(game), levels: new Levels(game), options: new Options(game), stage: new Stage(game), voyage: new Voyage(game), deck: new Deck(game), town: new Town(game) };
+  game.scenes = { title: new Title(game), select: new Select(game), levels: new Levels(game), farms: new Farms(game), goodbye: new Goodbye(game), options: new Options(game), stage: new Stage(game), voyage: new Voyage(game), deck: new Deck(game), town: new Town(game) };
+  game.pads = new Pads(game);
   game.scene = game.scenes.title;
   game.scene.enter();
   game.input = new Input(document.body, (x, y) => { const r = screen.getBoundingClientRect(); return [((x - r.left) / r.width) * W, ((y - r.top) / r.height) * H]; }, () => game.sound.unlock());
@@ -137,7 +146,7 @@ function tick() {
   }
   // Scenes keep moving during a wipe, but nobody can press anything
   if (game.next) input.clear();
-  game.scene.update(input);
+  if (!game.pads.update(input)) game.scene.update(input);
   input.clear();
   if (game.quake > 0) game.quake--;
 }
@@ -147,6 +156,7 @@ function render() {
   if (wide) g.clearRect(0, 0, W, H); else if (game.quake > 0) g.translate(Math.round((Math.random() - 0.5) * game.quake * 0.8), Math.round((Math.random() - 0.5) * game.quake * 0.8));
   game.scene.draw(g);
   g.setTransform(1, 0, 0, 1, 0, 0);
+  game.pads.draw(g);
   if (game.next) {
     const k = game.wipe / WIPE, a = Math.min(1, k), b = Math.max(0, k - 1);
     g.fillStyle = '#05030c';

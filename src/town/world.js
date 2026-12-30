@@ -7,6 +7,7 @@ import { rng, noise } from '../core/pix.js';
 import { T, ROOM } from '../art/town.js';
 import { SHOP, INN } from '../art/river.js';
 import { BARN } from '../art/reindeer.js';
+import { dyed } from './folk.js';
 
 export { T };
 export const SNOW = 0, EARTH = 1, SOIL = 2, PATH = 3, SAND = 4, SEA = 5, ICE = 6, BANK = 7, WOOD = 8, VOID = 9, WATER = 10, DECK = 11;
@@ -74,10 +75,22 @@ export class Region {
   // --- The picture --------------------------------------------------------------------------------------
   paint(art) {
     this.art = art;
-    if (this.inside) { this.picture = art.halls[this.name] ?? art.room[this.seat]; return; }
+    if (this.inside) { this.picture = art.halls[this.name] ?? art.room[this.seat] ?? dyed(art.room[0], this.seat); return; }
     this.picture = Object.assign(document.createElement('canvas'), { width: this.w * T, height: this.h * T });
     this.pen = this.picture.getContext('2d');
     for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) this.tile(x, y);
+  }
+  /** For whoever sees further than this region reaches: the same woods, a little deeper. side: -1 in the west, 1 in the east. */
+  verge(g, side) {
+    if (side < 0 && this.shore) return; // nothing but the sea
+    const { art, h } = this, W = 14, c = ((this.verges ??= {})[side] ??= (() => {
+      const c = Object.assign(document.createElement('canvas'), { width: W * T, height: h * T }), q = c.getContext('2d'), X = side < 0 ? -W : this.w, way = this.exits.filter((e) => e.side === (side < 0 ? 'w' : 'e')), open = (y) => way.some((e) => y >= e.from && y < e.from + e.size);
+      const hash = (x, y) => (Math.imul(x + 99, 73856093) ^ Math.imul(y + 99, 19349663)) >>> 4;
+      for (let y = 0; y < h; y++) for (let x = 0; x < W; x++) { const set = art.land[open(y) ? 'path' : 'snow'], n = hash(X + x, y); q.drawImage(set.length > 15 ? set[((X + x + 400) % 4) + (y % 4) * 4] : set[n % set.length], x * T, y * T); if (!open(y)) { q.fillStyle = 'rgba(120,150,210,0.16)'; q.fillRect(x * T, y * T, T, T); } }
+      for (let y = 0; y < h; y++) for (let x = 0; x < W; x++) if ((X + x + y + 400) % 2 === 0 && hash(X + x, y) % 100 < 86 && !open(y) && !open(y + 1) && !open(y + 2)) { const f = art.town[`fir${hash(X + x, y) % 3}`]; q.drawImage(f.img, Math.round((x + 0.5) * T - f.x), Math.round((y + 1) * T - 2 - f.y)); }
+      return c;
+    })());
+    g.drawImage(c, side < 0 ? -W * T : this.w * T, 0);
   }
   forget() { this.picture = this.pen = null; this.drops.length = this.bits.length = this.falls.length = this.balls.length = this.prints.length = this.hearts.length = 0; }
   touch(x, y) { if (this.pen) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (this.at(x + i, y + j) !== VOID) this.tile(x + i, y + j); }

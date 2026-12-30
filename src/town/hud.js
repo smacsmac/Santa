@@ -5,7 +5,7 @@ import { css } from '../core/pix.js';
 import { plate, bigText, wrap, sprite } from '../stage/draw.js';
 import { JUMP_PAD, SABER_PAD, PAUSE_PAD, BELL_PAD, HOLD_PAD } from '../core/input.js';
 import { swapButton } from '../stage/hud.js';
-import { frame, square } from './panel.js';
+import { frame, square, steps } from './panel.js';
 import { bauble, weekday, date, season, hour, DAWN } from './clock.js';
 import { COLS, ROWS, HOUR, DISH_OF, drawItem, nameOf, count, ITEMS } from './items.js';
 import { SNOW_NEEDED } from './talk.js';
@@ -55,7 +55,7 @@ function river(S, p, R) {
   const own = herdOf(S, p);
   if (!own.length) return R.name === 'river' ? tr('TAME A REINDEER IN THE MEADOW') : tr('NEW: WILD REINDEER BY THE RIVER!');
   if (S.barn) return null;
-  if (!S.posts[p.seat]) { const n = have(S, p, 'wood'), need = PLANS.hitch.cost.wood; return n < need ? `${tr('A POST FOR YOUR REINDEER')}: ${tr('WOOD')} ${n}/${need}` : tr('ASK NOUGAT FOR A CANDY CANE POST'); }
+  if (!S.posts[p.own]) { const n = have(S, p, 'wood'), need = PLANS.hitch.cost.wood; return n < need ? `${tr('A POST FOR YOUR REINDEER')}: ${tr('WOOD')} ${n}/${need}` : tr('ASK NOUGAT FOR A CANDY CANE POST'); }
   const { wood, stone } = PLANS.stable.cost, a = have(S, p, 'wood'), b = have(S, p, 'stone');
   return a >= wood && b >= stone ? tr('ASK NOUGAT FOR A STABLE') : `${tr('A STABLE')}: ${tr('WOOD')} ${Math.min(a, wood)}/${wood}, ${tr('STONE')} ${Math.min(b, stone)}/${stone}`;
 }
@@ -115,6 +115,12 @@ export function drawHud(g, S, p) {
   p.got.forEach((q2, i) => { const y = b.y - 24 - i * 20, a = Math.min(1, (100 - q2.t) / 16); g.globalAlpha = a; plate(g, 4, y, 52, 18, 0.6); g.drawImage(S.art.icons[q2.id], 5, y - 1); g.globalAlpha = a; drawText(g, `+${q2.n}`, 28, y + 5, { align: 'left', style: 'white' }); g.globalAlpha = 1; });
   if (S.team.length > 1 && S.t % 900 < 160 && !Object.values(p.fx).some((n) => n > 0)) drawText(g, p.seat ? '2P' : '1P', right ? w - 124 : 122, 11, { style: p.seat ? 'gold' : 'red' });
   if (touch && !p.seat) thumbs(g, S, p);
+}
+/** Just after somebody has moved closer or further away. */
+export function drawZoom(g, S, p) {
+  const w = 104, x = Math.round(p.view.w / 2 - w / 2), y = p.ui ? 6 : 284;
+  if (p.ui) return;
+  g.globalAlpha = Math.min(1, p.zoomed / 16); plate(g, x, y, w, 18, 0.7); drawText(g, 'ZOOM', x + 8, y + 5, { align: 'left', style: 'gold' }); steps(g, x + 48, y + 5, p.zoom); g.globalAlpha = 1;
 }
 export function drawHint(g, S, p) {
   const h = p.hints[0];

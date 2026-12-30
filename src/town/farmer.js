@@ -4,6 +4,7 @@ import { ITEMS, COLS, ROWS, MEALS, HOUR, stow, take, room } from './items.js';
 import { cast, isRod, drawLine, drawCatch } from './fishing.js';
 import { pace, getOff, drawMounted } from './reindeer.js';
 import { viewOf, wayOf } from './way.js';
+import { numberOf } from './folk.js';
 import { glow } from '../core/fx.js';
 import { css } from '../core/pix.js';
 import { rod, tint } from '../stage/saber.js';
@@ -16,13 +17,17 @@ const WALK = 1.7, FLY = 2.9, HOVER = 27, SOAR = 34, TANK = 150, SWING = 22, STRI
 export const FACE = { d: [0, 1], u: [0, -1], l: [-1, 0], r: [1, 0] };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (t) => t * t * (3 - 2 * t);
 
+/** How much of the world somebody wants to see: from close by to far away. */
+export const ZOOMS = [1, 5 / 6, 2 / 3, 1 / 2];
+
+/** seat: who holds the buttons, and which half of the picture is theirs. own: the number of the hero, and with it of everything they own; see folk.js. */
 export class Farmer {
   constructor(seat, look, from = {}) {
-    Object.assign(this, { seat, look, place: 'beach', x: 0, y: 0, dir: 'd', hearts: 5, sel: 0, row: 0, quest: 0, bag: Array(COLS * ROWS).fill(null), fx: {} }, from);
+    Object.assign(this, { seat, look, place: 'beach', x: 0, y: 0, dir: 'd', hearts: 5, sel: 0, row: 0, quest: 0, zoom: 0, bag: Array(COLS * ROWS).fill(null), fx: {} }, from);
     this.fx = { ...from.fx }; // meals that still work: what they do, and for how many ticks
-    Object.assign(this, { seat, look, step: 0, moving: false, z: 0, vz: 0, air: false, fuel: TANK, burn: 0, act: null, inv: 0, slip: [0, 0], fade: 0, going: null, script: null, box: null, ui: null, plot: null, asleep: false, cam: null, hints: [], tick: 0, way: null, veer: 0, cheer: 0, show: 0, hidden: false, got: [], rescue: null, shove: null, line: null, ride: null, tame: null, hopped: 0, trail: [] });
+    Object.assign(this, { seat, look, own: numberOf(look), zoomed: 0, step: 0, moving: false, z: 0, vz: 0, air: false, fuel: TANK, burn: 0, act: null, inv: 0, slip: [0, 0], fade: 0, going: null, script: null, box: null, ui: null, plot: null, asleep: false, cam: null, hints: [], tick: 0, way: null, veer: 0, cheer: 0, show: 0, hidden: false, got: [], rescue: null, shove: null, line: null, ride: null, tame: null, hopped: 0, trail: [] });
   }
-  pack() { const { place, x, y, dir, hearts, sel, row, quest, bag, look, fx } = this; return { place, x: Math.round(x), y: Math.round(y), dir, hearts, sel, row, quest, bag, look, fx: { ...fx } }; }
+  pack() { const { place, x, y, dir, hearts, sel, row, quest, bag, look, fx, zoom } = this; return { place, x: Math.round(x), y: Math.round(y), dir, hearts, sel, row, quest, bag, look, fx: { ...fx }, zoom }; }
   get held() { return this.bag[this.row * COLS + this.sel]; }
   get busy() { return !!(this.script || this.ui || this.plot || this.asleep || this.going); }
   tile() { return [Math.floor(this.x / T), Math.floor((this.y - 2) / T)]; }
@@ -32,7 +37,7 @@ export class Farmer {
   update(S, c) {
     const R = S.region(this);
     this.tick++;
-    for (const k of ['inv', 'cheer', 'show', 'hopped']) if (this[k] > 0) this[k]--;
+    for (const k of ['inv', 'cheer', 'show', 'hopped', 'zoomed']) if (this[k] > 0) this[k]--;
     for (const k in this.fx) if (--this.fx[k] <= 0) { delete this.fx[k]; S.sound('squeak'); }
     if (this.going) { this.travel(S); return; }
     if (this.asleep || this.hidden) return;
@@ -105,8 +110,14 @@ export class Farmer {
   travel(S) {
     const w = this.going;
     this.fade = w.t < 14 ? w.t / 14 : w.t < 20 ? 1 : 1 - (w.t - 20) / 14;
-    if (++w.t === 15) { Object.assign(this, { place: w.place, x: w.x, y: w.y, dir: w.dir, air: false, z: 0, cam: null, slip: [0, 0], rescue: null }); S.arrived(this); }
+    if (++w.t === 15) { if (w.become) { S.become(this, w.become); return; } Object.assign(this, { place: w.place, x: w.x, y: w.y, dir: w.dir, air: false, z: 0, cam: null, slip: [0, 0], rescue: null }); S.arrived(this); }
     if (w.t > 34) { this.going = null; this.fade = 0; }
+  }
+  /** One step closer, or one step further away; round again for whoever has only one button for it. */
+  lens(S, d, round = false) {
+    const n = ZOOMS.length, was = this.zoom;
+    this.zoom = round ? (was + d + n) % n : clamp(was + d, 0, n - 1); this.zoomed = 110; S.told.add('zoom');
+    S.sound(this.zoom === was ? 'deny' : 'move');
   }
 
   // --- The jetpack ----------------------------------------------------------------------------------------------

@@ -11,6 +11,7 @@ import { stow } from './items.js';
 import { bang } from './fishing.js';
 import { viewOf, wayOf } from './way.js';
 import { button, PAINT } from './hud.js';
+import { dyed } from './folk.js';
 
 export const NEEDED = 5, NAME_LENGTH = 10, BAG = 30;
 const TOP = 2.5, WIND = 190, SHY = 104, REACH = 27;
@@ -21,26 +22,32 @@ const NAMES = {
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const spotIn = () => { const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * 0.8; return [(MEADOW.x + 0.5 + Math.cos(a) * MEADOW.rx * r) * T, (MEADOW.y + 0.5 + Math.sin(a) * MEADOW.ry * r) * T]; };
 const wild = (id, coat) => { const [x, y] = spotIn(); return { id, coat, owner: null, name: '', place: 'river', x, y, dir: Math.random() < 0.5 ? 'l' : 'r', mode: 'graze', bag: null, love: 0, fed: 0, petted: 0, rode: 0 }; };
-/** Two for now, one for each player: a brown one, and one with a red nose. More of them will come with the next regions. */
+/** Two for now: a brown one, and one with a red nose. More of them will come with the next regions. */
 const FIRST = [0, 4];
 export const newHerd = () => FIRST.map((coat, i) => wild(i + 1, coat));
-/** Games from before had a whole herd. Everybody keeps the one they rode last; what the others carried goes into its bag, or into the chest at home. */
-export function fewer(herd, chests) {
-  const kept = [0, 1].map((o) => herd.filter((d) => d.owner === o).sort((a, b) => b.rode - a.rode || b.love - a.love)[0]).filter(Boolean);
-  if (herd.length <= FIRST.length && kept.length === herd.filter((d) => d.owner !== null).length) return herd;
-  for (const d of herd) if (d.owner !== null && !kept.includes(d)) for (const s of d.bag ?? []) if (s) { const n = stow(kept.find((q) => q.owner === d.owner).bag, s.id, s.n); if (n) stow(chests[d.owner], s.id, n); }
-  while (kept.length < FIRST.length) kept.push(wild(1 + Math.max(0, ...kept.map((d) => d.id)), FIRST.find((c) => !kept.some((d) => d.coat === c))));
-  return kept;
+/**
+ * As many as it takes: one for each hero who has tamed one, and a wild one for
+ * each of the others who are here, `team`. Nobody is sent away while somebody
+ * is watching: `more` only adds. Games from before had a whole herd:
+ * everybody keeps the one they rode last, and what the others carried goes into
+ * its bag, or into the chest at home.
+ */
+export function gather(herd, chests, team, more = false) {
+  const owners = [...new Set(herd.map((d) => d.owner))].filter((o) => o !== null), kept = owners.map((o) => herd.filter((d) => d.owner === o).sort((a, b) => b.rode - a.rode || b.love - a.love)[0]);
+  for (const d of herd) if (d.owner !== null && !kept.includes(d)) for (const s of d.bag ?? []) if (s) { const n = stow(kept.find((q) => q.owner === d.owner).bag, s.id, s.n); if (n && chests[d.owner]) stow(chests[d.owner], s.id, n); }
+  const need = Math.max(FIRST.length - kept.length, team.filter((p) => !owners.includes(p.own)).length), free = herd.filter((d) => d.owner === null).slice(0, more ? herd.length : need), all = herd.filter((d) => kept.includes(d) || free.includes(d));
+  while (all.length < kept.length + need) all.push(wild(1 + Math.max(0, ...all.map((d) => d.id)), [...FIRST, 1, 2, 3].find((c) => !all.some((d) => d.coat === c)) ?? Math.floor(Math.random() * COAT_COUNT)));
+  return all;
 }
 const KEPT = ['id', 'coat', 'owner', 'name', 'place', 'x', 'y', 'dir', 'mode', 'bag', 'love', 'fed', 'petted', 'rode'];
 export const packHerd = (herd) => herd.map((d) => Object.fromEntries(KEPT.map((k) => [k, k === 'x' || k === 'y' ? Math.round(d[k]) : k === 'mode' ? (d.owner === null ? 'graze' : ['follow', 'home'].includes(d.mode) ? d.mode : 'stay') : d[k]])));
 
 // --- Whose is it? -------------------------------------------------------------------------------------------
-/** A reindeer belongs to the player who tamed it; to player one while that player is away. */
-export const mine = (S, p, d) => d.owner !== null && (d.owner === p.seat || (d.owner >= S.team.length && p.seat === 0));
+/** A reindeer belongs to the hero who tamed it, whoever plays that hero today. */
+export const mine = (S, p, d) => d.owner !== null && d.owner === p.own;
 export const herdOf = (S, p) => S.herd.filter((d) => mine(S, p, d));
 /** One each, for now. */
-export const roomFor = (S, p) => !S.herd.some((d) => d.owner === p.seat);
+export const roomFor = (S, p) => !S.herd.some((d) => d.owner === p.own);
 const stallOf = (S, d) => S.herd.filter((q) => q.owner !== null).indexOf(d);
 /** Where it goes when told to go home. */
 export function homeOf(S, d) {
@@ -111,8 +118,9 @@ function shy(S, R, d) {
 
 // --- Friends --------------------------------------------------------------------------------------------------------
 function friend(S, R, d) {
-  const p = S.team[d.owner] ?? S.team[0];
+  const p = S.team.find((q) => q.own === d.owner);
   d.pose = null;
+  if (!p && (d.mode === 'follow' || (d.mode === 'come' && !d.to))) d.mode = 'stay'; // nobody to follow today
   if (d.mode === 'follow') {
     if (p.place !== R.name) return;
     const line = S.herd.filter((q) => q.owner === d.owner && q.mode === 'follow' && q.place === R.name), k = line.indexOf(d), at = p.trail[p.trail.length - 5 - k * 5] ?? [p.x - 24 - k * 20, p.y], n = far(p, d), [x, y] = [at[0] - d.x, at[1] - d.y], m = Math.hypot(x, y);
@@ -199,7 +207,7 @@ function thrown(S, R, p, d) {
   S.sound('tumble'); S.hint(p, 'WHOA! SO CLOSE! CATCH IT AND TRY AGAIN.');
 }
 function tamed(S, R, p, d) {
-  Object.assign(d, { owner: p.seat, mode: 'ride', bag: Array(BAG).fill(null), love: 1, petted: S.day }); p.tame = null; p.ride = d; p.z = 0;
+  Object.assign(d, { owner: p.own, mode: 'ride', bag: Array(BAG).fill(null), love: 1, petted: S.day }); p.tame = null; p.ride = d; p.z = 0;
   S.told.add('tamed'); S.sting('tamed'); heart(R, d, 12); p.cheer = 0; p.hints.length = 0;
   for (let i = 0; i < 4; i++) R.bits.push(...S.puff(d.x, d.y - 16, 6, ['#ffd848', '#ff90a8', '#a0e8ff', '#ffffff'][i], 34));
   p.script = S.christen(p, d, true);
@@ -229,13 +237,13 @@ export function whistle(S, p) {
   if (R.inside && R.name !== 'stable') { S.hint(p, 'IT CANNOT HEAR YOU FROM IN HERE!'); return; }
   const best = own.find((q) => q.place === p.place) ?? own[0];
   if (best.place !== p.place) { // it comes flying, from the side with more sky
-    const s = p.x > (R.w * T) / 2 ? -1 : 1; Object.assign(best, { place: p.place, x: p.x + s * (S.team.length > 1 ? 200 : 350), y: p.y - 30, z: 70, vz: 1.4 });
+    const s = p.x > (R.w * T) / 2 ? -1 : 1; Object.assign(best, { place: p.place, x: p.x + s * ((S.team.length > 1 ? 200 : 350) / S.scale(p)), y: p.y - 30, z: 70, vz: 1.4 });
   }
   Object.assign(best, { mode: 'come', to: null, then: 'stay' });
 }
 export function sendHome(S, p, d) {
   const h = homeOf(S, d); if (!h) return false;
-  if (h.place === d.place) Object.assign(d, { mode: 'come', to: h, then: 'home' }); else Object.assign(d, { mode: 'away', n: S.team.length > 1 ? 70 : 110, dir: p.x > d.x ? 'l' : 'r' });
+  if (h.place === d.place) Object.assign(d, { mode: 'come', to: h, then: 'home' }); else Object.assign(d, { mode: 'away', n: Math.round((S.team.length > 1 ? 70 : 110) / S.scale(p)), dir: p.x > d.x ? 'l' : 'r' });
   S.sound('bells'); return true;
 }
 /** Friends that follow come along through gates, and into the stable. */
@@ -257,7 +265,14 @@ export function herdSleeps(S) {
 export const pace = (d) => 2.95 + (d.love ?? 0) * 0.09;
 
 // --- The picture ---------------------------------------------------------------------------------------------------------
-const suit = (S, d) => S.art.deer[d.coat % COAT_COUNT][d.owner === null ? 'wild' : d.owner ? 'blue' : 'red'];
+const suits = new WeakMap(); // the red one, dyed for whoever is not one of the first two
+export function suit(S, d) {
+  const all = S.art.deer[d.coat % COAT_COUNT], i = d.owner;
+  if (i === null) return all.wild;
+  if (i < 2 || d.coat % COAT_COUNT === COAT_COUNT - 1) return i ? all.blue : all.red; // the colour of a red nose is not to be touched
+  let mine = suits.get(all); if (!mine) suits.set(all, mine = []);
+  return (mine[i] ??= Object.fromEntries(Object.entries(all.red).map(([dir, v]) => [dir, Object.fromEntries(Object.entries(v).map(([k, img]) => [k, dyed(img, i)]))])));
+}
 const poseOf = (d, dir, t) => (d.z > 0 ? 'a' : d.moving > 0 ? ['a', 'stand', 'b', 'stand'][Math.floor(d.step) % 4] : d.pose === 'graze' && dir !== 'u' ? 'graze' : dir !== 'u' && dir !== 'b' && (t + d.id * 47) % 200 < 8 ? 'blink' : 'stand');
 const NOSE = { d: [0, 17], s: [25, 31], f: [15, 25] };
 const shine = (g, S, d, x, y, dir, flip) => { if (d.coat === COAT_COUNT - 1 && S.time > 1060 && NOSE[dir]) glow(g, x + (flip ? -1 : 1) * NOSE[dir][0], y - NOSE[dir][1], 15, 0xff4050, 0.75 + 0.15 * Math.sin(S.t * 0.09)); };
@@ -287,12 +302,12 @@ export function drawHearts(g, R) {
 }
 const HEART = ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'];
 const pip = (g, x, y, on, c = '#ff5878') => { for (const [o, col] of [[1, '#140c1e'], [0, on ? c : '#48407c']]) HEART.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === 'x') { g.fillStyle = col; g.fillRect(x + i - o, y + j - o, 1 + o * 2, 1 + o * 2); } })); };
-/** Above the heads, in the coordinates of one player's view: buttons to press, names, how good friends they are. */
-export function drawSigns(g, S, p, R, cx, cy) {
+/** Above the heads: buttons to press, names, how good friends they are. at: from a place in this region to the player's view. */
+export function drawSigns(g, S, p, R, at) {
   const { w } = p.view;
   for (const q of S.team) {
     if (q.place !== R.name || !q.tame) continue;
-    const m = q.tame, x = Math.round(q.x - cx), y = Math.round(q.y - q.z * 0.4 - cy) - 84, W = m.need * 11 - 4;
+    const m = q.tame, [x, y0] = at(q.x, q.y - q.z * 0.4 - 52), y = y0 - 32, W = m.need * 11 - 4;
     for (let i = 0; i < m.need; i++) pip(g, clamp(x, W / 2 + 6, w - W / 2 - 6) - W / 2 + i * 11, y + 16, i < m.n);
     for (let i = 0; i < m.miss; i++) { g.fillStyle = '#ff5050'; for (let k = 0; k < 5; k++) { g.fillRect(x - W / 2 + i * 9 + k, y + 27 + k, 2, 2); g.fillRect(x - W / 2 + i * 9 + 4 - k, y + 27 + k, 2, 2); } }
     if (m.key && q !== p) continue; // each player sees only their own button
@@ -305,7 +320,7 @@ export function drawSigns(g, S, p, R, cx, cy) {
   // The name of the nearest one
   const near = p.box || p.ride ? [] : S.herd.filter((d) => d.place === R.name && d.owner !== null && d.mode !== 'ride' && far(d, p) < 56).sort((a, b) => far(a, p) - far(b, p)).slice(0, 1);
   for (const d of near) {
-    const s = nameOf(d), W = s.length * 8 + 10, x = Math.round(d.x - cx), y = Math.round(d.y - cy - (d.z ?? 0)) - 74;
-    plate(g, x - W / 2, y, W, 14, 0.6); drawText(g, s, x, y + 3, { style: d.owner ? 'white' : 'gold' }); if (mine(S, p, d)) for (let i = 0; i < 5; i++) pip(g, x - 21 + i * 9, y - 9, i < d.love);
+    const s = nameOf(d), W = s.length * 8 + 10, [x, y0] = at(d.x, d.y - (d.z ?? 0) - 52), y = y0 - 22;
+    plate(g, x - W / 2, y, W, 14, 0.6); drawText(g, s, x, y + 3, { style: mine(S, p, d) ? 'gold' : 'white' }); if (mine(S, p, d)) for (let i = 0; i < 5; i++) pip(g, x - 21 + i * 9, y - 9, i < d.love);
   }
 }

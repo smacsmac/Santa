@@ -11,10 +11,11 @@ const ITEMS = [
   { label: '1P GAME', go: 'select', with: { players: 1 } },
   { label: '2P GAME', go: 'select', with: { players: 2 }, get locked() { return !saved().princess; } }, // it takes two heroes
   { label: 'OPTIONS', go: 'options' },
+  { label: 'QUIT', go: 'goodbye' },
 ];
 /** Asked next, once the number of players is known. */
 const WAYS = [{ label: 'STANDARD', hard: false, about: 'FOR EVERYBODY' }, { label: 'HARD', hard: true, about: 'MORE PENGUINS!' }];
-const rowY = (i) => 172 + i * 23;
+const rowY = (i) => 170 + i * 22;
 // Intro timing, in 60ths of a second
 const T_SANTA = 24, T_JET = 62, T_LAND = 78, T_READY = 150;
 
@@ -182,8 +183,8 @@ export class Title {
     });
     if (this.deny > 0) {
       g.fillStyle = 'rgba(8,4,26,0.82)';
-      g.fillRect(196, 240, 248, 16);
-      drawText(g, tr('SAVE THE PRINCESS FIRST!'), 320, 244, { style: 'gold' });
+      g.fillRect(196, 258, 248, 16);
+      drawText(g, tr('SAVE THE PRINCESS FIRST!'), 320, 262, { style: 'gold' });
     }
   }
 }

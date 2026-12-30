@@ -18,7 +18,7 @@ export const PLANS = {
   snowman: { name: 'SNOWMAN', w: 1, d: 1, grow: 60, cost: { snow: 12 } },
 };
 /** Everywhere a player may have put things: the bag, the chest at home, the bags of their reindeer. */
-const stocks = (S, p) => [p.bag, ...(S.homes[p.seat] ? [S.chests[p.seat]] : []), ...herdOf(S, p).map((d) => d.bag)];
+const stocks = (S, p) => [p.bag, ...(S.homes[p.own] ? [S.chests[p.own]] : []), ...herdOf(S, p).map((d) => d.bag)];
 export const have = (S, p, id) => stocks(S, p).reduce((n, list) => n + count(list, id), 0);
 export const lacks = (S, p, plan) => Object.entries(plan.cost ?? {}).filter(([id, n]) => have(S, p, id) < n).map(([id, n]) => [id, n - have(S, p, id)]);
 export function spend(S, p, plan) { for (const [id, n] of Object.entries(plan.cost ?? {})) { let left = n; for (const list of stocks(S, p)) if (left) left = take(list, id, left); } }
@@ -27,7 +27,7 @@ export const bill = (cost) => Object.entries(cost).map(([id, n]) => `${n} ${tr({
 
 /** Where to begin looking. */
 export function plotFor(S, p, key) {
-  const R = S.regions.farm, plan = PLANS[key], h = S.homes[p.seat], [x, y] = h && key === 'hitch' ? [h.x + 4, h.y + 2] : [p.tile()[0] + (key === 'igloo' || key === 'stable' ? 6 : 2), p.tile()[1] - (key === 'igloo' ? 6 : key === 'stable' ? 7 : 2)];
+  const R = S.regions.farm, plan = PLANS[key], h = S.homes[p.own], [x, y] = h && key === 'hitch' ? [h.x + 4, h.y + 2] : [p.tile()[0] + (key === 'igloo' || key === 'stable' ? 6 : 2), p.tile()[1] - (key === 'igloo' ? 6 : key === 'stable' ? 7 : 2)];
   return { key, plan, x: clamp(x, 3, R.w - 3 - plan.w), y: clamp(y, 4, R.h - 5 - plan.d), t: 0 };
 }
 const doorstep = (R, x, y) => { const t = R.thing(x, y - 1), k = t && KINDS[t.kind]; return !!(k?.door !== undefined && y === t.y + t.d && [k.door].flat().includes(x - t.x)); };
@@ -51,7 +51,7 @@ export function plotting(S, p, m, mouse) {
   if (m.dx || m.dy) put(plot.x + m.dx, plot.y + m.dy);
   let yes = m.ok && plot.t > 8;
   if (mouse?.tapped && plot.t > 8 && p.cam && mouse.x >= p.view.x && mouse.x < p.view.x + p.view.w) {
-    const x = Math.floor((mouse.x - p.view.x + p.cam[0]) / T), y = Math.floor((mouse.y + p.cam[1]) / T);
+    const z = S.scale(p), x = Math.floor(((mouse.x - p.view.x) / z + p.cam[0]) / T), y = Math.floor((mouse.y / z + p.cam[1]) / T);
     if (x >= plot.x - (w < 2) && x < plot.x + w + (w < 2) && y >= plot.y - (d < 2) && y < plot.y + d + (d < 2)) yes = true; else put(x - Math.floor(w / 2), y - Math.floor(d / 2));
   }
   plot.why = objection(S, p, plot.x, plot.y, plot.plan);
@@ -65,14 +65,14 @@ export function build(S, p, key, X, Y) {
     const t = R.thing(X + i, Y + j); if (t) { if (t.kind === 'fir') S.fell(R, t, i < w / 2 ? -1 : 1, 2); else R.drop(t); S.bitsAt(R, X + i, Y + j, 5, '#ffffff'); }
     if (wall && (w > 1 || R.at(X, Y) === SOIL)) R.set(X + i, Y + j, SNOW);
   }
-  if (key === 'igloo') S.homes[p.seat] = { x: X, y: Y };
+  if (key === 'igloo') S.homes[p.own] = { x: X, y: Y };
   if (key === 'stable') S.barn = { x: X, y: Y };
-  if (key === 'hitch') { for (const t of R.things.filter((q) => q.kind === 'hitch' && q.seat === p.seat)) R.drop(t); S.posts[p.seat] = { x: X, y: Y }; }
+  if (key === 'hitch') { for (const t of R.things.filter((q) => q.kind === 'hitch' && q.seat === p.own)) R.drop(t); S.posts[p.own] = { x: X, y: Y }; }
   S.sound('crack');
-  return R.put(plan.kind ?? key, X, Y, { seat: p.seat, v: plan.v ?? 0, grow: plan.grow, total: plan.grow });
+  return R.put(plan.kind ?? key, X, Y, { seat: p.own, v: plan.v ?? 0, grow: plan.grow, total: plan.grow });
 }
 export function ghost(g, S, p, top) {
-  const { plot } = p, { w, d, need = [] } = plot.plan, X = plot.x * T, Y = plot.y * T, ok = !plot.why, pic = S.pic({ kind: plot.plan.kind ?? plot.key, v: plot.plan.v ?? 0, seat: p.seat });
+  const { plot } = p, { w, d, need = [] } = plot.plan, X = plot.x * T, Y = plot.y * T, ok = !plot.why, pic = S.pic({ kind: plot.plan.kind ?? plot.key, v: plot.plan.v ?? 0, seat: p.own });
   if (!top) {
     for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { g.fillStyle = ok ? 'rgba(88,224,96,0.55)' : 'rgba(240,56,64,0.55)'; g.fillRect(X + i * T + 1, Y + j * T + 1, T - 2, T - 2); }
     g.fillStyle = 'rgba(255,255,255,0.4)'; for (const [i, j] of need) g.fillRect(X + i * T + 1, Y + j * T + 1, T - 2, T - 2); return;

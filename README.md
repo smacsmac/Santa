@@ -38,11 +38,20 @@ Dans **Christmas Town** (niveau 2), les boutons servent à la vie de tous les jo
 | Renne sauvage : le bouton qui s'affiche (vert, bleu, jaune, rouge) | Espace, X, V, C | 0, Entrée, +, . | A, X, Y, B | Les quatre ronds de couleur |
 | Changer d'outil | 1 à 0, ou la molette | 7 et 9 | Gâchettes LT et RT | Toucher la barre |
 | Changer de ligne | R | 1 et 3 | LB et RB | |
-| Ouvrir le sac (et quitter) | Entrée, I ou Échap | * ou / | Start | En haut à droite |
+| Voir la ferme de plus loin ou de plus près | B (ou - et =) | / | Stick droit, haut ou bas (ou appuyer dessus) | Dans le sac : Zoom |
+| Ouvrir le sac (et quitter) | Entrée, I ou Échap | * | Start | En haut à droite |
 | Dans le sac ou le coffre : prendre et poser / envoyer de l'autre côté / fermer | Espace / X / Échap | 0 / Entrée / . | A / X / B | Toucher une case, puis une autre |
 | Changer de héros | Tab | - | Back | Bouton violet |
 
 À deux : deux manettes, une manette et le clavier, ou le clavier et le pavé numérique.
+
+**Manettes** : chaque manette reste attachée à son joueur, du début à la fin.
+
+- Si l'une d'elles perd la connexion, le jeu se met en pause et attend qu'elle revienne. Elle retrouve alors le même joueur, même si le navigateur lui donne un autre numéro. On peut aussi continuer sans elle.
+- Si les deux se déconnectent, ou si une manette de plus arrive, le jeu demande à qui elle est.
+- À Christmas Town, le menu du sac permet d'échanger les deux manettes.
+
+**Quitter** : dans le menu de l'écran titre. Un navigateur refuse souvent qu'une page se ferme elle-même ; le jeu dit alors au revoir, et on peut fermer la fenêtre.
 
 **Difficulté** : après « 1 joueur » ou « 2 joueurs », on choisit *Standard* ou *Difficile*. En difficile, il y a bien plus de manchots au niveau 0, et au niveau 1 le lance-neige se vise à la main, puis il faut renvoyer les boules de neige au bon moment.
 
@@ -108,8 +117,20 @@ Une île vue de dessus, à explorer et à cultiver, dans l'esprit de Stardew Val
 
 ![Christmas Town](preview-town.png)
 
+### Les fermes et leurs habitants
+
+![Qui es-tu ?](preview-farms.png)
+
+- **Jusqu'à quatre fermes**, chacune avec son nom, ses jours, son argent et ses régions. On en choisit une en entrant dans le niveau 2, ou on en commence une autre. On peut aussi changer son nom ou l'effacer (le jeu demande deux fois).
+- **Chaque héros a ses propres affaires dans chaque ferme** : son igloo, son coffre, son sac, son renne et son poteau, avec un drapeau de sa couleur. On choisit son héros en entrant : la princesse retrouve toujours l'igloo de la princesse, avec n'importe quelle manette. Un héros qui n'a encore rien plante sa tente chez les autres, et Nougat lui construit son igloo. Il y a de la place pour six.
+- **Changer de héros en jeu** fait passer d'un habitant à l'autre : chacun est resté là où on l'avait laissé.
+- **Une ferme commencée avant cette version** est gardée : la princesse reçoit tout ce qui était au joueur 1, et Santa ce qui était au joueur 2. Si ce n'est pas le bon partage, « Deux héros échangent leurs affaires », sur l'écran des fermes, l'arrange.
+- **Le zoom** a quatre crans. Chaque joueur a le sien, même sur l'écran partagé, et le jeu le retient pour chaque héros.
+
+### La vie à la ferme
+
 - **L'arrivée** : le bateau s'échoue sur la plage. Impossible de repartir : la réparation coûte 5000 pièces.
-- **Nougat**, l'ours bâtisseur, attend à la ferme. Avec 20 neiges ramassées à la pelle, il construit un igloo où l'on veut (3 × 3 cases ; les arbres qui gênent disparaissent). À deux, chaque joueur a le sien.
+- **Nougat**, l'ours bâtisseur, attend à la ferme. Avec 20 neiges ramassées à la pelle, il construit un igloo où l'on veut (3 × 3 cases ; les arbres qui gênent disparaissent). Chaque héros a le sien.
 - **Dans l'igloo**, bien plus grand à l'intérieur : un lit pour dormir jusqu'au lendemain et un coffre avec la hache, la pioche, la houe et 10 graines.
 - **Les sucres d'orge** poussent même en hiver, sans arrosage : préparer la terre avec la houe, semer, dormir trois nuits, récolter.
 - **La hotte** rouge, à côté de Nougat : ce qu'on y met est vendu pendant la nuit. Nougat revend des graines à 20 pièces.
@@ -149,7 +170,7 @@ La sole flocon, un poisson de la rivière, rend discret elle aussi quand on la m
 - **Le bouton vert à côté de lui** ouvre son menu : monter, le faire suivre ou attendre, son sac (30 cases de plus), une friandise, son nom, rentrer chez lui. Les caresses et les friandises remplissent ses cinq cœurs, et il court un peu plus vite.
 - **Le bouton rouge** le siffle : il arrive de n'importe où.
 - **Le dressage à la souris** : on clique sur la bonne touche, en bas de l'écran.
-- **Nougat construit** un poteau en sucre d'orge près de l'igloo (8 bois, un par joueur), puis une écurie de six places (50 bois et 30 pierres), où l'on entre et d'où l'on sort à dos de renne. Pour l'instant, c'est un renne par joueur, avec ou sans écurie. Il fait aussi des lanternes, des bancs, des sapins décorés et des bonshommes de neige.
+- **Nougat construit** un poteau en sucre d'orge près de l'igloo (8 bois, un par héros), puis une écurie de six places (50 bois et 30 pierres), où l'on entre et d'où l'on sort à dos de renne. Pour l'instant, c'est un renne par héros, avec ou sans écurie. Il fait aussi des lanternes, des bancs, des sapins décorés et des bonshommes de neige.
 
 Les barrières rouges et blanches marquent les chemins vers la suite : le nord de la plage, la forêt, les mines et la ville avec son château.
 
@@ -166,6 +187,7 @@ Les barrières rouges et blanches marquent les chemins vers la suite : le nord d
 - [x] Christmas Town, deuxième partie : la rivière, la pêche, le magasin et le restaurant
 - [x] Christmas Town, troisième partie : les rennes, l'écurie, les plats à effets et les quatre cannes
 - [x] Images dans les menus des marchands, lancer long, sabre pour couper, marche en diagonale, dressage à quatre boutons
+- [x] Jusqu'à quatre fermes, un igloo et un renne par héros, zoom pour chaque joueur, manettes attachées à leur joueur
 - [ ] Christmas Town, la suite : forêt, mines, ville et château
 
 ## Organisation du code
@@ -173,11 +195,11 @@ Les barrières rouges et blanches marquent les chemins vers la suite : le nord d
 Aucune installation ni compilation : du JavaScript simple. Tous les dessins et tous les sons sont générés par le code au démarrage.
 
 - `src/main.js` : démarrage, boucle de jeu, changement d'écran
-- `src/scenes/` : un fichier par écran, et `backdrop.js` pour tout ce qui bouge dans le village
+- `src/scenes/` : un fichier par écran, `backdrop.js` pour tout ce qui bouge dans le village et `pads.js` pour les manettes perdues ou en trop
 - `src/stage/` : le niveau (`level.js` = plan des salles, `player.js` = mouvements des héros, `team.js` = le duo et le partenaire automatique, `saber.js` = sabres laser, `foes.js` = ennemis, `things.js` et `relics.js` = objets et pièges, `story.js` = cinématiques, `flight.js` = vol, `finale.js` = fin)
 - `src/voyage/` : le bateau (`course.js` = plan du parcours, `items.js` = obstacles et bonbons, `boat.js` = bateau et équipage, `gunner.js` = lance-neige, `pirates.js` = manchots pirates et Capitaine, `sea.js` = mer, ciel et coucher de soleil, `view.js` = perspective, `tale.js` = petites scènes)
 - `src/deck/` : le bateau vu de côté (`course.js` = plan du parcours, `items.js` = obstacles et trésors, `boat.js` = saut et plongée, `guard.js` = renvoi des boules, `foes.js` = pirates, prison et Capitaine, `night.js` = ciel et mer, `tale.js` = petites scènes)
-- `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `farmer.js` = mouvements et outils, `way.js` = les huit directions, `fishing.js` = pêche, poissons et canards, `reindeer.js` = rennes, `build.js` = constructions de Nougat, `items.js` = objets, plats et cannes, `panel.js` = sac, coffres, album des poissons et noms des rennes, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
+- `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `folk.js` = les six habitants et ce qui est à chacun, `farmer.js` = mouvements et outils, `way.js` = les huit directions, `fishing.js` = pêche, poissons et canards, `reindeer.js` = rennes, `build.js` = constructions de Nougat, `items.js` = objets, plats et cannes, `panel.js` = sac, coffres, album des poissons et noms des rennes, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
 - `src/art/` : village, Santa, princesse, portraits, logo, villageois, prison, usine, île, temple. Les décors du niveau sont peints en arrière-plan (`worker.js`) pendant les menus
 - `src/audio/` : instruments, musique, moteur sonore
 - `src/core/` : outils de dessin pixel art, police, commandes, particules, sauvegarde

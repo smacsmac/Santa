@@ -237,16 +237,16 @@ function* site(S, p) {
 }
 /** Everything else he can build. Wood and stones may also lie in the chest at home, or in a reindeer's bag. */
 function* workshop(S, p, N) {
-  const list = Object.keys(PLANS).filter((k) => PLANS[k].cost && !(k === 'stable' && S.barn)), i = yield* N('WITH PLEASURE! WHAT SHALL IT BE?', [...list.map((k) => ({ s: PLANS[k].name, icon: k, bill: k === 'hitch' && S.posts[p.seat] ? null : PLANS[k].cost })), 'NOTHING TODAY']), key = list[i], plan = PLANS[key];
+  const list = Object.keys(PLANS).filter((k) => PLANS[k].cost && !(k === 'stable' && S.barn)), i = yield* N('WITH PLEASURE! WHAT SHALL IT BE?', [...list.map((k) => ({ s: PLANS[k].name, icon: k, bill: k === 'hitch' && S.posts[p.own] ? null : PLANS[k].cost })), 'NOTHING TODAY']), key = list[i], plan = PLANS[key];
   if (!key) return;
   const less = lacks(S, p, plan);
   if (less.length) { S.sound('deny'); if (key === 'stable') S.told.add('barnplan'); yield* N(fill('I STILL NEED: {list}. THE AXE IS FOR TREES, THE PICKAXE FOR STONES!', { list: bill(Object.fromEntries(less)) })); return; }
-  if (key === 'hitch' && S.posts[p.seat] && (yield* N('SHALL WE MOVE YOUR POST? THAT IS NO TROUBLE.', ['YES, MOVE IT', 'NO, LEAVE IT']))) return;
+  if (key === 'hitch' && S.posts[p.own] && (yield* N('SHALL WE MOVE YOUR POST? THAT IS NO TROUBLE.', ['YES, MOVE IT', 'NO, LEAVE IT']))) return;
   p.plot = plotFor(S, p, key);
   while (p.plot && !p.plot.done) yield;
   const { x: X, y: Y, done } = p.plot; p.plot = null;
   if (done === 'no') { yield* N('NO HURRY! COME BACK WHEN YOU KNOW WHERE.'); return; }
-  if (key !== 'hitch' || !S.posts[p.seat]) spend(S, p, plan);
+  if (key !== 'hitch' || !S.posts[p.own]) spend(S, p, plan);
   const t = build(S, p, key, X, Y); p.look2 = [(X + plan.w / 2) * T, (Y + plan.d - 1) * T];
   while (t.grow > 0) yield;
   S.save(); yield* wait(40); p.look2 = null;
