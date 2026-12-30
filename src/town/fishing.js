@@ -24,11 +24,12 @@ export const isRod = (id) => id in RODS;
 export const catches = (bag) => bag.filter((s) => s && FISH[s.id]);
 
 const water = (g) => g === WATER || g === SEA, rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-/** How far the line reaches in one direction. */
-function reach(R, p, dir) {
+/** Where the float comes down in one direction. far: from 0, a tap on the button, to 1, a long wind-up. */
+const LONGEST = 150;
+function reach(R, p, dir, far = 0) {
   const [a, b] = FACE[dir];
   const deck = R.at(Math.floor((p.x + a * 40) / T), Math.floor((p.y - 5 + b * 34) / T)) === DECK; // over the whole pier, if need be
-  for (let d = deck ? 116 : 66; d >= 16; d -= 5) { const x = p.x + a * d, y = p.y - 5 + b * d * 0.86; if (water(R.at(Math.floor(x / T), Math.floor(y / T))) && water(R.at(Math.floor(x / T), Math.floor((y + 5) / T)))) return [x, y]; }
+  const most = deck ? 116 : 66; for (let d = most + (LONGEST - most) * far; d >= 16; d -= far ? 3 : 5) { const x = p.x + a * d, y = p.y - 5 + b * d * 0.86; if (water(R.at(Math.floor(x / T), Math.floor(y / T))) && water(R.at(Math.floor(x / T), Math.floor((y + 5) / T)))) return [x, y]; }
   return null;
 }
 export function cast(S, R, p) {
@@ -37,28 +38,36 @@ export function cast(S, R, p) {
   const dir = [p.dir, ...Object.keys(FACE)].find((d) => reach(R, p, d));
   if (!dir) { S.hint(p, R.mid || R.shore ? 'STAND CLOSER TO THE WATER' : 'YOU CAN FISH IN THE RIVER AND IN THE SEA'); S.sound('deny'); return; }
   const [x, y] = reach(R, p, dir);
-  p.dir = dir; p.act = null; p.moving = false;
-  p.line = { st: 'cast', t: 0, x, y, x0: p.x, y0: p.y, fx: p.x, fy: p.y - 30, rod: p.held.id, still: false };
-  S.sound('swish');
+  p.dir = dir; p.way = p.act = null; p.moving = false;
+  p.line = { st: 'aim', t: 0, x, y, x0: p.x, y0: p.y, fx: p.x, fy: p.y - 30, rod: p.held.id, still: false, far: 0 };
 }
 function choose(S, p, l, R) {
   if (!S.told.has('fished')) return R.shore ? 'herring' : 'trout';
-  const sea = !!R.shore, lucky = RODS[l.rod].rare, list = Object.entries(FISH).filter(([, f]) => (f.both || !!f.sea === sea) && (!f.night || S.time >= NIGHTFALL)).map(([id, f]) => [id, f.w ** lucky]);
+  const sea = !!R.shore, lucky = RODS[l.rod].rare * (1 - 0.2 * l.far), list = Object.entries(FISH).filter(([, f]) => (f.both || !!f.sea === sea) && (!f.night || S.time >= NIGHTFALL)).map(([id, f]) => [id, f.w ** lucky]);
   if (Math.random() < 0.07) return 'sock';
   let u = Math.random() * list.reduce((a, [, w]) => a + w, 0);
   for (const [id, w] of list) if ((u -= w) < 0) return id;
   return list[0][0];
 }
-/** One tick with a line in the water. c: { press, hold, quit, x, y } */
+/** One tick with a line in the water. c: { press, hold, quit, blue, x, y }; blue: the button that throws is still down */
 export function fish(S, p, c) {
   const l = p.line, R = S.region(p), hard = S.party.hard, near = R.shoal?.some((f) => Math.hypot(f.x - l.x, f.y - l.y) < 34), away = Math.hypot(c.x, c.y);
   l.t++;
   if (away < 0.3) l.still = true;
   if (p.air || p.going || Math.hypot(p.x - l.x0, p.y - l.y0) > 6) { p.line = null; return; }
+  if (l.st === 'aim') { // the longer the button stays down, the further it goes
+    if (c.quit) { p.line = null; return; }
+    if (away > 0.6) { const d = Math.abs(c.x) > Math.abs(c.y) ? (c.x < 0 ? 'l' : 'r') : c.y < 0 ? 'u' : 'd'; if (d !== p.dir && reach(R, p, d)) p.dir = d; }
+    const was = l.far; l.far = clamp((l.t - 10) / 48, 0, 1); [l.x, l.y] = reach(R, p, p.dir, l.far) ?? [l.x, l.y]; [l.fx, l.fy] = tip(p, l); l.fy += 9 + Math.sin(l.t * 0.3) * 1.5;
+    if (l.far && l.t % 8 === 0 && l.far < 1) S.sound('reel'); if (l.far === 1 && was < 1) S.sound('star');
+    if (!c.blue) { l.st = 'cast'; l.t = Math.min(9, l.t); S.sound('swish'); if (l.far > 0.4) { S.sound('throw'); S.told.add('far'); } }
+    return;
+  }
   if (l.st === 'cast') {
-    const k = clamp((l.t - 10) / 18, 0, 1), [a, b] = tip(p, l);
-    l.fx = a + (l.x - a) * k; l.fy = b + (l.y - b) * k - Math.sin(k * Math.PI) * 22;
-    if (l.t < 28) return;
+    const span = 18 + l.far * 12, k = clamp((l.t - 10) / span, 0, 1), [a, b] = tip(p, l);
+    l.fx = a + (l.x - a) * k; l.fy = b + (l.y - b) * k - Math.sin(k * Math.PI) * (22 + l.far * 26);
+    if (l.t < 10 + span) return;
+    if (S.told.has('fished') && !S.told.has('far')) { S.told.add('far'); S.hint(p, S.how('far', p)); }
     Object.assign(l, { st: 'wait', t: 0, bait: count(p.bag, 'bait') > 0 });
     if (l.bait) take(p.bag, 'bait');
     l.left = Math.round(Math.max(50, rand(110, 300) * RODS[l.rod].pace * (l.bait ? 0.5 : 1) * (near ? 0.6 : 1))); l.nib = Math.round(l.left * rand(0.3, 0.7));
@@ -101,7 +110,7 @@ function land(S, R, p, l) {
   if (l.id === 'sock') { l.coins = 5 + Math.floor(Math.random() * 5) * 5; S.money += l.coins; S.sound('coin'); return; }
   l.first = !S.fish[l.id]; S.fish[l.id] = (S.fish[l.id] ?? 0) + 1; S.told.add('fished');
   // How long is it? A record is worth a tip
-  const best = S.sizes[l.id] ?? 0; l.cm = Math.max(5, Math.round(FISH[l.id].cm * (0.72 + Math.random() ** 1.5 * RODS[l.rod].big)));
+  const best = S.sizes[l.id] ?? 0; l.cm = Math.max(5, Math.round(FISH[l.id].cm * (0.72 + Math.random() ** 1.5 * RODS[l.rod].big) * (1 + 0.2 * l.far)));
   if (l.cm > best) { S.sizes[l.id] = l.cm; if (best) { l.record = Math.ceil(ITEMS[l.id].price / 2); S.money += l.record; } }
   if (l.gift?.k >= 1) unwrap(S, R, p, l);
   if (l.id === 'flake' && l.first) S.hint(p, 'EAT THIS FISH AND YOU ARE AS QUIET AS SNOW!');
@@ -146,14 +155,15 @@ export function drawDuck(g, S, R, d) { const i = d.vx > 0 ? 0 : 1, pic = S.art.t
 // --- Rod, line and float ----------------------------------------------------------------------------------------------
 const HAND = { r: [8, -13], l: [-8, -13], d: [7, -11], u: [9, -18] }, REST = { r: -42, l: -138, d: -20, u: -64 };
 function tip(p, l) {
-  const [hx, hy] = HAND[p.dir], s = p.dir === 'l' ? -1 : 1, swing = l.st === 'cast' ? (l.t < 9 ? -70 * (l.t / 9) : -70 + 82 * Math.min(1, (l.t - 9) / 6) - 12 * clamp((l.t - 15) / 8, 0, 1)) : l.st === 'reel' ? -26 + Math.sin(l.t * 0.5) * 3 : l.st === 'bite' ? 10 : 0, a = ((REST[p.dir] + swing * s) * Math.PI) / 180;
+  const [hx0, hy0] = HAND[p.dir], s = p.dir === 'l' ? -1 : 1, lift = l.st === 'aim' ? Math.min(1, l.t / 9) : l.st === 'cast' ? (l.t < 9 ? l.t / 9 : Math.max(0, 1 - (l.t - 9) / 6)) : 0, hx = hx0 - s * 4 * lift, hy = hy0 + (-28 - hy0) * lift, // up over the head, then down again
+     up = -70 - 22 * l.far, swing = l.st === 'aim' ? up * Math.min(1, l.t / 9) + (l.far === 1 ? Math.sin(l.t * 0.9) * 2 : 0) : l.st === 'cast' ? (l.t < 9 ? up * (l.t / 9) : up + (12 - up) * Math.min(1, (l.t - 9) / 6) - 12 * clamp((l.t - 15) / 8, 0, 1)) : l.st === 'reel' ? -26 + Math.sin(l.t * 0.5) * 3 : l.st === 'bite' ? 10 : 0, a = ((REST[p.dir] + swing * s) * Math.PI) / 180;
   return [p.x + hx + Math.cos(a) * 27, p.y + hy + Math.sin(a) * 27, p.x + hx, p.y + hy];
 }
 const COL = { rod: ['#7c4c30', '#c88c50'], rod3: ['#e03048', '#fff4f0'], rod4: ['#4888c8', '#d0f4ff'], rod2: ['#a86810', '#ffd848'] };
 export function drawLine(g, S, p) {
   const l = p.line;
   if (!l || l.st === 'got') return;
-  const [tx, ty, hx, hy] = tip(p, l), n = 24, sag = l.st === 'wait' ? 9 : l.st === 'reel' ? 0 : 3, bend = l.st === 'reel' || l.st === 'bite' ? 4 : 0, at = (k) => [hx + (tx - hx) * k, hy + (ty - hy) * k + bend * k * k];
+  const [tx, ty, hx, hy] = tip(p, l), n = 24, sag = l.st === 'wait' ? 9 + 7 * l.far : l.st === 'reel' || l.st === 'aim' ? 0 : 3, bend = l.st === 'reel' || l.st === 'bite' ? 4 : 0, at = (k) => [hx + (tx - hx) * k, hy + (ty - hy) * k + bend * k * k];
   for (let i = 0; i <= n; i++) { const [x, y] = at(i / n), w = i < 8 ? 4 : 3; g.fillStyle = '#140c1e'; g.fillRect(Math.round(x - w / 2), Math.round(y - w / 2), w, w); }
   for (let i = 0; i <= n; i++) { const [x, y] = at(i / n); g.fillStyle = COL[l.rod][l.rod === 'rod3' ? (i >> 1) % 2 : i > 6 ? 1 : 0]; g.fillRect(Math.round(x - 0.5), Math.round(y - 0.5), i < 8 ? 2 : 1, i < 8 ? 2 : 1); }
   g.fillStyle = '#c8d0e0'; g.fillRect(Math.round(hx - 1), Math.round(hy + 1), 3, 3);
@@ -164,11 +174,13 @@ export function drawLine(g, S, p) {
 export function drawFloat(g, S, p) {
   const l = p.line, x = Math.round(l.fx), y = Math.round(l.fy);
   if (l.st === 'got') return;
-  if (l.st !== 'cast') { const r = l.st === 'wait' ? 6 + ((l.t >> 3) % 5) : 7 + ((l.t >> 1) % 9); g.strokeStyle = `rgba(230,248,255,${l.st === 'wait' ? 0.55 - ((l.t >> 3) % 5) * 0.09 : 0.75 - ((l.t >> 1) % 9) * 0.07})`; g.lineWidth = 1; g.beginPath(); g.ellipse(x + 0.5, y + 1.5, r, r * 0.45, 0, 0, 7); g.stroke(); }
+  if (l.st === 'aim') { // a ring where it will come down
+    if (l.far) { const r = 9 - ((l.t >> 2) % 4), X = Math.round(l.x), Y = Math.round(l.y); for (const [o, c] of [[1, 'rgba(12,30,84,0.55)'], [0, l.far === 1 ? '#ffe070' : '#ffffff']]) { g.strokeStyle = c; g.lineWidth = 1; g.beginPath(); g.ellipse(X + 0.5, Y + 0.5 + o, r, r * 0.5, 0, 0, 7); g.stroke(); } g.fillStyle = '#ffffff'; g.fillRect(X, Y, 1, 1); }
+  } else if (l.st !== 'cast') { const r = l.st === 'wait' ? 6 + ((l.t >> 3) % 5) : 7 + ((l.t >> 1) % 9); g.strokeStyle = `rgba(230,248,255,${l.st === 'wait' ? 0.55 - ((l.t >> 3) % 5) * 0.09 : 0.75 - ((l.t >> 1) % 9) * 0.07})`; g.lineWidth = 1; g.beginPath(); g.ellipse(x + 0.5, y + 1.5, r, r * 0.45, 0, 0, 7); g.stroke(); }
   if (l.st === 'reel') { g.fillStyle = 'rgba(12,30,84,0.5)'; g.beginPath(); g.ellipse(x, y + 2, 9, 4, Math.sin(l.t * 0.2) * 0.4, 0, 7); g.fill(); return; }
   const low = l.st === 'bite' ? 3 : 0;
   g.fillStyle = '#140c1e'; g.fillRect(x - 3, y - 6 + low, 7, 8 - low); g.fillStyle = '#e83040'; g.fillRect(x - 2, y - 5 + low, 5, 3); if (!low) { g.fillStyle = '#ffffff'; g.fillRect(x - 2, y - 2, 5, 3); } g.fillStyle = '#ffa0a0'; g.fillRect(x - 1, y - 5 + low, 1, 1);
-  if (l.st === 'cast') return; g.fillStyle = 'rgba(80,160,220,0.7)'; g.fillRect(x - 3, y + 1, 7, 1);
+  if (l.st === 'cast' || l.st === 'aim') return; g.fillStyle = 'rgba(80,160,220,0.7)'; g.fillRect(x - 3, y + 1, 7, 1);
 }
 /** Held up for everybody to see. */
 export function drawCatch(g, S, p) {
@@ -193,6 +205,13 @@ export function drawReel(g, S, p) {
   const l = p.line, { w } = p.view;
   if (!l || !p.cam) return;
   const px = p.x - Math.round(p.cam[0]), py = p.y - Math.round(p.cam[1]);
+  if (l.st === 'aim') { // how far: a candy cane that fills up
+    if (l.t < 11) return;
+    const W = 52, x = Math.round(clamp(px - W / 2, 6, w - W - 6)), y = Math.round(py - 74), n = Math.round((W - 4) * l.far), full = l.far === 1;
+    g.fillStyle = '#140c1e'; g.fillRect(x, y + 1, W, 9); g.fillRect(x + 1, y, W - 2, 11); g.fillStyle = '#48407c'; g.fillRect(x + 2, y + 2, W - 4, 7);
+    for (let i = 0; i < n; i++) for (let j = 0; j < 7; j++) { const red = (i + j + (full ? S.t >> 2 : 0)) % 8 < 4; g.fillStyle = full ? (red ? '#ffb428' : '#fff0a0') : red ? '#ff5068' : '#ffffff'; g.fillRect(x + 2 + i, y + 2 + j, 1, 1); }
+    g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(x + 2, y + 3, n, 1); return;
+  }
   if (l.st === 'bite') { const y = py - 58 - Math.abs(Math.sin(l.t * 0.3)) * 5; bang(g, px, y, 2); button(g, S, p, 'green', clamp(px + 32, 24, w - 24), y - 14, l.t % 16 < 8); return; }
   if (l.st === 'got') {
     const s = l.id === 'sock' ? tr('AN OLD SOCK! WITH {n} COINS IN IT!').replace('{n}', l.coins) : tr(ITEMS[l.id].name) + (l.first ? ` - ${tr('NEW!')}` : ''), W = Math.min(w - 8, s.length * 8 + 20), X = clamp(px, W / 2 + 4, w - W / 2 - 4);

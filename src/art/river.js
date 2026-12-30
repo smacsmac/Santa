@@ -115,7 +115,7 @@ function pier() {
 }
 const railing = () => { const W = BRIDGE * T, d = stand(W + 4, 24, W / 2 + 2, 22); rail(d, 0); return d; };
 
-const things = {
+export const things = {
   shop, inn, bridge, railing, pier,
   post: () => { const d = stand(12, 26, 6, 22); d.limb([0, 2], [0, -13], 2.8, BARK); d.blob(0, -15.4, 4, 2.6, FUR); d.dot(0, -8, 6, 2, 0xe8dcb8); return d; },
   barrel: () => { const d = stand(26, 34, 13, 30); d.form([[-8, 0, 1], [-10, -10], [-8, -21, 1], [8, -21, 1], [10, -10], [8, 0, 1]], WOOD, { R: 7, tex: (x) => ((x - 13) % 4 === 0 ? -0.14 : 0) }); for (const y of [-5, -16]) d.band([[-9, y], [0, y + 1.6], [9, y]], 1.1, STEEL); d.blob(0, -21, 8, 3, BLACK); for (const [x, y, a] of [[-4, -22, 0.4], [2, -24, 0], [6, -22, -0.3]]) d.blob(x, y, 2.6, 4, MINT, { rot: a }); return d; },

@@ -1,11 +1,11 @@
 // Reindeer, and everything that comes with them: a candy cane to tie them to, a
 // stable to keep them in, new rods, new dishes, and the signs of what a dish does.
-import { ramp, bayer, noise, rng } from '../core/pix.js';
+import { Pix, ramp, bayer, noise, rng } from '../core/pix.js';
 import { INK, FUR, STEEL, BLACK } from './palette.js';
 import { CRIMSON, PEACH, MINT, ROSE, GOLD, star } from './chibi.js';
 import { stand } from './walkers.js';
-import { T, BARK, ROCK, ICE, LEAF, WOOD, PLUM, CANVAS, BERRY, ROYAL, pick, spot, stripes, icon, still } from './town.js';
-import { hall, garland, mat, rodIcon, GINGER, YELLOW, BRICK } from './river.js';
+import { T, BARK, ROCK, ICE, LEAF, WOOD, PLUM, CANVAS, BERRY, ROYAL, pick, spot, stripes, icon, still, yard } from './town.js';
+import { things as bank, hall, garland, mat, rodIcon, GINGER, YELLOW, BRICK } from './river.js';
 
 // --- The animal -------------------------------------------------------------------------------------------
 export const DEER = { w: 64, h: 66, cx: 32, foot: 61 };
@@ -15,7 +15,7 @@ const COATS = [COAT, ramp([0x5c5878, 0x948eac, 0xc8c4d4, 0xe8e4ec, 0xf8f6fa, 0xf
 export const COAT_COUNT = COATS.length;
 const LEGS = { stand: [0, 0, 0, 0], a: [6, 3, -4, -7], b: [-5, -2, 5, 2] }; // how far each hoof is from its place: far front, near front, far back, near back
 
-/** pose: stand, a, b, graze or blink. only: 'head' leaves everything else out. */
+/** dir: d, u, s, and f and b half way between them, as in walkers.js. pose: stand, a, b, graze or blink. only: 'head' leaves everything else out. */
 function deer(dir, pose, { tame = false, nose = false, only = null } = {}) {
   const d = stand(DEER.w, DEER.h, DEER.cx, DEER.foot), step = LEGS[pose] ?? LEGS.stand, run = pose === 'a' || pose === 'b', b = pose === 'a' ? -2 : 0, shut = pose === 'blink', snout = nose ? CRIMSON : BLACK;
   // Antlers in one piece: a beam and its tines, joined before anything is painted
@@ -60,7 +60,44 @@ function deer(dir, pose, { tame = false, nose = false, only = null } = {}) {
     if (tame) { for (const s of [-1, 1]) d.form([[s * 4, -27 + b, 1], [s * 9.4, -25 + b], [s * 12, -14 + b, 1], [s * 8, -13 + b, 1]], CRIMSON, { R: 3, bias: s > 0 ? -0.06 : 0 }); d.band([[-7, -14 + b], [0, -10.4 + b], [7, -14 + b]], 1.8, CRIMSON); for (const [x, y] of [[-4.4, -11], [0, -9], [4.4, -11]]) bell(x, y + b); }
     head(); return d.p;
   }
+  if (dir === 'f') {
+    // Half way between the side and the front: rump at the back on the left, head in front on the right
+    const hx = 9.6, hy = -28 + b, head = () => {
+      antler(hx + 4, hy - 5.6, 1, 0.85); if (!only) antler(hx - 3.6, hy - 5.8, -1, 0.95); // the other one stays behind the rider, whose face is worth seeing
+      d.form([[hx + 5, hy - 3.6], [hx + 12, hy - 7, 1], [hx + 7.4, hy + 0.6]], COAT, { R: 2.4, bias: -0.08 });
+      d.form([[hx - 5, hy - 3.4], [hx - 13, hy - 6, 1], [hx - 6.8, hy + 1.8]], COAT, { R: 2.4 }); d.form([[hx - 6.6, hy - 2.6], [hx - 11, hy - 4.6, 1], [hx - 7, hy]], PEACH, { R: 2, w: 0, bias: -0.06 });
+      d.form([[hx - 7.8, hy - 2.6], [hx - 4.6, hy - 7.4], [hx + 4.6, hy - 7.4], [hx + 7.8, hy - 3], [hx + 7.8, hy + 3.4], [hx + 6.6, hy + 8.4], [hx - 1, hy + 8.6], [hx - 6, hy + 4.4]], COAT, { R: 7, bias: 0.03 });
+      d.blob(hx + 3.6, hy + 5.6, 5.3, 4.2, PALE, { R: 4 }); d.blob(hx + 5.6, hy + 3.4, nose ? 3 : 2.5, nose ? 2.7 : 1.9, snout, { bias: nose ? 0.14 : 0 }); d.dot(hx + 4.6, hy + 2.4, 1, 1, nose ? 0xffffff : 0xc8d0f0);
+      d.dot(hx + 3.4, hy + 8, 4, 1, 0x8c6460); eye(hx - 2.2, hy - 0.4); eye(hx + 6.4, hy - 1, 2); d.dot(hx - 3.6, hy + 3.4, 3, 1, 0xf49c90);
+      if (tame) { d.band([[hx - 6.6, hy + 1.4], [hx - 1.6, hy + 5]], 0.8, CRIMSON, { w: 0 }); d.blob(hx + 0.4, hy - 7, 2, 1.8, LEAF); d.dot(hx + 0.4, hy - 7.4, 2, 2, BERRY); }
+    };
+    if (only) { head(); return d.p; }
+    const pace = (x, y, k, far, len) => leg(x, y, k * 0.8, far, len + k * 0.34);
+    pace(-3, -14 + b, step[2], true, 7.6 - b); pace(-9.4, -13 + b, step[3], false, 9.6 - b); pace(8.4, -12 + b, step[0], true, 10 - b);
+    d.form([[-13, -21 + b], [-17.4, -26 + b], [-17, -18.6 + b]], PALE, { R: 2 });
+    const body = d.q.shape([[-13.6, -17 + b], [-11.4, -24 + b], [-4.6, -26 + b], [3, -25 + b], [9.6, -21 + b], [11.4, -14 + b], [8, -8.4 + b], [2, -7.6 + b], [-5, -9.6 + b], [-11, -11.4 + b]].map(d.at)).or(d.q.shape([[0, -23 + b], [3.6, -30 + b], [10, -33 + b], [15, -27 + b], [13, -17 + b], [8, -9 + b], [2, -13 + b]].map(d.at)));
+    d.q.S(body, COAT, { R: 8 });
+    const fur = (pts, o) => d.q.S(d.q.shape(pts.map(d.at)).and(body), PALE, { R: 4, w: 0, ...o }); fur([[3.6, -24 + b], [13, -24 + b], [12.4, -15 + b], [8.4, -8 + b], [4.4, -11 + b]]); fur([[-10, -11.4 + b], [-4, -11.4 + b], [2, -9 + b], [-3, -7 + b]], { bias: -0.1 });
+    if (tame) { d.form([[-11, -24.6 + b, 1], [-1, -26.6 + b, 1], [2.6, -13 + b, 1], [-8.4, -14.6 + b, 1]], CRIMSON, { R: 6 }); d.band([[-8.2, -14.8 + b], [2.4, -13.2 + b]], 1, GOLD, { R: 1, w: 0 }); d.dot(-4, -19 + b, 3, 3, 0xffe070); d.dot(-4, -19 + b, 1, 5, 0xffe070); d.dot(-4, -19 + b, 5, 1, 0xffe070); d.band([[3.4, -18 + b], [7.6, -13.4 + b], [12.6, -16.4 + b]], 1.8, CRIMSON); }
+    pace(3, -11.6 + b, step[1], false, 12 - b);
+    if (tame) for (const [x, y] of [[4.6, -15], [8, -12.4], [11.6, -14.4]]) bell(x, y + b);
+    head(); return d.p;
+  }
   if (only) return d.p;
+  if (dir === 'b') {
+    // Half way between the side and the back: rump in front on the left, head away on the right
+    const hx = 9.4, hy = -36 + b, pace = (x, y, k, far, len) => leg(x, y, k * 0.8, far, len - k * 0.34);
+    antler(hx + 3.4, hy - 4.6, 1, 0.85); antler(hx - 3.4, hy - 4.8, -1, 0.95);
+    pace(3.4, -14 + b, step[0], true, 8 - b); pace(-8.6, -13 + b, step[2], true, 11 - b); pace(9, -13.6 + b, step[1], false, 10 - b);
+    d.blob(hx + 6, hy + 3.4, 3.4, 3, PALE, { R: 3, bias: -0.04 }); d.blob(hx + 8.6, hy + 2, nose ? 2 : 1.5, nose ? 2 : 1.4, snout, { bias: nose ? 0.14 : 0 });
+    for (const [s, k] of [[-1, 1], [1, 0.8]]) d.form([[hx + s * 5 * k, hy - 2.4], [hx + s * 13 * k, hy - 5.4, 1], [hx + s * 7 * k, hy + 2.4]], COAT, { R: 2.4, bias: s > 0 ? -0.08 : -0.02 });
+    const body = d.q.shape([[-14, -15 + b], [-12, -23 + b], [-5, -26.4 + b], [4, -26 + b], [10.4, -22 + b], [11.4, -15 + b], [6, -10.6 + b], [-2, -8.6 + b], [-9, -8.4 + b]].map(d.at)).or(d.q.shape([[-1, -23 + b], [3.6, -31 + b], [9, -36 + b], [15, -31 + b], [14, -20 + b], [8, -14 + b]].map(d.at)));
+    d.q.S(body, COAT, { R: 8 }); d.blob(hx, hy + 0.6, 7.3, 6.8, COAT, { R: 6, bias: 0.02 }); d.dot(hx + 5.6, hy + 0.6, 1, 3, INK);
+    if (tame) { d.form([[-8.6, -25.6 + b, 1], [2, -27 + b, 1], [6.4, -13 + b, 1], [-3.6, -12.4 + b, 1]], CRIMSON, { R: 6 }); d.band([[-3.4, -12.8 + b], [6.2, -13.2 + b]], 1, GOLD, { R: 1, w: 0 }); d.dot(1, -19 + b, 3, 3, 0xffe070); d.dot(1, -19 + b, 1, 5, 0xffe070); d.dot(1, -19 + b, 5, 1, 0xffe070); d.band([[hx - 5.6, hy + 7], [hx, hy + 9], [hx + 6, hy + 7.4]], 1.6, CRIMSON); }
+    pace(-3, -11 + b, step[3], false, 12 - b);
+    d.blob(-9.4, -13.4 + b, 3.8, 4.8, PALE, { R: 4, w: 0, bias: -0.03 }); d.form([[-12, -17.6 + b], [-10.4, -22 + b], [-7, -18 + b], [-10.6, -11.6 + b, 1]], PALE, { R: 2, bias: 0.08 });
+    return d.p;
+  }
   // From behind
   const hy = -33 + b + (pose === 'graze' ? 12 : 0);
   if (pose !== 'graze') { antler(-4, hy - 4, -1); antler(4, hy - 4, 1); for (const s of [-1, 1]) d.form([[s * 5, hy - 2], [s * 14, hy - 5, 1], [s * 7, hy + 3]], COAT, { R: 2.4, bias: -0.05 }); d.blob(0, hy + 1, 7.4, 7, COAT, { R: 6 }); d.form([[-6, hy + 2], [6, hy + 2], [8, -21 + b], [-8, -21 + b]], COAT, { R: 6, w: 1 }); if (tame) d.band([[-6.4, hy + 7], [0, hy + 8.4], [6.4, hy + 7]], 1.6, CRIMSON); }
@@ -72,11 +109,11 @@ function deer(dir, pose, { tame = false, nose = false, only = null } = {}) {
   return d.p;
 }
 const dye = (p, ...pairs) => { const m = new Map(); for (const [a, b] of pairs) a.forEach((c, i) => m.set(c, b[i])); return p.clone().map((c) => m.get(c) ?? c); };
-const POSES = { d: ['stand', 'blink', 'a', 'b', 'graze'], u: ['stand', 'a', 'b'], s: ['stand', 'blink', 'a', 'b', 'graze'] };
+const POSES = { f: ['stand', 'blink', 'a', 'b'], b: ['stand', 'a', 'b'], d: ['stand', 'blink', 'a', 'b', 'graze'], u: ['stand', 'a', 'b'], s: ['stand', 'blink', 'a', 'b', 'graze'] };
 function herd(opts, dress) {
   const set = {};
   for (const [dir, list] of Object.entries(POSES)) set[dir] = Object.fromEntries(list.map((k) => [k, deer(dir, k, opts)]));
-  set.head = Object.fromEntries(['stand', 'a', 'b'].map((k) => [k, deer('d', k, { ...opts, only: 'head' })]));
+  for (const [name, dir] of [['head', 'd'], ['headf', 'f']]) set[name] = Object.fromEntries(['stand', 'a', 'b'].map((k) => [k, deer(dir, k, { ...opts, only: 'head' })])); // drawn once more, over whoever sits behind it
   return dress.map((pairs) => Object.fromEntries(Object.entries(set).map(([dir, v]) => [dir, Object.fromEntries(Object.entries(v).map(([k, p]) => [k, (pairs.length ? dye(p, ...pairs) : p).canvas()]))])));
 }
 
@@ -139,6 +176,21 @@ const ICONS = {
   gift: () => icon((d, q) => { q.S(q.M().rect(3, 8, 14, 9), ROSE, { R: 4 }); q.S(q.M().rect(2, 5, 16, 4), ROSE, { R: 2, bias: 0.08 }); q.p.rect(9, 5, 3, 12, 0xffe070); for (const s of [-1, 1]) d.form([[0, -5], [s * 6, -9], [s * 5, -4.6]], GOLD, { R: 2 }); }),
 };
 
+/** Something big made small, for a menu: every pixel is the middle colour of the patch it stands for. part: how much of it to show, from the top. */
+function mini({ p }, size, part = 1) {
+  let x0 = p.w, y0 = p.h, x1 = 0, y1 = 0; for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (p.get(x, y) >= 0) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
+  y1 = y0 + Math.round((y1 - y0) * part);
+  const k = Math.max(1, (x1 - x0) / (size - 2), (y1 - y0) / (size - 2)), w = (x1 - x0) / k, h = (y1 - y0) / k, ox = (size - w) / 2, oy = (size - h) / 2, o = new Pix(size, size);
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const s = [0, 0, 0, 0]; let all = 0;
+    for (let b = 0; b < 6; b++) for (let a = 0; a < 6; a++) { const X = x0 + (i + (a + 0.5) / 6 - ox) * k, Y = y0 + (j + (b + 0.5) / 6 - oy) * k, c = X < x0 || Y < y0 || X >= x1 || Y >= y1 ? -1 : p.get(Math.floor(X), Math.floor(Y)); all++; if (c >= 0) { s[0] += c >> 16; s[1] += (c >> 8) & 255; s[2] += c & 255; s[3]++; } }
+    if (s[3] > all * 0.45) o.set(i, j, (Math.round(s[0] / s[3]) << 16) | (Math.round(s[1] / s[3]) << 8) | Math.round(s[2] / s[3]));
+  }
+  const line = []; for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) if (o.get(i, j) < 0 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => o.get(i + a, j + b) >= 0)) line.push([i, j]);
+  for (const [i, j] of line) o.set(i, j, INK);
+  return o;
+}
+
 export const reindeerSteps = [
   (a) => {
     a.deer = COATS.map(() => ({})); // a.deer[coat].wild, .red and .blue; the last coat has a nose that shines
@@ -153,5 +205,7 @@ export const reindeerSteps = [
     a.town.hitch = [still(hitch(CRIMSON)), still(hitch(ROYAL))]; a.town.stable = still(barn()); a.town.bale = still(bale()); a.town.trough = still(trough());
     a.halls.stable = barnRoom().canvas();
     for (const [k, f] of Object.entries(ICONS)) a.icons[k] = f().canvas();
+    a.mini = {}; a.model = {}; // twenty and forty pixels wide
+    for (const [k, f, part] of [['igloo', yard.igloo], ['hitch', () => hitch(CRIMSON), 0.6], ['stable', barn], ['lamp', yard.lamp, 0.62], ['tree', yard.fir3], ['bench', bank.bench], ['snowman', bank.snowman]]) { const d = f(); a.mini[k] = mini(d, 20, part).canvas(); a.model[k] = mini(d, 40).canvas(); }
   },
 ];

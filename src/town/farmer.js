@@ -3,7 +3,9 @@ import { T, SNOW, EARTH, SOIL, SAND, ICE, KINDS, HALLS } from './world.js';
 import { ITEMS, COLS, ROWS, MEALS, HOUR, stow, take, room } from './items.js';
 import { cast, isRod, drawLine, drawCatch } from './fishing.js';
 import { pace, getOff, drawMounted } from './reindeer.js';
+import { viewOf, wayOf } from './way.js';
 import { glow } from '../core/fx.js';
+import { css } from '../core/pix.js';
 import { rod, tint } from '../stage/saber.js';
 import { bladeOf, HEROES } from '../stage/heroes.js';
 import { sprite, spot } from '../stage/draw.js';
@@ -18,7 +20,7 @@ export class Farmer {
   constructor(seat, look, from = {}) {
     Object.assign(this, { seat, look, place: 'beach', x: 0, y: 0, dir: 'd', hearts: 5, sel: 0, row: 0, quest: 0, bag: Array(COLS * ROWS).fill(null), fx: {} }, from);
     this.fx = { ...from.fx }; // meals that still work: what they do, and for how many ticks
-    Object.assign(this, { seat, look, step: 0, moving: false, z: 0, vz: 0, air: false, fuel: TANK, burn: 0, act: null, inv: 0, slip: [0, 0], fade: 0, going: null, script: null, box: null, ui: null, plot: null, asleep: false, cam: null, hints: [], tick: 0, cheer: 0, show: 0, hidden: false, got: [], rescue: null, shove: null, line: null, ride: null, tame: null, hopped: 0, trail: [] });
+    Object.assign(this, { seat, look, step: 0, moving: false, z: 0, vz: 0, air: false, fuel: TANK, burn: 0, act: null, inv: 0, slip: [0, 0], fade: 0, going: null, script: null, box: null, ui: null, plot: null, asleep: false, cam: null, hints: [], tick: 0, way: null, veer: 0, cheer: 0, show: 0, hidden: false, got: [], rescue: null, shove: null, line: null, ride: null, tame: null, hopped: 0, trail: [] });
   }
   pack() { const { place, x, y, dir, hearts, sel, row, quest, bag, look, fx } = this; return { place, x: Math.round(x), y: Math.round(y), dir, hearts, sel, row, quest, bag, look, fx: { ...fx } }; }
   get held() { return this.bag[this.row * COLS + this.sel]; }
@@ -42,7 +44,7 @@ export class Farmer {
     // The way back, for whoever follows
     const last = this.trail[this.trail.length - 1];
     if (!last || Math.hypot(last[0] - this.x, last[1] - this.y) > 6) { this.trail.push([this.x, this.y]); if (this.trail.length > 60) this.trail.shift(); }
-    if (this.ride) Object.assign(this.ride, { place: this.place, x: this.x, y: this.y, dir: this.dir, z: 0 });
+    if (this.ride) Object.assign(this.ride, { place: this.place, x: this.x, y: this.y, dir: this.dir, way: this.way, z: 0 });
   }
   steer(S, R, c) {
     let { x = 0, y = 0 } = c;
@@ -53,6 +55,8 @@ export class Farmer {
     if (this.moving && !this.act) { // four directions, and a preference for the one already taken
       const side = Math.abs(x) > Math.abs(y) * (this.dir === 'l' || this.dir === 'r' ? 0.8 : 1.25);
       this.dir = side ? (x < 0 ? 'l' : 'r') : y < 0 ? 'u' : 'd';
+      // The eyes know four more. Two keys are never let go at the very same moment, hence the patience
+      const way = wayOf(x, y, this.way); if (way === this.way) this.veer = 0; else if (way.length > 1 || !this.way || ++this.veer > 4) { this.way = way; this.veer = 0; }
     }
     const [tx, ty] = this.tile(), ice = !this.air && !this.ride && R.at(tx, ty) === ICE, speed = this.ride ? pace(this.ride) + (this.air ? 0.35 : 0) : this.air ? FLY : ice ? 2.3 : this.fx.swift ? WALK * 1.35 : WALK, grip = ice ? 0.045 : 1; // hooves do not slip
     this.slip[0] += (x * speed - this.slip[0]) * grip; this.slip[1] += (y * speed - this.slip[1]) * grip;
@@ -97,7 +101,7 @@ export class Farmer {
     const off = clamp((e.side === 'w' || e.side === 'e' ? this.y : this.x) / T - e.from, 0.4, e.size - 0.2) + e.back, [w, h] = S.sizeOf(e.to);
     if (e.side === 'w') this.travelTo(e.to, (w - 1.2) * T, off * T, 'l'); else if (e.side === 'e') this.travelTo(e.to, 1.2 * T, off * T, 'r'); else if (e.side === 'n') this.travelTo(e.to, off * T, (h - 0.8) * T, 'u'); else this.travelTo(e.to, off * T, 1.4 * T, 'd');
   }
-  travelTo(place, x, y, dir) { this.going = { place, x, y, dir, t: 0 }; this.act = this.line = null; }
+  travelTo(place, x, y, dir) { this.going = { place, x, y, dir, t: 0 }; this.act = this.line = this.way = null; }
   travel(S) {
     const w = this.going;
     this.fade = w.t < 14 ? w.t / 14 : w.t < 20 ? 1 : 1 - (w.t - 20) / 14;
@@ -131,6 +135,7 @@ export class Farmer {
     const q = this.held;
     if (this.ride) { if (this.air) return; if (!q || !(MEALS[q.id] || q.id === 'cane' || q.id === 'snow')) { getOff(S, this); return; } } // both hands on the reins
     if (!q) return;
+    this.way = null; // straight ahead, for whatever comes next
     if (isRod(q.id)) { cast(S, R, this); return; }
     if (ITEMS[q.id].tool) { this.act = { id: q.id, t: 0 }; return; }
     if (this.air) return;
@@ -157,14 +162,18 @@ export class Farmer {
   }
   strike(S, R, id) {
     const [x, y] = this.target(), [a, b] = FACE[this.dir], reach = id === 'saber' ? [[x, y], [x + b, y + a], [x - b, y - a]] : [[x, y]];
-    let done = false;
+    let done = false, heavy = false; // a sabre sweeps through every bush in reach, but only through one tree or stone
     for (const [i, j] of reach) {
       const t = R.thing(i, j), k = t && KINDS[t.kind];
       if (t?.kind === 'crop' && t.stage > 3 && id === 'saber') { S.harvest(this, R, t); done = true; continue; }
       if (!t || !k.hp || t.fixed) { if (t && k.solid) { S.sound('parry'); done = true; } continue; }
       done = true;
       if (!k.tools.includes(id)) { S.sound('deny'); t.shake = 8; if (t.kind === 'fir') S.hint(this, 'YOU NEED THE AXE FOR TREES'); else if (t.kind === 'stone') S.hint(this, 'YOU NEED THE PICKAXE FOR STONES'); continue; }
-      S.chip(R, t, this);
+      if (id === 'saber' && ['wood', 'stone'].includes(k.gives?.[0])) {
+        if (heavy) continue; heavy = true;
+        const c = bladeOf(this.look, this.seat); R.bits.push(...S.puff((t.x + 0.5) * T, (t.y + 0.5) * T, 7, c === 'steel' ? '#ffffff' : css(tint(c, S.t)), 18)); S.sound('parry');
+      }
+      S.chip(R, t, this, id);
     }
     if (done || id === 'saber' || R.thing(x, y)) return;
     const g = R.at(x, y), at = [(x + 0.5) * T, (y + 0.7) * T];
@@ -188,18 +197,18 @@ export class Farmer {
   draw(g, S) {
     if (this.hidden || this.asleep) return;
     if (this.ride || this.tame) { drawMounted(g, S, this); this.charm(g, S, 26); return; }
-    const { art } = S, set = art.walk[this.look], flip = this.dir === 'l', dir = flip || this.dir === 'r' ? 's' : this.dir, a = this.act, x = this.x, y = this.y - this.z;
+    const { art } = S, set = art.walk[this.look], [dir, flip] = viewOf(this), away = dir === 'u' || dir === 'b', a = this.act, x = this.x, y = this.y - this.z;
     if (!this.air || this.landing(S.region(this))) spot(g, x, this.y - 1, this.air ? 14 : 18, this.air ? 0.3 : 0.38);
     if (this.inv && this.inv % 8 < 3) return;
     const line = this.line && this.line.st !== 'got' ? this.line : null;
     if (line && this.dir === 'u') drawLine(g, S, this);
-    const pose = line ? (line.st === 'cast' && line.t < 9 ? 'up' : 'use') : this.cheer ? 'cheer' : this.air ? 'fly' : a ? (a.t < STRIKE - 1 && a.id ? 'up' : 'use') : this.moving ? ['a', 'stand', 'b', 'stand'][Math.floor(this.step) % 4] : (this.tick + this.seat * 60) % 190 < 7 ? 'blink' : 'stand', d = this.cheer ? 'd' : dir, img = set[d][pose] ?? set[d].stand;
+    const pose = line ? (line.st === 'aim' || (line.st === 'cast' && line.t < 9) ? 'up' : 'use') : this.cheer ? 'cheer' : this.air ? 'fly' : a ? (a.t < STRIKE - 1 && a.id ? 'up' : 'use') : this.moving ? ['a', 'stand', 'b', 'stand'][Math.floor(this.step) % 4] : (this.tick + this.seat * 60) % 190 < 7 ? 'blink' : 'stand', d = this.cheer ? 'd' : dir, img = set[d][pose] ?? set[d].stand;
     const tool = a?.id && (() => this.tool(g, S, x, y, a)), flame = () => this.flame(g, S, x, y, dir, flip);
     if (this.fx.sly) g.globalAlpha = 0.6;
-    if (dir !== 'u') flame();
+    if (!away) flame();
     if (tool && this.dir === 'u') tool();
     sprite(g, img, x, y - (this.cheer ? Math.abs(Math.sin(this.cheer * 0.2)) * 5 : 0), flip && !this.cheer, WALKER.cx, WALKER.foot);
-    if (dir === 'u') flame();
+    if (away) flame();
     if (tool && this.dir !== 'u') tool();
     g.globalAlpha = 1;
     if (line && this.dir !== 'u') drawLine(g, S, this);
@@ -216,14 +225,14 @@ export class Farmer {
   }
   flame(g, S, x, y, dir, flip) {
     if (!this.burn) return;
-    for (const u of dir === 's' ? [flip ? 7 : -7] : dir === 'u' ? [-3.5, 3.5] : [-7, 7]) for (let i = 0; i < 4; i++) { g.fillStyle = ['#fff8c0', '#ffd048', '#ff8c30', '#e04828'][i]; const w = [4, 5, 4, 2][i], h = this.burn > 1 ? 4 : 2; g.fillRect(Math.round(x + u - w / 2 + (Math.random() - 0.5)), Math.round(y - 6 + i * h + Math.random()), w, h); }
+    for (const v of { s: [-7], f: [-7], u: [-3.5, 3.5], b: [-5.5, 1], d: [-7, 7] }[dir]) for (let i = 0; i < 4; i++) { g.fillStyle = ['#fff8c0', '#ffd048', '#ff8c30', '#e04828'][i]; const w = [4, 5, 4, 2][i], h = this.burn > 1 ? 4 : 2; g.fillRect(Math.round(x + (flip ? -v : v) - w / 2 + (Math.random() - 0.5)), Math.round(y - 6 + i * h + Math.random()), w, h); }
   }
   tool(g, S, x, y, a) {
     const k = ease(clamp((a.t - 2) / (STRIKE - 1), 0, 1)), sword = a.id === 'saber' && HEROES[this.look].sword, RAD = Math.PI / 180, blade = bladeOf(this.look, this.seat);
     // Clockwise is positive: over the shoulder, then down in front
-    const [from, to, hx, hy] = { r: [-125, 38, 7, -13], l: [-125, 38, 7, -13], d: [-70, 95, 0, -10], u: [50, -58, 9, -19] }[this.dir], ang = (from + (to - from) * k) * RAD, s = this.dir === 'l' ? -1 : 1;
+    const [from, to, hx, hy] = { r: [-125, 38, 7, -13], l: [-125, 38, 7, -13], d: [-70, 95, 0, -10], u: [50, -58, 9, -19] }[this.dir], ang = (from + (to - from) * k) * RAD, s = this.dir === 'l' ? -1 : 1, held = S.art.held;
     const px = x + s * (hx - 3 + 4 * k), py = y + hy - 9 * (1 - k);
     if (a.id === 'saber' && !sword) { const A = s > 0 ? ang : Math.PI - ang; if (k > 0.1 && k < 1) for (let i = 1; i < 5; i++) { const b = (from + (to - from) * Math.max(0, k - i * 0.09)) * RAD; glow(g, px + Math.cos(s > 0 ? b : Math.PI - b) * 17, py + Math.sin(b) * 17, 9, tint(blade, S.t), 0.5 - i * 0.09); } rod(g, px, py, A, 21, blade, S.t); return; }
-    g.save(); g.translate(Math.round(px), Math.round(py)); g.scale(s, 1); g.rotate(ang); g.drawImage(S.art.held[sword ? 'sword' : a.id], -HELD.x, -HELD.y); g.restore();
+    g.save(); g.translate(Math.round(px), Math.round(py)); g.scale(s, 1); g.rotate(ang); g.drawImage((this.dir === 'u' && held[`${a.id}2`]) || held[sword ? 'sword' : a.id], -HELD.x, -HELD.y); g.restore();
   }
 }

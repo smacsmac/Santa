@@ -19,7 +19,7 @@ import { TALKS, TALE, drawBox, answer, christen, petting } from '../town/talk.js
 import { newHerd, packHerd, roam, wildNear, friendNear, leapOn, hold, mount, whistle, tagAlong, herdSleeps, herdOf, drawDeer, drawHearts, drawSigns } from '../town/reindeer.js';
 import { plotting, ghost, plotSign, raise } from '../town/build.js';
 import { DAWN, LATE, PACE, daylight, dark, sky } from '../town/clock.js';
-import { drawHud, drawClock, drawHint, drawShout, drawNight, slotAt, panelAt, PANEL, button } from '../town/hud.js';
+import { drawHud, drawClock, drawHint, drawShout, drawNight, slotAt, gripped, panelAt, PANEL, button } from '../town/hud.js';
 
 const DAYLIGHT = 0xffffff, PERSON = { y: 58 }, SEAT = [[-28, 16], [28, 16], [0, 26], [-34, -4]];
 const near = (v, w, d) => v + clamp(w - v, -d, d);
@@ -116,8 +116,9 @@ export class Town {
     const free = !this.script && !this.team[0].busy;
     input.playing = input.armed = free;
     input.aiming = false;
-    input.choosy = free && owned().length > 1;
-    input.belled = free && !!herdOf(this, this.team[0]).length;
+    input.bucking = free && !!this.team[0].tame;
+    input.choosy = free && !input.bucking && owned().length > 1;
+    input.belled = input.bucking || (free && !!herdOf(this, this.team[0]).length);
     input.typing = this.team.some((p) => p.ui?.naming && this.device(p) !== 'numpad' && this.device(p) !== 'pad');
     input.hole = (x, y) => this.over2(x, y);
     if (this.shakes > 0) this.shakes--;
@@ -163,8 +164,8 @@ export class Town {
     if (p.asleep) { if (m.no && this.team.length > 1) { p.asleep = false; this.sound('move'); } if (this.team.every((q) => q.asleep)) this.script = this.night(false); return; }
     if (p.going) { p.update(this, {}); return; }
     const R = this.region(p);
-    if (p.line) { fish(this, p, { ...input.stick(seat), press: !!(m.x || m.a || mouse?.tapped), hold: input.down('tool', seat) || input.down('act', seat) || (!p.seat && (input.touch.jump.size > 0 || (input.pointer.mouse && input.pointer.down))), quit: m.no || m.menu }); p.update(this, {}); return; }
-    if (p.tame) { hold(this, p, { green: m.a || (mouse?.tapped && mouse.mouse && p.tame.key === 'green'), blue: m.x || (mouse?.tapped && mouse.mouse && p.tame.key === 'blue') }); return; }
+    if (p.line) { fish(this, p, { ...input.stick(seat), press: !!(m.x || m.a || mouse?.tapped), blue: input.down('tool', seat) || !!(mouse?.mouse && mouse.down), hold: input.down('tool', seat) || input.down('act', seat) || (!p.seat && (input.touch.jump.size > 0 || (input.pointer.mouse && input.pointer.down))), quit: m.no || m.menu }); p.update(this, {}); return; }
+    if (p.tame) { const k = mouse?.tapped && mouse.mouse && gripped(this, p, mouse.x - v.x, mouse.y); hold(this, p, { green: m.a || k === 'green', blue: m.x || k === 'blue', yellow: input.hit('yellow', seat) || k === 'yellow', red: input.hit('deer', seat) || k === 'red' }); return; }
     if (m.menu) { p.ui = openBag(p); this.sound('move'); return; }
     if (input.hit('deer', seat)) whistle(this, p);
     if (input.hit('trade', seat)) this.trade(p);
@@ -173,11 +174,12 @@ export class Town {
     if (mouse?.tapped) {
       const x = mouse.x - v.x, i = x >= 0 && x < v.w ? slotAt(v.w, x, mouse.y) : -1;
       if (i >= 0) p.pick(this, { digit: i }); else if (mouse.mouse && x >= 0 && x < v.w && p.cam) { // a click in the world: turn there, then use whatever makes sense
-        const wx = x + p.cam[0], wy = mouse.y + p.cam[1], dx = wx - p.x, dy = wy - (p.y - 12);
-        p.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'l' : 'r') : dy < 0 ? 'u' : 'd';
+        this.turn(p, x, mouse.y);
         if (this.over2(mouse.x, mouse.y)) p.ui = openBag(p); else if (this.usable(p, R) || wildNear(this, p) || friendNear(this, p)) act = true; else use = true;
       } else if (this.over2(mouse.x, mouse.y)) { p.ui = openBag(p); this.sound('move'); return; }
     }
+    // A mouse button that stays down next to the water winds up for a long throw
+    if (mouse?.mouse && mouse.down && !mouse.tapped && p.held && isRod(p.held.id) && !p.act && !p.air && !p.ride) { if (++p.press === 10 && p.cam && !this.over2(mouse.x, mouse.y) && mouse.x < v.x + v.w) { this.turn(p, mouse.x - v.x, mouse.y); use = !(this.usable(p, R) || friendNear(this, p)); } } else p.press = 0;
     if (use) p.use(this, R);
     const wild = act && wildNear(this, p);
     if (wild) { leapOn(this, R, p, wild); if (p.tame) return; } else if (act && !p.air) {
@@ -188,6 +190,8 @@ export class Town {
     p.update(this, { ...input.stick(seat), up: input.down('act', seat) || input.down('fly', seat) || (!p.seat && input.touch.jump.size > 0) });
     if (p.going && this.team.length < 2) this.game.sound.hush();
   }
+  /** Towards a point of the player's own view. */
+  turn(p, x, y) { const dx = x + p.cam[0] - p.x, dy = y + p.cam[1] - (p.y - 12); p.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'l' : 'r') : dy < 0 ? 'u' : 'd'; p.way = null; }
   /** What the green button would do here. */
   usable(p, R) {
     if (p.air) return null;
@@ -220,16 +224,19 @@ export class Town {
   mount(p, d) { mount(this, p, d); }
 
   // --- Trees, stones, sweets ----------------------------------------------------------------------------------------
-  chip(R, t, p) {
+  /** One blow. id: what with. A sabre does for wood and stone as well, but half of it goes up in smoke. */
+  chip(R, t, p, id) {
     const k = KINDS[t.kind], x = (t.x + 0.5) * T, y = (t.y + 0.8) * T;
     this.sound(k.hit); t.shake = 12;
     R.bits.push(...this.puff(x, y - 10, 5, { fir: '#a86c3c', log: '#c88c50', drift: '#f4ecd8', stone: '#a8b0cc', bush: '#74cc68', urchin: '#a868d0', snowman: '#ffffff' }[t.kind] ?? '#c88c50'));
     if (t.kind === 'fir') R.bits.push(...this.puff(x, y - 40, 6, '#ffffff', 14));
     if (p.fx.power) R.bits.push(...this.puff(x, y - 12, 8, '#ff9030', 16));
     if ((t.hp -= p.fx.power ? 2 : 1) > 0) return;
-    if (t.kind === 'fir') { this.fell(R, t, p.x < x ? 1 : -1); return; }
+    const [what, a, b] = k.gives ?? [], half = id === 'saber' && (what === 'wood' || what === 'stone'); let n = what ? a + Math.floor(Math.random() * (b - a + 1)) : 0;
+    if (half) { n = Math.max(1, Math.floor(n / 2 + Math.random() * 0.99)); if (!this.told.has(`half${what}`)) { this.told.add(`half${what}`); this.hint(p, what === 'wood' ? 'IT WORKS! BUT WITH THE AXE, YOU GET TWICE AS MUCH WOOD.' : 'IT WORKS! BUT WITH THE PICKAXE, YOU GET TWICE AS MANY STONES.'); } }
+    if (t.kind === 'fir') { this.fell(R, t, p.x < x ? 1 : -1, n); return; }
     R.drop(t);
-    if (k.gives) { const [id, a, b] = k.gives; this.drop(R, id, a + Math.floor(Math.random() * (b - a + 1)), x, y); }
+    if (what) this.drop(R, what, n, x, y);
     if (t.kind === 'stone') this.sound('crack');
   }
   fell(R, t, side, wood = 0) { const [, a, b] = KINDS.fir.gives; R.drop(t); R.falls.push({ v: t.v, x: (t.x + 0.5) * T, y: (t.y + 1) * T - 2, side, t: 0, wood: wood || a + Math.floor(Math.random() * (b - a + 1)) }); this.sound('creak'); }
@@ -352,9 +359,10 @@ export class Town {
       tool: { keys: 'X: USE THE TOOL - 1 TO 0: CHOOSE ANOTHER ONE', pad: 'BLUE BUTTON: USE THE TOOL - TRIGGERS: CHOOSE ANOTHER ONE', numpad: 'ENTER: USE THE TOOL - 7 AND 9: CHOOSE ANOTHER ONE', touch: 'BLUE BUTTON: USE THE TOOL - TAP THE BAR TO CHOOSE' }[d],
       plot: { keys: 'ARROWS: CHOOSE - SPACE: BUILD HERE - ESC: LATER', pad: 'STICK: CHOOSE - GREEN: BUILD HERE - RED: LATER', numpad: '8456: CHOOSE - 0: BUILD HERE - DOT: LATER', touch: 'TAP A PLACE, THEN TAP IT AGAIN TO BUILD' }[d],
       cast: { keys: 'NEXT TO THE WATER, PRESS X. WHEN IT BITES, PRESS SPACE!', pad: 'NEXT TO THE WATER, PRESS THE BLUE BUTTON. WHEN IT BITES, PRESS THE GREEN ONE!', numpad: 'NEXT TO THE WATER, PRESS ENTER. WHEN IT BITES, PRESS 0!', touch: 'NEXT TO THE WATER, TOUCH THE BLUE BUTTON. WHEN IT BITES, TOUCH THE GREEN ONE!' }[d],
+      far: { keys: 'HOLD X TO THROW FURTHER. THE BIG FISH ARE FAR OUT!', pad: 'HOLD THE BLUE BUTTON TO THROW FURTHER. THE BIG FISH ARE FAR OUT!', numpad: 'HOLD ENTER TO THROW FURTHER. THE BIG FISH ARE FAR OUT!', touch: 'HOLD THE BLUE BUTTON TO THROW FURTHER. THE BIG FISH ARE FAR OUT!' }[d],
       eat: { keys: 'X: EAT OR DRINK WHAT YOU HOLD', pad: 'BLUE BUTTON: EAT OR DRINK WHAT YOU HOLD', numpad: 'ENTER: EAT OR DRINK WHAT YOU HOLD', touch: 'BLUE BUTTON: EAT OR DRINK WHAT YOU HOLD' }[d],
       reel: { keys: 'HOLD SPACE: THE CANDY CANE GOES UP. KEEP THE FISH INSIDE!', pad: 'HOLD THE GREEN BUTTON: THE CANDY CANE GOES UP. KEEP THE FISH INSIDE!', numpad: 'HOLD 0: THE CANDY CANE GOES UP. KEEP THE FISH INSIDE!', touch: 'HOLD THE GREEN BUTTON: THE CANDY CANE GOES UP. KEEP THE FISH INSIDE!' }[d],
-      tame: { keys: 'HOLD TIGHT! PRESS THE KEY EVERY TIME YOU SEE IT.', numpad: 'HOLD TIGHT! PRESS THE KEY EVERY TIME YOU SEE IT.', pad: 'HOLD TIGHT! PRESS THE BUTTON EVERY TIME YOU SEE IT.', touch: 'HOLD TIGHT! TOUCH THE BUTTON EVERY TIME YOU SEE IT.' }[d],
+      tame: { keys: 'HOLD TIGHT! SPACE, X, C OR V: PRESS THE ONE YOU SEE.', numpad: 'HOLD TIGHT! 0, ENTER, DOT OR PLUS: PRESS THE ONE YOU SEE.', pad: 'HOLD TIGHT! GREEN, BLUE, RED OR YELLOW: PRESS THE ONE YOU SEE.', touch: 'HOLD TIGHT! GREEN, BLUE, RED OR YELLOW: TOUCH THE ONE YOU SEE.' }[d],
       ride: { keys: 'SPACE: BIG LEAP - C: GET OFF, OR WHISTLE FOR IT', pad: 'GREEN: BIG LEAP - RED: GET OFF, OR WHISTLE FOR IT', numpad: '0: BIG LEAP - DOT: GET OFF, OR WHISTLE FOR IT', touch: 'GREEN: BIG LEAP - RED: GET OFF, OR WHISTLE FOR IT' }[d],
       name: { keys: 'TYPE A NAME, OR CHOOSE LETTERS', pad: 'GREEN: CHOOSE - RED: ERASE', numpad: '0: CHOOSE - DOT: ERASE', touch: 'TAP THE LETTERS' }[d],
     }[what];

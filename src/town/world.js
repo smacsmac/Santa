@@ -22,8 +22,8 @@ export const wet = (g) => g === WATER || g === DECK;
  * takes to clear it; gives: [item, least, most]; wide: how far its picture reaches.
  */
 export const KINDS = {
-  fir: { hp: 4, tools: ['axe'], gives: ['wood', 3, 5], solid: true, high: true, hit: 'chop' },
-  stone: { hp: 2, tools: ['pick'], gives: ['stone', 2, 3], solid: true, hit: 'clink' },
+  fir: { hp: 4, tools: ['axe', 'saber'], gives: ['wood', 3, 5], solid: true, high: true, hit: 'chop' },
+  stone: { hp: 2, tools: ['pick', 'saber'], gives: ['stone', 2, 3], solid: true, hit: 'clink' },
   bush: { hp: 1, tools: ['saber', 'axe'], gives: ['holly', 1, 2], solid: true, hit: 'swish' },
   log: { hp: 2, tools: ['axe', 'saber'], gives: ['wood', 2, 3], solid: true, hit: 'chop' },
   drift: { hp: 1, tools: ['axe', 'saber'], gives: ['wood', 1, 2], solid: true, hit: 'chop' },

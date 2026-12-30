@@ -8,7 +8,8 @@ import { DEER, BARN, COAT_COUNT } from '../art/reindeer.js';
 import { WALKER } from '../art/walkers.js';
 import { T, SNOW, SEA, WATER, BANK, VOID, KINDS, BARE, MEADOW } from './world.js';
 import { bang } from './fishing.js';
-import { button } from './hud.js';
+import { viewOf, wayOf } from './way.js';
+import { button, PAINT } from './hud.js';
 
 export const NEEDED = 5, NAME_LENGTH = 10, BAG = 30;
 const TOP = 2.5, WIND = 190, SHY = 104, REACH = 27;
@@ -33,8 +34,8 @@ const stallOf = (S, d) => S.herd.filter((q) => q.owner !== null).indexOf(d);
 /** Where it goes when told to go home. */
 export function homeOf(S, d) {
   const i = stallOf(S, d), h = S.posts[d.owner] ?? null;
-  if (S.barn && i >= 0 && i < BARN.stalls) return { place: 'stable', x: BARN.x + i * BARN.step + BARN.step / 2 - 1, y: 99, dir: 'd' };
-  return h ? { place: 'farm', x: (h.x + 0.5) * T + 27, y: (h.y + 1) * T + 1, dir: 'l' } : null;
+  if (S.barn && i >= 0 && i < BARN.stalls) return { place: 'stable', x: BARN.x + i * BARN.step + BARN.step / 2 - 1, y: 99, dir: 'd', way: null };
+  return h ? { place: 'farm', x: (h.x + 0.5) * T + 27, y: (h.y + 1) * T + 1, dir: 'l', way: null } : null;
 }
 export const nameOf = (d) => d.name || tr('REINDEER');
 const names = () => NAMES[language()] ?? NAMES.en;
@@ -48,7 +49,7 @@ function shut(R, x, y) {
 }
 const clear = (R, x, y) => !shut(R, x - 8, y - 5) && !shut(R, x + 8, y - 5) && !shut(R, x - 8, y - 1) && !shut(R, x + 8, y - 1);
 const low = (R, x, y) => { const t = R.thing(Math.floor(x / T), Math.floor((y - 3) / T)); return !!(t && KINDS[t.kind].solid); };
-function face(d, x, y) { if (Math.abs(x) > Math.abs(y) * 0.8) d.dir = x < 0 ? 'l' : 'r'; else if (x || y) d.dir = y < 0 ? 'u' : 'd'; }
+function face(d, x, y) { if (Math.abs(x) > Math.abs(y) * 0.8) d.dir = x < 0 ? 'l' : 'r'; else if (x || y) d.dir = y < 0 ? 'u' : 'd'; if (x || y) d.way = wayOf(x, y, d.way); }
 /** Go that way; returns false when nothing gives. over: over the treetops if need be. */
 function go(S, R, d, vx, vy, over = false) {
   const ok = over || clear(R, d.x + vx, d.y + vy);
@@ -76,7 +77,7 @@ function shy(S, R, d) {
     // Nibble, look about, wander a little, never far from the others
     if (--d.n <= 0) { d.n = Math.round(rand(70, 260)); d.look = Math.random(); const [x, y] = spotIn(); d.aim = d.look < 0.45 || Math.hypot(d.x / T - MEADOW.x, (d.y / T - MEADOW.y) * 1.3) > 9 ? [x, y] : null; }
     if (d.aim) { const x = d.aim[0] - d.x, y = d.aim[1] - d.y, n = Math.hypot(x, y); if (n < 6 || !go(S, R, d, (x / n) * 0.55, (y / n) * 0.55)) d.aim = null; }
-    d.pose = d.aim ? null : d.look > 0.62 ? 'graze' : null; if (d.pose && (d.dir === 'u')) d.dir = d.id % 2 ? 'l' : 'r';
+    d.pose = d.aim ? null : d.look > 0.62 ? 'graze' : null; if (d.pose) { d.way = null; if (d.dir === 'u') d.dir = d.id % 2 ? 'l' : 'r'; }
     return;
   }
   if (d.mode === 'alert') { d.pose = null; if (++d.n > (S.party.hard ? 16 : 26) || (foe && near < (foe.ride ? 34 : 58))) { d.mode = foe ? 'flee' : 'graze'; d.n = 0; d.calm = 0; d.turn = 0; } return; }
@@ -111,7 +112,7 @@ function friend(S, R, d) {
   if (d.mode === 'come') { // called: straight on, over everything
     const to = d.to ?? p, x = to.x - d.x, y = to.y - d.y, n = Math.hypot(x, y), stop = d.to ? 3 : 30;
     if (!d.to && p.place !== R.name) { d.mode = 'stay'; return; }
-    if (n < stop && !d.z) { d.mode = d.then ?? 'stay'; if (d.to) Object.assign(d, { x: to.x, y: to.y, dir: to.dir }); else heart(R, d, 3); S.sound('bells'); d.to = d.then = null; return; }
+    if (n < stop && !d.z) { d.mode = d.then ?? 'stay'; if (d.to) Object.assign(d, { x: to.x, y: to.y, dir: to.dir, way: null }); else heart(R, d, 3); S.sound('bells'); d.to = d.then = null; return; }
     if (n >= stop) { const v = Math.min(n, 3.6); go(S, R, d, (x / n) * v, (y / n) * v, true); } return;
   }
   if (d.mode === 'away') { // on its way home, somewhere out of the picture
@@ -119,8 +120,8 @@ function friend(S, R, d) {
   }
   // Standing about: look around, scratch in the snow. Wherever it has been left there is something to stand on
   if (d.mode === 'stay' && !d.z && !clear(R, d.x, d.y) && !R.inside) { const at = R.refuge(d.x, d.y); if (at && Math.hypot(at[0] - d.x, at[1] - d.y) > 1) { d.x += clamp(at[0] - d.x, -2, 2); d.y += clamp(at[1] - d.y, -2, 2); } }
-  if (--d.n <= 0) { d.n = Math.round(rand(120, 400)); d.look = Math.random(); if (d.mode === 'stay' && d.look > 0.5) d.dir = 'dlr'[Math.floor(rand(0, 3))]; }
-  if (d.look < 0.3 && (d.dir === 'l' || d.dir === 'r')) d.pose = 'graze';
+  if (--d.n <= 0) { d.n = Math.round(rand(120, 400)); d.look = Math.random(); if (d.mode === 'stay' && d.look > 0.5) { d.way = ['d', 'l', 'r', 'dl', 'dr'][Math.floor(rand(0, 5))]; d.dir = d.way.at(-1); } }
+  if (d.look < 0.3 && (d.dir === 'l' || d.dir === 'r')) { d.pose = 'graze'; d.way = null; }
 }
 /** Suddenly at home. */
 function arrive(S, d) { const h = homeOf(S, d); if (h) Object.assign(d, h, { mode: 'home' }); else d.mode = 'stay'; d.z = 0; d.to = d.then = null; }
@@ -149,31 +150,37 @@ export function friendNear(S, p, reach = 30) {
   for (const d of S.herd) { if (!mine(S, p, d) || d.place !== p.place || d.mode === 'ride' || d.mode === 'away' || (d.mode === 'follow' && p.moving)) continue; const n = Math.min(far(at, d), far(p, d) + 8); if (n < n0) { n0 = n; best = d; } }
   return best;
 }
+const KEYS = ['green', 'blue', 'yellow', 'red'];
+/** All four buttons in an order nobody can guess, then all four again, and never the same one twice running. */
+function nextKey(q) { if (!q.keys.length) { q.keys = KEYS.map((k) => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(([, k]) => k); if (q.keys[0] === q.last) q.keys.push(q.keys.shift()); } return (q.last = q.keys.shift()); }
 /** Onto the back of a wild one: now hold tight. */
 export function leapOn(S, R, p, d) {
   if (!roomFor(S, p)) { S.sound('deny'); S.hint(p, S.barn ? 'EVERY STALL IN THE STABLE IS TAKEN!' : 'ONE REINDEER EACH FOR NOW. NOUGAT COULD BUILD A STABLE FOR MORE!'); d.mode = 'flee'; d.calm = 0; d.foe = p; return; }
   if (p.ride) getOff(S, p, true); // from one back to the other
   d.mode = 'ride'; d.z = 0; d.pose = null; p.hints.length = 0;
-  Object.assign(p, { tame: { d, n: 0, miss: 0, t: 0, wait: 62, key: null, left: 0, a: rand(0, 6.28), kick: 0, good: 0, need: S.party.hard ? 7 : NEEDED }, x: d.x, y: d.y, air: false, z: 0, vz: 0, burn: 0, act: null, slip: [0, 0], rescue: null, moving: false });
+  Object.assign(p, { tame: { d, n: 0, miss: 0, t: 0, wait: 62, key: null, keys: [], last: null, left: 0, a: rand(0, 6.28), kick: 0, good: 0, need: S.party.hard ? 7 : NEEDED }, x: d.x, y: d.y, air: false, z: 0, vz: 0, burn: 0, act: null, slip: [0, 0], rescue: null, moving: false });
   S.sound('jump'); S.sound('snort'); R.bits.push(...S.puff(d.x, d.y, 10, '#ffffff', 20));
   if (!S.told.has('tamed')) S.hint(p, S.how('tame', p));
 }
-/** One tick of bucking. c: { green, blue } */
+/** One tick of bucking. c: { green, blue, yellow, red } */
 export function hold(S, p, c) {
   const q = p.tame, R = S.region(p), { d } = q, hard = S.party.hard;
   q.t++; p.tick++; if (q.kick > 0) q.kick--; if (q.good > 0) q.good--;
   // Round and round it goes
   if (q.t % 16 === 0) q.a += rand(-0.9, 0.9);
   const v = q.kick ? 0.4 : 1.25; if (!go(S, R, d, Math.cos(q.a) * v, Math.sin(q.a) * v)) q.a += 2.2;
-  d.step += 0.1; p.x = d.x; p.y = d.y; p.dir = d.dir; p.z = Math.abs(Math.sin(q.t * 0.17)) * (q.kick ? 16 : 7);
+  if (!clear(R, d.x, d.y)) { const at = R.refuge(d.x, d.y); if (at) { d.x += clamp(at[0] - d.x, -2, 2); d.y += clamp(at[1] - d.y, -2, 2); } } // caught in the middle of a leap over a roof
+  d.step += 0.1; p.x = d.x; p.y = d.y; p.dir = d.dir; p.way = d.way; p.z = Math.abs(Math.sin(q.t * 0.17)) * (q.kick ? 16 : 7);
   if (q.t % 18 === 0) { S.sound('hoof'); R.bits.push(...S.puff(d.x, d.y, 4, '#ffffff', 18)); }
   if (q.key) {
-    const hit = q.key === 'green' ? c.green : c.blue, wrong = q.key === 'green' ? c.blue : c.green;
+    const hit = c[q.key], wrong = !hit && KEYS.some((k) => c[k]);
     if (hit) { q.key = null; q.n++; q.good = 26; q.wait = Math.round(rand(26, 60)); S.sound('star'); heart(R, d, 3); if (q.n >= q.need) tamed(S, R, p, d); return; }
-    if (wrong || --q.left <= 0) { q.key = null; q.miss++; q.kick = 34; q.wait = Math.round(rand(44, 70)); S.sound('boing'); S.sound('snort'); if (q.miss > 2) thrown(S, R, p, d); }
+    if (wrong && !hard) { q.left -= 22; q.oops = 12; S.sound('deny'); } // a slip costs a little time, no more
+    if (q.oops > 0) q.oops--;
+    if ((wrong && hard) || --q.left <= 0) { q.key = null; q.miss++; q.kick = 34; q.wait = Math.round(rand(44, 70)); S.sound('boing'); S.sound('snort'); if (q.miss > 2) thrown(S, R, p, d); }
     return;
   }
-  if (--q.wait <= 0) { q.key = hard && Math.random() < 0.45 ? 'blue' : 'green'; q.max = q.left = hard ? 52 : 84; S.sound('confirm'); }
+  if (--q.wait <= 0) { q.key = nextKey(q); q.max = q.left = Math.round((hard ? 68 : 112) * (S.told.has('tamed') || q.n ? 1 : 1.3)); S.sound('confirm'); } // time to find the right one
 }
 function thrown(S, R, p, d) {
   Object.assign(d, { x: p.x, y: p.y, mode: 'flee', wind: WIND, calm: 0, foe: p, a: undefined, turn: 0 });
@@ -195,7 +202,7 @@ export function mount(S, p, d) {
 }
 export function getOff(S, p, quiet = false) {
   const d = p.ride, R = S.region(p); if (!d) return;
-  Object.assign(d, { place: p.place, x: p.x, y: p.y, dir: p.dir, mode: 'stay', z: 0, n: 200 }); p.ride = null; p.hopped = 0;
+  Object.assign(d, { place: p.place, x: p.x, y: p.y, dir: p.dir, way: p.way, mode: 'stay', z: 0, n: 200 }); p.ride = null; p.hopped = 0;
   const h = homeOf(S, d); if (h && h.place === p.place && (R.inside || far(h, d) < 52)) { d.mode = 'come'; d.to = h; d.then = 'home'; }
   const at = [[-19, 3], [19, 3], [0, 14], [0, -14]].map(([x, y]) => [p.x + x, p.y + y]).find(([x, y]) => p.free(R, x, y) && Math.floor(y / T) < R.h); if (at) { p.x = at[0]; p.y = at[1]; }
   p.slip = [0, 0]; if (!quiet) S.sound('land');
@@ -231,7 +238,7 @@ export function tagAlong(S, p) {
 export function herdSleeps(S) {
   for (const p of S.team) p.ride = p.tame = null;
   for (const d of S.herd) {
-    if (d.owner !== null) { const h = homeOf(S, d), ig = S.homes[d.owner]; if (h) Object.assign(d, h, { mode: 'home' }); else if (ig) Object.assign(d, { place: 'farm', x: (ig.x + 3) * T + 16, y: (ig.y + 3) * T - 2, dir: 'l', mode: 'stay' }); else d.mode = 'stay'; } else { const [x, y] = spotIn(); Object.assign(d, { place: 'river', x, y, mode: 'graze' }); }
+    if (d.owner !== null) { const h = homeOf(S, d), ig = S.homes[d.owner]; if (h) Object.assign(d, h, { mode: 'home' }); else if (ig) Object.assign(d, { place: 'farm', x: (ig.x + 3) * T + 16, y: (ig.y + 3) * T - 2, dir: 'l', way: null, mode: 'stay' }); else d.mode = 'stay'; } else { const [x, y] = spotIn(); Object.assign(d, { place: 'river', x, y, mode: 'graze' }); }
     Object.assign(d, { z: 0, wind: WIND, to: null, then: null });
   }
   if (S.herd.filter((d) => d.owner === null).length < 4 && S.herd.length < 12) S.herd.push(wild(1 + Math.max(...S.herd.map((d) => d.id)), Math.floor(Math.random() * COAT_COUNT)));
@@ -241,26 +248,27 @@ export const pace = (d) => 2.95 + (d.love ?? 0) * 0.09;
 
 // --- The picture ---------------------------------------------------------------------------------------------------------
 const suit = (S, d) => S.art.deer[d.coat % COAT_COUNT][d.owner === null ? 'wild' : d.owner ? 'blue' : 'red'];
-const poseOf = (d, dir, t) => (d.z > 0 ? 'a' : d.moving > 0 ? ['a', 'stand', 'b', 'stand'][Math.floor(d.step) % 4] : d.pose === 'graze' && dir !== 'u' ? 'graze' : dir !== 'u' && (t + d.id * 47) % 200 < 8 ? 'blink' : 'stand');
-const shine = (g, S, d, x, y, dir, flip) => { if (d.coat === COAT_COUNT - 1 && S.time > 1060 && dir !== 'u') glow(g, dir === 'd' ? x : x + (flip ? -25 : 25), y - (dir === 'd' ? 17 : 31), 15, 0xff4050, 0.75 + 0.15 * Math.sin(S.t * 0.09)); };
+const poseOf = (d, dir, t) => (d.z > 0 ? 'a' : d.moving > 0 ? ['a', 'stand', 'b', 'stand'][Math.floor(d.step) % 4] : d.pose === 'graze' && dir !== 'u' ? 'graze' : dir !== 'u' && dir !== 'b' && (t + d.id * 47) % 200 < 8 ? 'blink' : 'stand');
+const NOSE = { d: [0, 17], s: [25, 31], f: [15, 25] };
+const shine = (g, S, d, x, y, dir, flip) => { if (d.coat === COAT_COUNT - 1 && S.time > 1060 && NOSE[dir]) glow(g, x + (flip ? -1 : 1) * NOSE[dir][0], y - NOSE[dir][1], 15, 0xff4050, 0.75 + 0.15 * Math.sin(S.t * 0.09)); };
 export function drawDeer(g, S, d) {
-  const flip = d.dir === 'l', dir = flip || d.dir === 'r' ? 's' : d.dir, set = suit(S, d)[dir], k = poseOf(d, dir, S.t), y = d.y - (d.z ?? 0), a = d.mode === 'away' ? clamp(d.n / 24, 0, 1) : 1;
+  const [dir, flip] = viewOf(d), set = suit(S, d)[dir], k = poseOf(d, dir, S.t), y = d.y - (d.z ?? 0), a = d.mode === 'away' ? clamp(d.n / 24, 0, 1) : 1;
   g.globalAlpha = a; spot(g, d.x, d.y - 1, d.z ? 24 : 30, d.z ? 0.24 : 0.34);
   sprite(g, set[k] ?? set.stand, d.x, y, flip, DEER.cx, DEER.foot); shine(g, S, d, d.x, y, dir, flip); g.globalAlpha = 1;
   if (d.mode === 'alert' && d.n > 0) bang(g, Math.round(d.x), Math.round(y - 56));
   if (d.mode === 'home' && S.time > 1200 && S.t % 90 < 60) drawText(g, 'Z', d.x + 14, y - 56 - (S.t % 90) * 0.2, { style: 'white' });
 }
 /** Somebody in the saddle. */
-const SEAT = { s: [-3, -17], d: [0, -20], u: [0, -19] };
+const SEAT = { s: [-3, -17], d: [0, -20], u: [0, -19], f: [-4, -19], b: [-1.4, -18.4] }, OVER = { d: 'head', f: 'headf' }; // whose head is in front of the rider
 export function drawMounted(g, S, p) {
-  const q = p.tame, d = p.ride ?? q.d, flip = p.dir === 'l', dir = flip || p.dir === 'r' ? 's' : p.dir, moving = p.moving || q, k = p.air ? (p.tick % 24 < 12 ? 'a' : 'b') : moving ? ['a', 'stand', 'b', 'stand'][Math.floor(q ? q.t * 0.16 : p.step * 1.5) % 4] : (p.tick + 40) % 200 < 8 && dir !== 'u' ? 'blink' : 'stand', set = suit(S, d), lift = k === 'a' ? 2 : 0, [sx, sy] = SEAT[dir], x = Math.round(p.x), y = Math.round(p.y - p.z), hop = p.hopped > 0 ? Math.sin((p.hopped / 14) * Math.PI) * 14 : 0;
+  const q = p.tame, d = p.ride ?? q.d, [dir, flip] = viewOf(p), moving = p.moving || q, k = p.air ? (p.tick % 24 < 12 ? 'a' : 'b') : moving ? ['a', 'stand', 'b', 'stand'][Math.floor(q ? q.t * 0.16 : p.step * 1.5) % 4] : (p.tick + 40) % 200 < 8 && dir !== 'u' && dir !== 'b' ? 'blink' : 'stand', set = suit(S, d), lift = k === 'a' ? 2 : 0, [sx, sy] = SEAT[dir], x = Math.round(p.x), y = Math.round(p.y - p.z), hop = p.hopped > 0 ? Math.sin((p.hopped / 14) * Math.PI) * 14 : 0;
   spot(g, p.x, p.y - 1, p.z > 4 ? 24 : 31, p.z > 4 ? 0.26 : 0.36);
   if (p.inv && p.inv % 8 < 3) return;
   g.save(); g.translate(x, y); if (flip) g.scale(-1, 1);
-  if (q && dir === 's') g.rotate(Math.sin(q.t * 0.17) * (q.kick ? 0.42 : 0.16)); else if (p.air && dir === 's') g.rotate(clamp(-p.vz * 0.07, -0.2, 0.16));
+  const lean = { s: 1, f: 0.6, b: 0.6 }[dir] ?? 0; if (q && lean) g.rotate(Math.sin(q.t * 0.17) * (q.kick ? 0.42 : 0.16) * lean); else if (p.air && lean) g.rotate(lean * clamp(-p.vz * 0.07, -0.2, 0.16));
   g.drawImage(set[dir][k] ?? set[dir].stand, -DEER.cx, -DEER.foot);
   const h = S.art.walk[p.look][dir].ride; if (p.fx.sly) g.globalAlpha = 0.6; g.drawImage(h, Math.round(sx - WALKER.cx), Math.round(sy - lift - hop - WALKER.foot)); g.globalAlpha = 1;
-  if (dir === 'd') g.drawImage(set.head[k] ?? set.head.stand, -DEER.cx, -DEER.foot);
+  const top = set[OVER[dir]]; if (top) g.drawImage(top[k] ?? top.stand, -DEER.cx, -DEER.foot);
   g.restore(); shine(g, S, d, x, y, dir, flip);
 }
 export function drawHearts(g, R) {
@@ -277,9 +285,11 @@ export function drawSigns(g, S, p, R, cx, cy) {
     const m = q.tame, x = Math.round(q.x - cx), y = Math.round(q.y - q.z * 0.4 - cy) - 84, W = m.need * 11 - 4;
     for (let i = 0; i < m.need; i++) pip(g, clamp(x, W / 2 + 6, w - W / 2 - 6) - W / 2 + i * 11, y + 16, i < m.n);
     for (let i = 0; i < m.miss; i++) { g.fillStyle = '#ff5050'; for (let k = 0; k < 5; k++) { g.fillRect(x - W / 2 + i * 9 + k, y + 27 + k, 2, 2); g.fillRect(x - W / 2 + i * 9 + 4 - k, y + 27 + k, 2, 2); } }
+    if (m.key && q !== p) continue; // each player sees only their own button
     if (m.key) { // the ring closes; press before it is gone
       const k = m.left / m.max, by = y - 10 + Math.round(Math.sin(m.t * 0.3) * 2); g.lineWidth = 3; g.strokeStyle = 'rgba(20,12,30,0.75)'; g.beginPath(); g.arc(x, by + 1, 22, 0, 6.3); g.stroke(); g.strokeStyle = k > 0.35 ? '#fff0a0' : '#ff6848'; g.beginPath(); g.arc(x, by + 1, 22, -1.571, -1.571 + 6.283 * k); g.stroke(); g.lineWidth = 1;
-      button(g, S, q, m.key, x, by, m.t % 14 < 5);
+      const X = x + (m.oops > 0 ? Math.round(Math.sin(m.oops * 2) * 3) : 0); button(g, S, q, m.key, X, by, m.t % 14 < 5);
+      if (S.device(q) === 'pad') { const at = { green: [0, 1], blue: [-1, 0], yellow: [0, -1], red: [1, 0] }, cx0 = x + 40; for (const [k, [i, j]] of Object.entries(at)) { const on = k === m.key, r = on ? 5 : 4; for (const [o, c] of [[1, '#140c1e'], [0, on ? PAINT[k][1] : '#6c64a0']]) { g.fillStyle = c; g.beginPath(); g.arc(cx0 + i * 9 + 0.5, by + j * 9 + 0.5, r + o, 0, 7); g.fill(); } } } // letters differ from pad to pad, places do not
     } else if (m.good > 0) drawText(g, tr(['GOOD!', 'YES!', 'WELL DONE!'][m.n % 3]), clamp(x, 44, w - 44), y - 6 - Math.round((26 - m.good) * 0.3), { style: 'gold' });
   }
   // The name of the nearest one

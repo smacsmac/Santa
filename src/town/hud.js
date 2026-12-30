@@ -3,7 +3,7 @@ import { drawText } from '../core/font.js';
 import { tr } from '../core/lang.js';
 import { css } from '../core/pix.js';
 import { plate, bigText, wrap, sprite } from '../stage/draw.js';
-import { JUMP_PAD, SABER_PAD, PAUSE_PAD, BELL_PAD } from '../core/input.js';
+import { JUMP_PAD, SABER_PAD, PAUSE_PAD, BELL_PAD, HOLD_PAD } from '../core/input.js';
 import { swapButton } from '../stage/hud.js';
 import { frame, square } from './panel.js';
 import { bauble, weekday, date, season, hour, DAWN } from './clock.js';
@@ -59,8 +59,8 @@ function river(S, p, R) {
   const { wood, stone } = PLANS.stable.cost, a = have(S, p, 'wood'), b = have(S, p, 'stone');
   return a >= wood && b >= stone ? tr('ASK NOUGAT FOR A STABLE') : `${tr('A STABLE')}: ${tr('WOOD')} ${Math.min(a, wood)}/${wood}, ${tr('STONE')} ${Math.min(b, stone)}/${stone}`;
 }
-const PAINT = { green: ['#0c5c28', '#30b850', '#a0f4a0'], blue: ['#143c8c', '#3890ff', '#b0dcff'], red: ['#80142c', '#e83848', '#ffb0b0'] };
-const CAPS = { keys: { green: 'SPACE', blue: 'X', red: 'C' }, numpad: { green: '0', blue: 'ENTER', red: '.' }, pad: { green: 'A', blue: 'X', red: 'B' }, touch: { green: '', blue: '', red: '' } };
+export const PAINT = { yellow: ['#8c5408', '#f8b818', '#fff0a0'], green: ['#0c5c28', '#30b850', '#a0f4a0'], blue: ['#143c8c', '#3890ff', '#b0dcff'], red: ['#80142c', '#e83848', '#ffb0b0'] };
+const CAPS = { keys: { green: 'SPACE', blue: 'X', red: 'C', yellow: 'V' }, numpad: { green: '0', blue: 'ENTER', red: '.', yellow: '+' }, pad: { green: 'A', blue: 'X', red: 'B', yellow: 'Y' }, touch: { green: '', blue: '', red: '', yellow: '' } };
 /** The button itself, as it looks on whatever this player is holding. x, y: its middle. */
 export function button(g, S, p, what, x, y, down = false) {
   const d = S.device(p), [edge, face, shine] = PAINT[what], s = tr(CAPS[d][what]), key = d === 'keys' || d === 'numpad', w = key ? Math.max(22, s.length * 8 + 12) : 24, X = Math.round(x - w / 2), Y = Math.round(y - 11), o = down ? 3 : 0;
@@ -82,6 +82,13 @@ function effects(g, S, p, X, right) {
   });
 }
 /** Everything that belongs to one player, in a view of their own. */
+/** While holding on, the four keys take the place of the bar; a mouse can click them. */
+const GRIP = ['green', 'blue', 'red', 'yellow'];
+function grip(S, p) {
+  const caps = CAPS[S.device(p)], ws = GRIP.map((k) => Math.max(26, tr(caps[k]).length * 8 + 14)), all = ws.reduce((a, b) => a + b + 8, -8);
+  let x = p.view.w / 2 - all / 2; return GRIP.map((k, i) => { const r = { k, x: x + ws[i] / 2, w: ws[i], y: 340 }; x += ws[i] + 8; return r; });
+}
+export const gripped = (S, p, x, y) => grip(S, p).find((r) => Math.abs(x - r.x) < r.w / 2 + 3 && Math.abs(y - r.y) < 18)?.k;
 export function drawHud(g, S, p) {
   const { w } = p.view, { props } = S.art, right = p.seat === 1 && S.team.length > 1, X = right ? w - 111 : 3, touch = S.game.input.device === 'touch';
   if (p.ui) return;
@@ -91,6 +98,10 @@ export function drawHud(g, S, p) {
   if (p.box || p.plot) return;
   const G = p.script || p.asleep || p.line || p.tame ? null : goal(S, p);
   if (G) { const L = wrap(G, S.team.length > 1 ? 20 : 40), W = Math.max(...L.map((l) => l.length)) * 8 + 24, gx = right ? w - W - 3 : 3; plate(g, gx, 30, W, L.length * 12 + 6, 0.5); g.fillStyle = '#ffd048'; g.fillRect(gx + 6, 35, 6, 6); g.fillStyle = '#fff8d0'; g.fillRect(gx + 7, 36, 2, 2); L.forEach((l, i) => drawText(g, l, gx + 17, 34 + i * 12, { align: 'left', style: 'white' })); }
+  if (p.tame && /keys|numpad/.test(S.device(p))) {
+    const L = grip(S, p), a = L[0], z = L[3]; plate(g, Math.round(a.x - a.w / 2) - 8, 323, Math.round(z.x + z.w / 2 - a.x + a.w / 2) + 16, 34, 0.6);
+    for (const r of L) { const on = r.k === p.tame.key; g.globalAlpha = on ? 1 : 0.45; button(g, S, p, r.k, r.x, r.y - (on ? 2 : 0), !on); } g.globalAlpha = 1; return;
+  }
   // The bar
   const b = barAt(w), q = p.held;
   frame(g, b.x - 1, b.y - 1, COLS * CELL + 2, CELL + 1, '#1c1438');
@@ -120,10 +131,11 @@ function thumbs(g, S, p) {
   for (const [b, c, on] of [[JUMP_PAD, '#38c858', input.touch.jump.size], [SABER_PAD, '#3890ff', p.act || input.touch.tool.size]]) { ring(b.x, b.y, b.r, on ? 0.6 : 0.4, c); ring(b.x, b.y, b.r - 4, 0.16); }
   // Green: a hand's worth of things. Blue: whatever is selected.
   g.globalAlpha = 0.9; g.fillStyle = '#ffffff'; for (let i = 0; i < 9; i++) g.fillRect(JUMP_PAD.x - i, JUMP_PAD.y - 10 + i, i * 2 + 1, 1); g.fillRect(JUMP_PAD.x - 3, JUMP_PAD.y - 1, 7, 11); g.globalAlpha = 1;
-  if (p.tame?.key) { const b = p.tame.key === 'green' ? JUMP_PAD : SABER_PAD, k = p.tame.t % 24; g.globalAlpha = 1 - k / 24; g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(b.x, b.y, b.r + k * 0.6, 0, 7); g.stroke(); g.globalAlpha = g.lineWidth = 1; } // this one!
-  if (p.held) drawItem(g, S, p.held.id, SABER_PAD.x - 10, SABER_PAD.y - 10, p);
+  if (input.bucking) { ring(HOLD_PAD.x, HOLD_PAD.y, HOLD_PAD.r, 0.45, '#f8b818'); ring(HOLD_PAD.x, HOLD_PAD.y, HOLD_PAD.r - 4, 0.16); }
+  if (p.tame?.key) { const b = { green: JUMP_PAD, blue: SABER_PAD, yellow: HOLD_PAD, red: BELL_PAD }[p.tame.key], k = p.tame.t % 24; g.globalAlpha = 1 - k / 24; g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(b.x, b.y, b.r + k * 0.6, 0, 7); g.stroke(); g.globalAlpha = g.lineWidth = 1; } // this one!
+  if (p.held && !p.tame) drawItem(g, S, p.held.id, SABER_PAD.x - 10, SABER_PAD.y - 10, p);
   if (input.choosy) swapButton(g);
-  if (input.belled) { // red: whistle, or get off
+  if (input.bucking) ring(BELL_PAD.x, BELL_PAD.y, BELL_PAD.r, 0.45, '#e83848'); else if (input.belled) { // red: whistle, or get off
     const { x, y, r } = BELL_PAD; ring(x, y, r, 0.45, '#e83848'); ring(x, y, r - 4, 0.16);
     g.globalAlpha = 0.95; g.fillStyle = '#ffffff'; if (p.ride) { for (let i = 0; i < 7; i++) g.fillRect(x - i, y + 7 - i, i * 2 + 1, 1); g.fillRect(x - 2, y - 8, 5, 9); } else { for (const s of [-1, 1]) { g.fillRect(x + s * 4 - 1, y - 6, 3, 9); g.fillRect(x + s * 9 - 1, y - 8, 3, 7); g.fillRect(x + (s > 0 ? 4 : -10), y - 2, 7, 3); } g.fillRect(x - 5, y + 2, 11, 7); g.fillStyle = '#e83848'; g.fillRect(x - 1, y + 6, 3, 3); }
     g.globalAlpha = 1;
