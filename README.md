@@ -143,13 +143,13 @@ La sole flocon, un poisson de la rivière, rend discret elle aussi quand on la m
 
 ![Les rennes](preview-reindeer.png)
 
-- **Un troupeau sauvage** vit dans le pré, au sud du restaurant. Les rennes se sauvent dès qu'on approche, plus vite que quelqu'un à pied. On les rattrape avec le jetpack, ou on s'approche sans bruit grâce à la meringue ou à la sole.
+- **Deux rennes sauvages**, un par joueur, vivent dans le pré, au sud du restaurant ; l'un des deux a le nez rouge. D'autres viendront plus tard. Ils se sauvent dès qu'on approche, plus vite que quelqu'un à pied. On les rattrape avec le jetpack, ou on s'approche sans bruit grâce à la meringue ou à la sole.
 - **Le dressage** : on saute sur son dos avec le bouton vert, et le renne se cabre. Il faut appuyer sur le bouton qui apparaît au-dessus de la tête : vert, bleu, jaune ou rouge, dans un ordre différent à chaque fois. Cinq fois en *Standard*, où se tromper de bouton fait seulement perdre un peu de temps ; sept fois et plus vite en *Difficile*. Après trois ratés, on tombe dans la neige et on recommence.
 - **À dos de renne**, on va presque deux fois plus vite, et le bouton vert fait un grand bond au-dessus des arbres. On passe d'une région à l'autre sans descendre.
 - **Le bouton vert à côté de lui** ouvre son menu : monter, le faire suivre ou attendre, son sac (30 cases de plus), une friandise, son nom, rentrer chez lui. Les caresses et les friandises remplissent ses cinq cœurs, et il court un peu plus vite.
 - **Le bouton rouge** le siffle : il arrive de n'importe où.
 - **Le dressage à la souris** : on clique sur la bonne touche, en bas de l'écran.
-- **Nougat construit** un poteau en sucre d'orge près de l'igloo (8 bois, un par joueur), puis une écurie de six places (50 bois et 30 pierres), où l'on entre et d'où l'on sort à dos de renne. Sans écurie, c'est un renne par joueur. Il fait aussi des lanternes, des bancs, des sapins décorés et des bonshommes de neige.
+- **Nougat construit** un poteau en sucre d'orge près de l'igloo (8 bois, un par joueur), puis une écurie de six places (50 bois et 30 pierres), où l'on entre et d'où l'on sort à dos de renne. Pour l'instant, c'est un renne par joueur, avec ou sans écurie. Il fait aussi des lanternes, des bancs, des sapins décorés et des bonshommes de neige.
 
 Les barrières rouges et blanches marquent les chemins vers la suite : le nord de la plage, la forêt, les mines et la ville avec son château.
 

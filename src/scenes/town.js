@@ -16,7 +16,7 @@ import { Farmer, FACE } from '../town/farmer.js';
 import { ITEMS, COLS, ROWS, stow, room, count } from '../town/items.js';
 import { openBag, openBox, panel, drawPanel } from '../town/panel.js';
 import { TALKS, TALE, drawBox, answer, christen, petting } from '../town/talk.js';
-import { newHerd, packHerd, roam, wildNear, friendNear, leapOn, hold, mount, whistle, tagAlong, herdSleeps, herdOf, drawDeer, drawHearts, drawSigns } from '../town/reindeer.js';
+import { newHerd, fewer, packHerd, roomFor, roam, wildNear, friendNear, leapOn, hold, mount, whistle, tagAlong, herdSleeps, herdOf, drawDeer, drawHearts, drawSigns } from '../town/reindeer.js';
 import { plotting, ghost, plotSign, raise } from '../town/build.js';
 import { DAWN, LATE, PACE, daylight, dark, sky } from '../town/clock.js';
 import { drawHud, drawClock, drawHint, drawShout, drawNight, slotAt, gripped, panelAt, PANEL, button } from '../town/hud.js';
@@ -49,7 +49,7 @@ export class Town {
       art: this.game.levelArt.art, ready: true, t: 0, regions: {}, packs: d?.regions ?? {}, seed: d?.seed ?? 1 + Math.floor(Math.random() * 9999), day: d?.day ?? 1, time: d?.time ?? DAWN + 120, money: d?.money ?? 0, homes: d?.homes ?? [null, null],
       sack: d?.sack ?? Array(COLS * ROWS).fill(null), chests: d?.chests ?? [this.chest(), this.chest()], told: new Set(d?.told ?? []), fish: d?.fish ?? {}, dish: d?.dish ?? { day: 0, n: 0 }, sizes: d?.sizes ?? {}, herd: d?.herd ?? newHerd(), posts: d?.posts ?? [null, null], barn: d?.barn ?? null, people: d?.people ?? [], script: null, box: null, cut: null, actors: null, boatAt: null, dark: 0, shout: null, card: null, shakes: 0, over: false, tuned: null, held: [{}, {}], c: {},
     });
-    this.purse = this.money;
+    this.herd = fewer(this.herd, this.chests); this.purse = this.money;
     this.flakes = [new Snow(60, 0.5, 640, 360), new Snow(26, 0.9, 640, 360)];
     this.team = this.party.heroes.slice(0, n).map((look, seat) => new Farmer(seat, look, this.people[seat] ?? this.newcomer(seat)));
     if (n > 1) input.part(true); else input.join();
@@ -181,7 +181,7 @@ export class Town {
     // A mouse button that stays down next to the water winds up for a long throw
     if (mouse?.mouse && mouse.down && !mouse.tapped && p.held && isRod(p.held.id) && !p.act && !p.air && !p.ride) { if (++p.press === 10 && p.cam && !this.over2(mouse.x, mouse.y) && mouse.x < v.x + v.w) { this.turn(p, mouse.x - v.x, mouse.y); use = !(this.usable(p, R) || friendNear(this, p)); } } else p.press = 0;
     if (use) p.use(this, R);
-    const wild = act && wildNear(this, p);
+    const wild = act && (!p.ride || roomFor(this, p)) && wildNear(this, p);
     if (wild) { leapOn(this, R, p, wild); if (p.tame) return; } else if (act && !p.air) {
       const t = this.usable(p, R), d = !t && friendNear(this, p);
       if (t) this.interact(p, R, t); else if (d) { p.script = petting(this, p, d); p.act = null; } else p.hop(this, R);
@@ -532,7 +532,7 @@ export class Town {
     if (news && !this.team.some((q) => q.box)) bang(g, (news.x + news.w / 2) * T - cx, (news.y + 1) * T - 56 - cy + bob);
     if (p.busy || p.line || p.tame) return;
     // Reindeer first: the button itself over a wild one, an arrow over a friend
-    const w = wildNear(this, p), arrow = (x, y) => { for (const [o, c] of [[1, '#140c1e'], [0, '#58e060']]) { g.fillStyle = c; for (let i = -o; i < 6 + o; i++) g.fillRect(x - 5 - o + Math.max(0, i), y + i, 11 + o * 2 - Math.max(0, i) * 2, 1); } };
+    const w = roomFor(this, p) && wildNear(this, p), arrow = (x, y) => { for (const [o, c] of [[1, '#140c1e'], [0, '#58e060']]) { g.fillStyle = c; for (let i = -o; i < 6 + o; i++) g.fillRect(x - 5 - o + Math.max(0, i), y + i, 11 + o * 2 - Math.max(0, i) * 2, 1); } };
     if (w) { button(g, this, p, 'green', Math.round(w.x - cx), Math.round(w.y - cy) - 78 + bob, this.t % 30 < 10); return; }
     if (p.air) return;
     const t = this.usable(p, R), d = !t && friendNear(this, p);

@@ -1,4 +1,4 @@
-// Reindeer: a shy herd by the river, and the ones that have made friends with
+// Reindeer: shy ones by the river, and the ones that have made friends with
 // somebody. S.herd is the list of all of them, wherever they are.
 import { drawText } from '../core/font.js';
 import { tr, language } from '../core/lang.js';
@@ -7,6 +7,7 @@ import { plate, sprite, spot } from '../stage/draw.js';
 import { DEER, BARN, COAT_COUNT } from '../art/reindeer.js';
 import { WALKER } from '../art/walkers.js';
 import { T, SNOW, SEA, WATER, BANK, VOID, KINDS, BARE, MEADOW } from './world.js';
+import { stow } from './items.js';
 import { bang } from './fishing.js';
 import { viewOf, wayOf } from './way.js';
 import { button, PAINT } from './hud.js';
@@ -20,7 +21,17 @@ const NAMES = {
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const spotIn = () => { const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * 0.8; return [(MEADOW.x + 0.5 + Math.cos(a) * MEADOW.rx * r) * T, (MEADOW.y + 0.5 + Math.sin(a) * MEADOW.ry * r) * T]; };
 const wild = (id, coat) => { const [x, y] = spotIn(); return { id, coat, owner: null, name: '', place: 'river', x, y, dir: Math.random() < 0.5 ? 'l' : 'r', mode: 'graze', bag: null, love: 0, fed: 0, petted: 0, rode: 0 }; };
-export const newHerd = () => [0, 1, 2, 3, 4, 0].map((coat, i) => wild(i + 1, coat));
+/** Two for now, one for each player: a brown one, and one with a red nose. More of them will come with the next regions. */
+const FIRST = [0, 4];
+export const newHerd = () => FIRST.map((coat, i) => wild(i + 1, coat));
+/** Games from before had a whole herd. Everybody keeps the one they rode last; what the others carried goes into its bag, or into the chest at home. */
+export function fewer(herd, chests) {
+  const kept = [0, 1].map((o) => herd.filter((d) => d.owner === o).sort((a, b) => b.rode - a.rode || b.love - a.love)[0]).filter(Boolean);
+  if (herd.length <= FIRST.length && kept.length === herd.filter((d) => d.owner !== null).length) return herd;
+  for (const d of herd) if (d.owner !== null && !kept.includes(d)) for (const s of d.bag ?? []) if (s) { const n = stow(kept.find((q) => q.owner === d.owner).bag, s.id, s.n); if (n) stow(chests[d.owner], s.id, n); }
+  while (kept.length < FIRST.length) kept.push(wild(1 + Math.max(0, ...kept.map((d) => d.id)), FIRST.find((c) => !kept.some((d) => d.coat === c))));
+  return kept;
+}
 const KEPT = ['id', 'coat', 'owner', 'name', 'place', 'x', 'y', 'dir', 'mode', 'bag', 'love', 'fed', 'petted', 'rode'];
 export const packHerd = (herd) => herd.map((d) => Object.fromEntries(KEPT.map((k) => [k, k === 'x' || k === 'y' ? Math.round(d[k]) : k === 'mode' ? (d.owner === null ? 'graze' : ['follow', 'home'].includes(d.mode) ? d.mode : 'stay') : d[k]])));
 
@@ -28,8 +39,8 @@ export const packHerd = (herd) => herd.map((d) => Object.fromEntries(KEPT.map((k
 /** A reindeer belongs to the player who tamed it; to player one while that player is away. */
 export const mine = (S, p, d) => d.owner !== null && (d.owner === p.seat || (d.owner >= S.team.length && p.seat === 0));
 export const herdOf = (S, p) => S.herd.filter((d) => mine(S, p, d));
-/** One each to begin with; with a stable, as many as there are stalls. */
-export const roomFor = (S, p) => (S.barn ? S.herd.filter((d) => d.owner !== null).length < BARN.stalls : herdOf(S, p).length < 1);
+/** One each, for now. */
+export const roomFor = (S, p) => !S.herd.some((d) => d.owner === p.seat);
 const stallOf = (S, d) => S.herd.filter((q) => q.owner !== null).indexOf(d);
 /** Where it goes when told to go home. */
 export function homeOf(S, d) {
@@ -155,7 +166,7 @@ const KEYS = ['green', 'blue', 'yellow', 'red'];
 function nextKey(q) { if (!q.keys.length) { q.keys = KEYS.map((k) => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(([, k]) => k); if (q.keys[0] === q.last) q.keys.push(q.keys.shift()); } return (q.last = q.keys.shift()); }
 /** Onto the back of a wild one: now hold tight. */
 export function leapOn(S, R, p, d) {
-  if (!roomFor(S, p)) { S.sound('deny'); S.hint(p, S.barn ? 'EVERY STALL IN THE STABLE IS TAKEN!' : 'ONE REINDEER EACH FOR NOW. NOUGAT COULD BUILD A STABLE FOR MORE!'); d.mode = 'flee'; d.calm = 0; d.foe = p; return; }
+  if (!roomFor(S, p)) { S.sound('deny'); S.hint(p, 'ONE REINDEER EACH FOR NOW. MORE WILL COME LATER!'); d.mode = 'flee'; d.calm = 0; d.foe = p; return; }
   if (p.ride) getOff(S, p, true); // from one back to the other
   d.mode = 'ride'; d.z = 0; d.pose = null; p.hints.length = 0;
   Object.assign(p, { tame: { d, n: 0, miss: 0, t: 0, wait: 62, key: null, keys: [], last: null, left: 0, a: rand(0, 6.28), kick: 0, good: 0, need: S.party.hard ? 7 : NEEDED }, x: d.x, y: d.y, air: false, z: 0, vz: 0, burn: 0, act: null, slip: [0, 0], rescue: null, moving: false });
@@ -234,14 +245,13 @@ export function tagAlong(S, p) {
   if (R.inside && R.name !== 'stable') return;
   for (const [i, d] of S.herd.filter((q) => mine(S, p, q) && q.mode === 'follow').entries()) if (d.place !== p.place) Object.assign(d, { place: p.place, x: p.x + (i % 2 ? 12 : -12), y: p.y + (R.inside ? -4 : 0), z: 0 });
 }
-/** Bed time: friends go home by themselves, the herd gathers, and now and then a new face joins it. */
+/** Bed time: friends go home by themselves, and the wild ones are back in the meadow. */
 export function herdSleeps(S) {
   for (const p of S.team) p.ride = p.tame = null;
   for (const d of S.herd) {
     if (d.owner !== null) { const h = homeOf(S, d), ig = S.homes[d.owner]; if (h) Object.assign(d, h, { mode: 'home' }); else if (ig) Object.assign(d, { place: 'farm', x: (ig.x + 3) * T + 16, y: (ig.y + 3) * T - 2, dir: 'l', way: null, mode: 'stay' }); else d.mode = 'stay'; } else { const [x, y] = spotIn(); Object.assign(d, { place: 'river', x, y, mode: 'graze' }); }
     Object.assign(d, { z: 0, wind: WIND, to: null, then: null });
   }
-  if (S.herd.filter((d) => d.owner === null).length < 4 && S.herd.length < 12) S.herd.push(wild(1 + Math.max(...S.herd.map((d) => d.id)), Math.floor(Math.random() * COAT_COUNT)));
 }
 /** Faster on its back than on foot, and a little faster still when it likes somebody. */
 export const pace = (d) => 2.95 + (d.love ?? 0) * 0.09;
