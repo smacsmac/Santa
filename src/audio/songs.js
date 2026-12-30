@@ -10,6 +10,7 @@
 //  night       - Carol of the Bells (M. Leontovych, 1916), plus an original second theme
 //  farm        - O Tannenbaum (Germany, 16th century), for a quiet morning, plus an original second theme
 //  river       - The Holly and the Ivy (England, traditional), with running water in the left hand, plus an original second theme
+//  forest      - Es ist ein Ros entsprungen (Germany, 1599), as quiet as falling snow, plus an original second theme
 //  inn         - Ding Dong Merrily on High (T. Arbeau's dance book, 1589), as the dance it used to be
 // Arrangements are original. Times are in eighth notes.
 
@@ -204,6 +205,20 @@ function river() {
   run(['G', 'C', 'G', 'D'], 0.42); s.line([[n('G4'), 2]], 'flute', 0.7, 0, { vib: 1 }, 22); s.bar = 56;
   return louder(s.end(4), 1.6);
 }
+/** Under the trees: a very old song, with a music box far away and drops falling from the branches. */
+function forest() {
+  const s = score(92), P = 'D5:4 D5:2 D5:2 | E5:2 D5:2 D5:4 | B4:4 C5:4 | B4:2 A4:2 G4:4 | F#4:4 G4:4', rose = tune(`${P} | ${P} | B4:4 A4:2 F#4:2 | G4:4 E4:4 | D4:6 -:2 | ${P}`), pc = ['G', ['C', 'G'], ['Em', 'Am'], ['G', 'C'], ['D', 'G']], rc = [...pc, ...pc, ['G', 'D'], ['Em', 'C'], 'D', ...pc];
+  const box = tune('G5:3 F#5:1 E5:4 | D5:2 E5:2 B4:4 | C5:3 D5:1 E5:2 G5:2 | F#5:8 | G5:3 A5:1 B5:4 | A5:2 G5:2 E5:4 | C5:2 B4:2 A4:2 D5:2 | G4:8'), bc = ['Em', 'G', 'C', 'D', 'G', 'Am', ['Am', 'D'], 'G'];
+  const drip = (list, v) => s.each(list, (c, t, l) => { const q = CHORD[c].slice(1).map(n); for (let k = 0; k < l; k++) if ([0, 2, 3, 5, 6].includes(k % 8)) s.add(t + k, 'pizz', q[(k * 2 + (t >> 3)) % 3] + (k % 3 ? 12 : 24), 1.4, v * (k ? 0.6 : 0.9), { pan: Math.sin(t + k) * 0.5 }); }), low = (list, v) => s.each(list, (c, t, l) => s.add(t, 'bass', root(c) + 12, l * 0.9, v));
+  const birds = (at) => s.line(tune('-:5 D7:1 B6:1 D7:1 | -:8 | -:2 G6:1 A6:1 B6:2 -:2 | -:8'), 'bell', 0.16, 0, { pan: 0.55 }, at * 8);
+  drip(['G', 'C', 'G', 'D'], 0.46); s.pad(['G', 'C', 'G', 'D'], 'strings', 0.2); birds(0); s.bar = 4;
+  drip(rc, 0.4); low(rc, 0.4); s.line(rose, 'flute', 0.85, 0, { vib: 1 }); s.pad(rc, 'strings', 0.22); birds(5); birds(13); s.bar = 22;
+  drip(bc, 0.42); low(bc, 0.42); s.line(box, 'bell', 0.5); s.pad(bc, 'choir', 0.22, 12); s.drums(8, { shake: 'o...o...' }); s.bar = 30;
+  drip(bc, 0.42); low(bc, 0.44); s.line(box, 'steel', 0.42); s.line(box, 'flute', 0.5, 0, { vib: 1 }); s.pad(bc, 'strings', 0.26, 12); s.drums(8, { shake: 'x...o...' }); s.bar = 38;
+  low(rc, 0.42); s.line(rose, 'choir', 0.5, 0); s.line(rose, 'bell', 0.42, 12); s.pad(rc, 'strings', 0.3); drip(rc, 0.26); s.bar = 56;
+  drip(['C', 'G', 'Am', 'D'], 0.42); s.pad(['C', 'G', 'Am', 'D'], 'strings', 0.22); s.bar = 60;
+  return louder(s.end(4), 1.65);
+}
 /** In the warm: a tune people have danced to for more than four hundred years. */
 function inn() {
   const s = score(138), A = 'C5:2 C5:2 D5:1 C5:1 B4:1 A4:1 | G4:6 G4:2 | A4:2 C5:2 C5:2 B4:2 | C5:4 C5:4', G = 'G5:3 F5:1 E5:1 F5:1 G5:1 E5:1 | F5:3 E5:1 D5:1 E5:1 F5:1 D5:1 | E5:3 D5:1 C5:1 D5:1 E5:1 C5:1 | D5:3 C5:1 B4:1 C5:1 D5:1 B4:1 | C5:3 B4:1 A4:1 B4:1 C5:1 A4:1 | B4:3 A4:1 G4:2 G4:2 | A4:2 C5:2 C5:2 B4:2 | C5:4 C5:4';
@@ -231,7 +246,7 @@ function farm() {
   pluck(['C', 'G', 'C', 'G'], 0.45); s.line([[n('G4'), 2]], 'flute', 0.7, 0, { vib: 1 }, 22); s.bar = 54;
   return louder(s.end(2), 1.7);
 }
-export const SONGS = { cells: () => merry(142, false), boss: () => merry(178, true), works, island, temple, sunset, sail, captain, ice, night, farm, river, inn };
+export const SONGS = { cells: () => merry(142, false), boss: () => merry(178, true), works, island, temple, sunset, sail, captain, ice, night, farm, river, forest, inn };
 
 const sting = (bpm, parts) => { const s = score(bpm); for (const [line, inst, vel, up = 0] of parts) s.line(tune(line), inst, vel, up); return louder({ events: s.end(0).events, eighth: 60 / bpm / 2 }, 1.7); };
 /** Short phrases for big moments. */

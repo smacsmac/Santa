@@ -4,30 +4,38 @@ import { tr } from '../core/lang.js';
 import { clamp } from '../core/pix.js';
 import { sprite } from '../stage/draw.js';
 import { T, SNOW, EARTH, SOIL, SEA, BANK, KINDS, BARE } from './world.js';
-import { count, take } from './items.js';
+import { ITEMS, count, take } from './items.js';
 import { herdOf } from './reindeer.js';
 
-/** need: tiles outside the walls that have to stay free, for a door or for a reindeer. grow: ticks it takes. */
+/** need: tiles outside the walls that have to stay free, for a door or for a reindeer. grow: ticks it takes. nice: more for the eye than for the hand. many: one after the other, without asking again. */
 export const PLANS = {
   igloo: { w: 3, d: 3, need: [[1, 3]], ask: 'WHERE SHALL THE IGLOO GO?', grow: 260 },
   hitch: { name: 'CANDY CANE POST', w: 1, d: 1, need: [[1, 0]], ask: 'WHERE SHALL THE POST GO?', grow: 110, cost: { wood: 8 }, done: 'THERE! NOW YOUR REINDEER HAS A PLACE OF ITS OWN. TELL IT TO GO HOME AND IT WAITS HERE.' },
-  stable: { name: 'STABLE', w: 6, d: 4, need: [[2, 4], [3, 4]], ask: 'WHERE SHALL THE STABLE GO?', grow: 380, cost: { wood: 50, stone: 30 }, done: 'WHAT A STABLE! SIX STALLS, FOR FRIENDS YOU WILL MEET LATER. YOUR OWN REINDEER KEEPS ITS POST!' },
-  lamp: { name: 'LANTERN', w: 1, d: 1, grow: 60, cost: { wood: 3, stone: 1 } },
-  tree: { name: 'CHRISTMAS TREE', w: 1, d: 1, grow: 60, cost: { wood: 4, holly: 2 }, kind: 'fir', v: 3 },
-  bench: { name: 'BENCH', w: 2, d: 1, grow: 60, cost: { wood: 6 } },
-  snowman: { name: 'SNOWMAN', w: 1, d: 1, grow: 60, cost: { snow: 12 } },
+  stable: { name: 'STABLE', w: 6, d: 4, need: [[2, 4], [3, 4]], ask: 'WHERE SHALL THE STABLE GO?', grow: 380, cost: { wood: 50, stone: 30 }, done: 'WHAT A STABLE! SIX STALLS! YOUR FIRST REINDEER KEEPS ITS POST, AND ALL THE OTHERS LIVE HERE.' },
+  press: { name: 'CHEESE MACHINE', w: 2, d: 1, ask: 'WHERE SHALL THE MACHINE GO?', grow: 240, cost: { wood: 10, stone: 5, copper: 5, silver: 1 }, done: 'WHAT A BEAUTY! MILK GOES IN AT THE TOP, AND THREE HOURS LATER, OUT COMES CHEESE!' },
+  trunk: { name: 'BIG CHEST', w: 1, d: 1, grow: 90, cost: { wood: 20, copper: 2 }, done: 'THIRTY SQUARES, FOR EVERYBODY ON THE FARM! I LOOK INTO IT WHEN I BUILD SOMETHING.' },
+  fence: { name: 'CANDY CANE FENCE', w: 1, d: 1, ask: 'WHERE SHALL THE FENCE GO?', grow: 16, cost: { wood: 1 }, many: true },
+  lamp: { name: 'LANTERN', w: 1, d: 1, grow: 60, cost: { wood: 3, stone: 1 }, nice: true },
+  tree: { name: 'CHRISTMAS TREE', w: 1, d: 1, grow: 60, cost: { wood: 4, holly: 2 }, kind: 'fir', v: 3, nice: true },
+  bench: { name: 'BENCH', w: 2, d: 1, grow: 60, cost: { wood: 6 }, nice: true },
+  snowman: { name: 'SNOWMAN', w: 1, d: 1, grow: 60, cost: { snow: 12 }, nice: true },
+  planter: { name: 'FLOWER BOX', w: 2, d: 1, grow: 60, cost: { wood: 4, bloom: 2, snowdrop: 3 }, nice: true },
+  birdhouse: { name: 'BIRD HOUSE', w: 1, d: 1, grow: 70, cost: { wood: 6, berry: 2 }, nice: true, done: 'THE ROBINS WILL LOVE IT! THEY COME TO SEE YOU IN THE DAYTIME.' },
+  fountain: { name: 'FOUNTAIN', w: 2, d: 2, grow: 200, cost: { stone: 20, copper: 4, silver: 1 }, nice: true, done: 'WATER THAT NEVER FREEZES! THAT IS THE STAR ON TOP.' },
 };
-/** Everywhere a player may have put things: the bag, the chest at home, the bags of their reindeer. */
-const stocks = (S, p) => [p.bag, ...(S.homes[p.own] ? [S.chests[p.own]] : []), ...herdOf(S, p).map((d) => d.bag)];
+/** Everywhere a player may have put things: the bag, the chest at home, the big chests, the bags of their reindeer. */
+const stocks = (S, p) => [p.bag, ...(S.homes[p.own] ? [S.chests[p.own]] : []), ...Object.values(S.trunks), ...herdOf(S, p).map((d) => d.bag)];
 export const have = (S, p, id) => stocks(S, p).reduce((n, list) => n + count(list, id), 0);
 export const lacks = (S, p, plan) => Object.entries(plan.cost ?? {}).filter(([id, n]) => have(S, p, id) < n).map(([id, n]) => [id, n - have(S, p, id)]);
 export function spend(S, p, plan) { for (const [id, n] of Object.entries(plan.cost ?? {})) { let left = n; for (const list of stocks(S, p)) if (left) left = take(list, id, left); } }
 /** 50 WOOD, 30 STONE */
-export const bill = (cost) => Object.entries(cost).map(([id, n]) => `${n} ${tr({ wood: 'WOOD', stone: 'STONE', holly: 'HOLLY', snow: 'SNOW' }[id])}`).join(', ');
+export const bill = (cost) => Object.entries(cost).map(([id, n]) => `${n} ${tr(ITEMS[id].name)}`).join(', ');
 
 /** There is one stable, and one post for everybody: whoever asks again wants it moved, and that is free. Returns what is standing there now. */
 export const standing = (S, p, key) => (key === 'stable' && S.barn ? S.regions.farm.things.find((t) => t.kind === 'stable') : key === 'hitch' && S.posts[p.own] ? S.regions.farm.things.find((t) => t.kind === 'hitch' && t.seat === p.own) : null) ?? null;
 
+/** Is there one of these on the farm? Works from anywhere on the island. */
+export const onFarm = (S, kind) => (S.regions.farm ? S.regions.farm.things.some((t) => t.kind === kind) : !!S.packs.farm?.t.some((t) => t[0] === kind));
 /** Where to begin looking. */
 export function plotFor(S, p, key) {
   const R = S.regions.farm, plan = PLANS[key], h = S.homes[p.own], [x, y] = h && key === 'hitch' ? [h.x + 4, h.y + 2] : [p.tile()[0] + (key === 'igloo' || key === 'stable' ? 6 : 2), p.tile()[1] - (key === 'igloo' ? 6 : key === 'stable' ? 7 : 2)];
@@ -42,14 +50,14 @@ export function objection(S, p, X, Y, plan, old = null) {
   for (const [x, y, wall] of tiles) {
     const g = R.at(x, y), t = R.thing(x, y) === old ? null : R.thing(x, y);
     if (wall ? ![SNOW, EARTH, SOIL].includes(g) : [SEA, BANK].includes(g) || g > 8) return 'NOT THERE!';
-    if (t && !(BARE.has(t.kind) && t.v !== 3)) return 'THERE IS SOMETHING IN THE WAY!';
+    if (t && !(BARE.has(t.kind) && t.v !== 3) && !KINDS[t.kind].loose) return 'THERE IS SOMETHING IN THE WAY!';
     if (wall && doorstep(R, x, y) && R.thing(x, y - 1) !== old) return 'THAT IS IN FRONT OF A DOOR!';
     if (wall && S.team.some((q) => q !== p && q.place === 'farm' && Math.floor(q.x / T) === x && Math.floor((q.y - 2) / T) === y)) return 'SOMEBODY IS STANDING THERE!';
   }
   return null;
 }
 export function plotting(S, p, m, mouse) {
-  const { plot } = p, R = S.regions.farm, { w, d } = plot.plan, put = (x, y) => { x = clamp(x, 1, R.w - 1 - w); y = clamp(y, 2, R.h - 2 - d); if (x !== plot.x || y !== plot.y) S.sound('move'); plot.x = x; plot.y = y; };
+  const { plot } = p, { w, d } = plot.plan, R = S.regions.farm, put = (x, y) => { x = clamp(x, 1, R.w - 1 - w); y = clamp(y, 2, R.h - 2 - d); if (x !== plot.x || y !== plot.y) S.sound('move'); plot.x = x; plot.y = y; };
   plot.t++;
   if (m.dx || m.dy) put(plot.x + m.dx, plot.y + m.dy);
   let yes = m.ok && plot.t > 8;
@@ -72,8 +80,9 @@ export function build(S, p, key, X, Y) {
   if (key === 'igloo') S.homes[p.own] = { x: X, y: Y };
   if (key === 'stable') S.barn = { x: X, y: Y };
   if (key === 'hitch') S.posts[p.own] = { x: X, y: Y };
+  let v = plan.v ?? 0; if (key === 'trunk') { v = 1 + Math.max(0, ...Object.keys(S.trunks).map(Number)); S.trunks[v] = Array(30).fill(null); }
   S.sound('crack');
-  return R.put(plan.kind ?? key, X, Y, { seat: p.own, v: plan.v ?? 0, grow, total: grow });
+  return R.put(plan.kind ?? key, X, Y, { seat: p.own, v, grow, total: grow });
 }
 export function ghost(g, S, p, top) {
   const { plot } = p, { w, d, need = [] } = plot.plan, X = plot.x * T, Y = plot.y * T, ok = !plot.why, pic = S.pic({ kind: plot.plan.kind ?? plot.key, v: plot.plan.v ?? 0, seat: p.own });
@@ -92,10 +101,11 @@ export function plotSign(g, S, p) {
 /** Block by block, with a good deal of hammering. */
 export function raise(S, R, t) {
   t.grow--;
-  const k = 1 - t.grow / t.total, x = (t.x + t.w / 2) * T, y = (t.y + t.d) * T, wide = t.w * T, high = { igloo: 54, stable: 116 }[t.kind] ?? 34;
+  const k = 1 - t.grow / t.total, x = (t.x + t.w / 2) * T, y = (t.y + t.d) * T, wide = t.w * T, high = { igloo: 54, stable: 116, press: 56, fountain: 60, birdhouse: 54 }[t.kind] ?? 34;
   if (t.grow % 26 === 14) { S.sound('knock'); R.bits.push(...S.puff(x + (Math.random() - 0.5) * wide * 0.8, y - k * high, 6, '#ffffff', 16)); }
   if (t.grow % 9 === 0) R.bits.push(...S.puff(x + (Math.random() - 0.5) * wide, y - 3, 2, '#ffffff', 10));
   if (t.grow) return;
+  if (t.kind === 'fence') { S.sound('knock'); return; }
   S.sting(t.total > 200 ? 'found' : 'friend'); S.shake(t.total > 200 ? 4 : 2);
   for (let i = 0; i < 5; i++) R.bits.push(...S.puff(x + (i / 4 - 0.5) * wide, y - 16, 6, ['#fff0a0', '#ff90a8', '#a0e8ff'][i % 3], 20));
 }

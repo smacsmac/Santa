@@ -1,8 +1,9 @@
 // One player in Christmas Town: walking, flying, and whatever is in their hands.
-import { T, SNOW, EARTH, SOIL, SAND, ICE, KINDS, HALLS } from './world.js';
-import { ITEMS, COLS, ROWS, MEALS, HOUR, stow, take, room } from './items.js';
+import { T, SNOW, EARTH, SOIL, SAND, ICE, KINDS, HALLS, CROPS, cropOf, ripe } from './world.js';
+import { ITEMS, COLS, ROWS, MEALS, FOOD, HOUR, stow, take, room } from './items.js';
 import { cast, isRod, drawLine, drawCatch } from './fishing.js';
-import { pace, getOff, drawMounted } from './reindeer.js';
+import { pace, getOff, drawMounted, friendNear } from './reindeer.js';
+import { sitDown } from './dairy.js';
 import { viewOf, wayOf } from './way.js';
 import { numberOf } from './folk.js';
 import { glow } from '../core/fx.js';
@@ -25,7 +26,7 @@ export class Farmer {
   constructor(seat, look, from = {}) {
     Object.assign(this, { seat, look, place: 'beach', x: 0, y: 0, dir: 'd', hearts: 5, sel: 0, row: 0, quest: 0, zoom: 0, bag: Array(COLS * ROWS).fill(null), fx: {} }, from);
     this.fx = { ...from.fx }; // meals that still work: what they do, and for how many ticks
-    Object.assign(this, { seat, look, own: numberOf(look), zoomed: 0, step: 0, moving: false, z: 0, vz: 0, air: false, fuel: TANK, burn: 0, act: null, inv: 0, slip: [0, 0], fade: 0, going: null, script: null, box: null, ui: null, plot: null, asleep: false, cam: null, hints: [], tick: 0, way: null, veer: 0, cheer: 0, show: 0, hidden: false, got: [], rescue: null, shove: null, line: null, ride: null, tame: null, hopped: 0, trail: [] });
+    Object.assign(this, { seat, look, own: numberOf(look), zoomed: 0, step: 0, moving: false, z: 0, vz: 0, air: false, fuel: TANK, burn: 0, act: null, inv: 0, slip: [0, 0], fade: 0, going: null, script: null, box: null, ui: null, plot: null, asleep: false, cam: null, hints: [], tick: 0, way: null, veer: 0, cheer: 0, show: 0, hidden: false, got: [], rescue: null, shove: null, line: null, ride: null, tame: null, milk: null, hopped: 0, trail: [] });
   }
   pack() { const { place, x, y, dir, hearts, sel, row, quest, bag, look, fx, zoom } = this; return { place, x: Math.round(x), y: Math.round(y), dir, hearts, sel, row, quest, bag, look, fx: { ...fx }, zoom }; }
   get held() { return this.bag[this.row * COLS + this.sel]; }
@@ -90,7 +91,7 @@ export class Farmer {
   /** Things that happen because of where the feet are. */
   feet(S, R) {
     const [x, y] = this.tile(), t = R.thing(x, y);
-    if (t?.kind === 'shell') { R.drop(t); S.drop(R, 'shell', 1, (x + 0.5) * T, (y + 0.6) * T); }
+    if (t && KINDS[t.kind].loose) this.gather(S, R, t);
     if (t?.kind === 'urchin' && !this.inv && !this.ride) this.hurt(S, 'OUCH! A SEA URCHIN!');
     const door = this.dir === 'u' && this.moving && R.thing(x, y - 1);
     const wide = Array.isArray(KINDS[door?.kind]?.door);
@@ -99,6 +100,13 @@ export class Farmer {
     S.sound('door');
     const h = HALLS[door.kind];
     if (h) this.travelTo(door.kind, h.in[0] * T, h.in[1] * T, 'u'); else this.travelTo(`home${door.seat}`, 6.5 * T, 8.7 * T, 'u');
+  }
+  /** Shells, mushrooms, flowers: walking over them is enough. */
+  gather(S, R, t) {
+    const [what] = KINDS[t.kind].gives; if (!room(this.bag, what)) { if (!(this.tick % 60)) S.hint(this, 'YOUR BAG IS FULL!'); return; }
+    R.drop(t); S.drop(R, what, 1, (t.x + 0.5) * T, (t.y + 0.6) * T); S.sound('pop');
+    if (t.kind === 'herb' && Math.random() < 0.5) S.drop(R, 'mintseed', 1, (t.x + 0.5) * T, (t.y + 0.6) * T);
+    S.first(this, what);
   }
   leave(S, R, e) {
     if (HALLS[e.door]) { const [x, y] = HALLS[e.door].out ?? [S.barn.x + 3, S.barn.y + 4]; S.sound('door'); this.travelTo(e.to, x * T, y * T + 13, 'd'); return; }
@@ -144,21 +152,23 @@ export class Farmer {
   use(S, R) {
     if (this.act) return;
     const q = this.held;
-    if (this.ride) { if (this.air) return; if (!q || !(MEALS[q.id] || q.id === 'cane' || q.id === 'snow')) { getOff(S, this); return; } } // both hands on the reins
+    if (this.ride) { if (this.air) return; if (!q || !(MEALS[q.id] || FOOD[q.id] || q.id === 'snow')) { getOff(S, this); return; } } // both hands on the reins
     if (!q) return;
     this.way = null; // straight ahead, for whatever comes next
     if (isRod(q.id)) { cast(S, R, this); return; }
+    if (q.id === 'pail') { const d = !this.air && friendNear(S, this, 44); if (d) sitDown(S, this, d); else if (!this.air) { S.hint(this, 'STAND NEXT TO YOUR REINDEER TO MILK IT'); S.sound('deny'); } return; }
     if (ITEMS[q.id].tool) { this.act = { id: q.id, t: 0 }; return; }
     if (this.air) return;
     const [x, y] = this.target();
-    if (q.id === 'seeds') {
+    const sow = cropOf(q.id);
+    if (sow >= 0) {
       const spots = [[x, y], this.tile()], at = spots.find(([a, b]) => R.at(a, b) === SOIL && !R.thing(a, b));
       if (!at) { S.hint(this, 'SEEDS NEED TILLED SOIL: USE THE HOE'); S.sound('deny'); return; }
-      R.put('crop', ...at, { stage: 0 }); take(this.bag, 'seeds'); this.act = { id: null, t: 12 }; S.sound('plant');
+      R.put('crop', ...at, { stage: 0, v: sow }); take(this.bag, q.id); this.act = { id: null, t: 12 }; S.sound('plant');
       S.told.add('sown'); R.bits.push(...S.puff((at[0] + 0.5) * T, (at[1] + 0.7) * T, 4, '#a06848'));
     } else if (q.id === 'snow') { take(this.bag, 'snow'); const [a, b] = FACE[this.dir]; R.balls.push({ x: this.x + a * 8, y: this.y - 2 + b * 6, z: 16, vx: a * 4.4, vy: b * 4.4, vz: 1, by: this }); this.act = { id: null, t: 10 }; S.sound('throw'); }
-    else if (q.id === 'cane' && this.hearts < 5) { take(this.bag, 'cane'); this.hearts++; this.cheer = 50; S.sound('heal'); }
-    else if (q.id === 'cane') S.hint(this, 'ALL YOUR HEARTS ARE FULL!');
+    else if (FOOD[q.id] && this.hearts < 5) { take(this.bag, q.id); this.hearts = Math.min(5, this.hearts + FOOD[q.id]); if (!this.ride) this.cheer = 50; S.sound('heal'); }
+    else if (FOOD[q.id]) S.hint(this, 'ALL YOUR HEARTS ARE FULL!');
     else if (q.id === 'lantern') S.hint(this, 'HOLD IT AT NIGHT, AND IT SHINES LIKE A LAMP!');
     else if (MEALS[q.id]) {
       const m = MEALS[q.id]; take(this.bag, q.id);
@@ -177,11 +187,11 @@ export class Farmer {
     let done = false, heavy = false; // a sabre sweeps through every bush in reach, but only through one tree or stone
     for (const [i, j] of reach) {
       const t = R.thing(i, j), k = t && KINDS[t.kind];
-      if (t?.kind === 'crop' && t.stage > 3 && id === 'saber') { S.harvest(this, R, t); done = true; continue; }
+      if (t?.kind === 'crop' && ripe(t) && id === 'saber') { S.harvest(this, R, t); done = true; continue; }
       if (!t || !k.hp || t.fixed) { if (t && k.solid) { S.sound('parry'); done = true; } continue; }
       done = true;
-      if (!k.tools.includes(id)) { S.sound('deny'); t.shake = 8; if (t.kind === 'fir') S.hint(this, 'YOU NEED THE AXE FOR TREES'); else if (t.kind === 'stone') S.hint(this, 'YOU NEED THE PICKAXE FOR STONES'); continue; }
-      if (id === 'saber' && ['wood', 'stone'].includes(k.gives?.[0])) {
+      if (!k.tools.includes(id)) { S.sound('deny'); t.shake = 8; if (t.kind === 'fir' || t.kind === 'birch') S.hint(this, 'YOU NEED THE AXE FOR TREES'); else if (t.kind === 'stone' || t.kind === 'ore') S.hint(this, 'YOU NEED THE PICKAXE FOR STONES'); continue; }
+      if (id === 'saber' && ['wood', 'stone', 'copper'].includes(k.gives?.[0])) {
         if (heavy) continue; heavy = true;
         const c = bladeOf(this.look, this.seat); R.bits.push(...S.puff((t.x + 0.5) * T, (t.y + 0.5) * T, 7, c === 'steel' ? '#ffffff' : css(tint(c, S.t)), 18)); S.sound('parry');
       }

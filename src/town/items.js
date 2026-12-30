@@ -8,6 +8,10 @@ export const ITEMS = {
   shovel: { name: 'SHOVEL', tool: true }, saber: { name: 'LIGHT SABRE', tool: true }, axe: { name: 'AXE', tool: true }, pick: { name: 'PICKAXE', tool: true }, hoe: { name: 'HOE', tool: true },
   seeds: { name: 'CANDY CANE SEEDS', price: 10 }, cane: { name: 'CANDY CANE', price: 35 }, snow: { name: 'SNOW', price: 1 },
   wood: { name: 'WOOD', price: 2 }, stone: { name: 'STONE', price: 2 }, holly: { name: 'HOLLY', price: 6 }, shell: { name: 'SEASHELL', price: 12 },
+  // The forest, and what becomes of it
+  pail: { name: 'BUCKET', tool: true }, milk: { name: 'REINDEER MILK', price: 30 }, cheese: { name: 'CHEESE', price: 75 }, brie: { name: 'FOREST CHEESE', price: 110 }, copper: { name: 'COPPER ORE', price: 10 }, silver: { name: 'SILVER ORE', price: 25 },
+  shroom: { name: 'HAT MUSHROOM', price: 12 }, moon: { name: 'MOON MUSHROOM', price: 22 }, berry: { name: 'BLUEBERRIES', price: 7 }, snowdrop: { name: 'SNOWDROP', price: 8 }, bloom: { name: 'CHRISTMAS STAR', price: 14 }, cone: { name: 'PINE CONE', price: 4 }, floss: { name: 'COTTON CANDY', price: 9 },
+  mint: { name: 'MINT', price: 18 }, straw: { name: 'STRAWBERRIES', price: 18 }, pumpkin: { name: 'PUMPKIN', price: 95 }, mintseed: { name: 'MINT SEEDS', price: 6 }, strawseed: { name: 'STRAWBERRY SEEDS', price: 22 }, pumpseed: { name: 'PUMPKIN SEEDS', price: 20 },
   rod: { name: 'OLD FISHING ROD', tool: true }, rod3: { name: 'CANDY CANE ROD', tool: true }, rod4: { name: 'ICE ROD', tool: true }, rod2: { name: 'GOLDEN FISHING ROD', tool: true }, bait: { name: 'BAIT', price: 2 },
   cocoa: { name: 'HOT CHOCOLATE', price: 6 }, pudding: { name: 'GOLDEN PUDDING', price: 16 }, bread: { name: 'GINGERBREAD SHIELD', price: 12 }, soup: { name: 'DRAGON SOUP', price: 14 }, cloud: { name: 'FEATHER MERINGUE', price: 18 },
   flake: { name: 'SNOWFLAKE SOLE', price: 15 }, trout: { name: 'CANDY CANE TROUT', price: 20 }, ginger: { name: 'GINGERBREAD CARP', price: 28 }, bauble: { name: 'BAUBLE FISH', price: 38 }, lantern: { name: 'LANTERN FISH', price: 50 }, star: { name: 'STAR SALMON', price: 70 },
@@ -24,8 +28,19 @@ export const MEALS = {
   bread: { fx: 'guard', hearts: 1, hours: 4, cost: 30, says: 'HARD AS A SHIELD! NOTHING CAN HURT YOU NOW.', sold: 'BAKED AS HARD AS A SHIELD! FOR FOUR HOURS, NOTHING CAN HURT YOU.' },
   soup: { fx: 'power', hearts: 1, hours: 4, cost: 35, says: 'STRONG AS A DRAGON! EVERY BLOW COUNTS TWICE.', sold: 'IT TICKLES THE NOSE! FOR FOUR HOURS, EVERY BLOW COUNTS TWICE.' },
   cloud: { fx: 'sly', hearts: 1, hours: 3, cost: 45, says: 'SHHH! YOU ARE AS QUIET AS SNOW. EVEN REINDEER WILL NOT HEAR YOU.', sold: 'LIGHT AS A FEATHER! WHOEVER EATS IT WALKS AS QUIETLY AS SNOW. PERFECT FOR SHY ANIMALS.' },
+  cheese: { fx: 'power', hearts: 2, hours: 2, says: 'YUMMY! CHEESE MAKES YOU STRONG. EVERY BLOW COUNTS TWICE.' },
+  brie: { fx: 'jet', hearts: 3, hours: 3, says: 'DELICIOUS! AND YOUR JETPACK NEVER GETS TIRED.' },
   flake: { fx: 'sly', hearts: 0, hours: 1.5, says: 'SHHH! YOU ARE AS QUIET AS SNOW. EVEN REINDEER WILL NOT HEAR YOU.' },
 };
+/** Good for this many hearts, and that is all there is to it. */
+export const FOOD = { cane: 1, milk: 2, berry: 1, straw: 1, floss: 1, mint: 1 };
+/** Said when somebody finds one for the first time. */
+export const FINDS = {
+  shroom: 'A HAT MUSHROOM! REINDEER LOVE THEM, AND SO DOES THE CHEESE MACHINE.', moon: 'A MOON MUSHROOM! IT GLOWS IN THE DARK.', berry: 'BLUEBERRIES! THEY GIVE YOU A HEART BACK.', floss: 'COTTON CANDY, STRAIGHT FROM THE TREE!', mint: 'WILD MINT! SOMETIMES THERE ARE SEEDS IN IT.',
+  snowdrop: 'A SNOWDROP! NOUGAT NEEDS FLOWERS FOR HIS FLOWER BOXES.', bloom: 'A CHRISTMAS STAR! NOUGAT NEEDS FLOWERS FOR HIS FLOWER BOXES.', cone: 'A PINE CONE. SOMEBODY WILL WANT TO BUY IT!', copper: 'COPPER! THE CHEESE MACHINE IS MADE OF IT.', silver: 'SILVER! THERE IS NOT MUCH OF IT HERE. KEEP IT!',
+};
+/** What Pistachio sells. */
+export const SEEDS = { mintseed: { cost: 12, note: 'MINT GROWS IN TWO NIGHTS. REINDEER LOVE IT!' }, strawseed: { cost: 45, note: 'STRAWBERRIES COME BACK EVERY TWO NIGHTS, ON THE SAME PLANT.' }, pumpseed: { cost: 40, note: 'PUMPKINS TAKE FOUR NIGHTS, BUT THEY ARE WORTH A LOT!' } };
 export const DISH_OF = { swift: 'cocoa', jet: 'pudding', guard: 'bread', power: 'soup', sly: 'cloud' };
 /** size: more candy cane; pace: how long until a bite; rare: how much it likes rare fish; big: how long they get. */
 export const RODS = {

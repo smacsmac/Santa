@@ -6,13 +6,14 @@ import { wrap } from '../stage/draw.js';
 import { HEROES, base } from '../stage/heroes.js';
 import { frame, openBox } from './panel.js';
 import { T, SPOT } from './world.js';
-import { ITEMS, MEALS, RODS, RANKS, count, take, stow, room, SEED_COST, BAIT_COST } from './items.js';
+import { ITEMS, MEALS, RODS, RANKS, SEEDS, count, take, stow, room, SEED_COST, BAIT_COST } from './items.js';
 import { PLANS, plotFor, build, standing, spend, lacks, bill, have } from './build.js';
-import { herdOf, homeOf, nameOf as called, suggest, sendHome, noseOf, pip, BAG } from './reindeer.js';
+import { herdOf, homeOf, nameOf as called, suggest, sendHome, promote, noseOf, pip, BAG } from './reindeer.js';
+import { machine, sitDown, milked } from './dairy.js';
 import { FISH, DEAR, SERVINGS, catches, dish, isRod } from './fishing.js';
 
 export const REPAIR = 5000, SNOW_NEEDED = 20;
-const NAMES = { nougat: 'NOUGAT', walrus: 'MOUSTACHE', cook: 'CINNAMON', pip: 'PIP', lili: 'LILI' }, nameOf = (who) => NAMES[who] ?? HEROES[who].name;
+const NAMES = { nougat: 'NOUGAT', walrus: 'MOUSTACHE', cook: 'CINNAMON', squirrel: 'PISTACHIO', pip: 'PIP', lili: 'LILI' }, nameOf = (who) => NAMES[who] ?? HEROES[who].name;
 
 /**
  * owner: a player, or the scene. who: a face, or null for signs and thoughts.
@@ -39,10 +40,10 @@ export function* say(S, owner, who, str, choices = null, pic = null) {
 }
 export function* wait(n) { for (let i = 0; i < n; i++) yield; }
 
-const textOf = (c) => tr(c.s ?? c), THINGS = ['wood', 'stone', 'holly', 'snow'];
+const textOf = (c) => tr(c.s ?? c);
 /** What it costs, along the right side of its line; returns how wide that is. x: the right edge, or null just to measure. */
 function cost(g, S, p, c, x, y, on) {
-  const bits = c.price ? [[c.price, 'coin', S.money < c.price]] : c.gain ? [[`+${c.gain}`, 'coin', false]] : c.bill ? THINGS.filter((id) => c.bill[id]).map((id) => [c.bill[id], id, have(S, p, id) < c.bill[id]]) : [];
+  const bits = c.price ? [[c.price, 'coin', S.money < c.price]] : c.gain ? [[`+${c.gain}`, 'coin', false]] : c.bill ? Object.keys(c.bill).map((id) => [c.bill[id], id, have(S, p, id) < c.bill[id]]) : [];
   let w = 0;
   if (c.heart) { if (x !== null) { pip(g, x - 11, y + 6, 0.5); g.drawImage(text('+', { style: on ? 'red' : 'ink' }), x - 23, y + 3); } return 24; }
   for (const [n, id, short] of bits.reverse()) { const s = String(n); if (x !== null) { g.drawImage(S.art.icons[id], x - w - 17, y + 1, 18, 18); g.globalAlpha *= short ? 0.55 : 1; g.drawImage(text(s, { style: short ? 'red' : on ? 'red' : 'ink' }), x - w - 21 - s.length * 8, y + 3); g.globalAlpha /= short ? 0.55 : 1; } w += s.length * 8 + 26; }
@@ -70,15 +71,18 @@ export function drawBox(g, S, b, w) {
   if (b.n >= b.str.length && !b.choices && b.t % 40 < 26) { g.fillStyle = '#d83048'; for (let i = 0; i < 5; i++) g.fillRect(x + W - 16 + i, y + H - 12 + i, 9 - i * 2, 1); }
   if (b.choices && b.n >= b.str.length) {
     const rich = b.choices.some((c) => c.icon), p = S.team.find((q) => q.box === b) ?? S.team[0], rh = rich ? 22 : 18, gap = rich ? 25 : 0;
-    const cw = Math.max(...b.choices.map((c) => { const k = cost(g, S, p, c, null); return textOf(c).length * 8 + (k ? k + 8 : 0); })) + 34 + gap, ch = b.choices.length * rh + 8, cx = x + W - cw, cy = y - ch - 8;
+    // Where the view is too narrow for a long bill, it has a line of its own: that of the answer the arrow points to
+    const wide = (slim) => Math.max(...b.choices.map((c) => { const k = slim && c.bill ? 0 : cost(g, S, p, c, null); return textOf(c).length * 8 + (k ? k + 8 : 0); })) + 34 + gap, slim = wide(false) > w - 12;
+    const cw = Math.max(wide(slim), slim ? Math.max(...b.choices.map((c) => (c.bill ? cost(g, S, p, c, null) : 0))) + 14 : 0), ch = b.choices.length * rh + 8 + (slim ? 24 : 0), cx = x + W - cw, cy = y - ch - 8;
     frame(g, cx, cy, cw, ch, '#fff6e4');
     b.choices.forEach((c, i) => {
       const on = i === b.i, Y = cy + 4 + i * rh, mid = Y + (rh - 18) / 2;
       if (on) { g.fillStyle = '#ffd8a0'; g.fillRect(cx + 3, Y, cw - 6, rh - 1); g.fillStyle = '#d83048'; for (let k = 0; k < 5; k++) g.fillRect(cx + 9 + k, mid + 4 + k, 1, 9 - k * 2); }
       const pic = c.icon && (S.art.icons[c.icon] ?? S.art.mini[c.icon]); if (pic) g.drawImage(pic, cx + 19, Y + (on && S.t % 40 < 20 ? 0 : 1));
       g.drawImage(text(textOf(c), { style: on ? 'red' : 'ink' }), cx + 20 + gap, mid + 2);
-      cost(g, S, p, c, cx + cw - 6, mid - 1, on);
+      if (!slim || !c.bill) cost(g, S, p, c, cx + cw - 6, mid - 1, on);
     });
+    if (slim) { const Y = cy + ch - 26; g.fillStyle = '#e8c890'; g.fillRect(cx + 6, Y, cw - 12, 1); if (b.choices[b.i]?.bill) cost(g, S, p, b.choices[b.i], cx + cw - 6, Y + 3, false); }
     b.rows = { x: cx, y: cy, w: cw, h: rh };
     // A closer look at whatever the arrow points to
     const { icon } = b.choices[b.i], big = icon && (S.art.model[icon] ?? S.art.icons[icon]);
@@ -98,14 +102,22 @@ const CAMP = {
 const SIGNS = {
   farm: 'CHRISTMAS TOWN FARM. WEST: THE BEACH.', cross: 'NORTH: THE RIVER. EAST: THE FOREST.', beach: 'EAST: THE FARM.',
   river: 'LEFT: MOUSTACHE, FISHING SHOP. RIGHT, OVER THE BRIDGE: THE GOLDEN PUDDING, RESTAURANT.', shop: 'MOUSTACHE BUYS FISH. FRESH, PLEASE!', meadow: 'REINDEER MEADOW. SHHH! THEY ARE SHY, AND FASTER THAN ANYBODY ON FOOT.', sea: 'FISHING ALLOWED! HERRINGS IN HATS, CRABS AND SEAHORSES.', riverN: 'THE NORTH BEACH IS CLOSED FOR NOW. OPENING SOON!',
-  farmE: 'THE ROAD TO THE FOREST IS CLOSED FOR NOW. OPENING SOON!', beachN: 'THE NORTH BEACH IS CLOSED FOR NOW. OPENING SOON!',
+  forest: 'STRAIGHT ON: THE OLD TREE. SOUTH: THE POND.', glade: 'REINDEER CLEARING. SHHH! TWO OF THEM LIVE HERE, A WHITE ONE AND A SILVER ONE.', mine: 'THE OLD MINE. CLOSED FOR NOW, OPENING SOON! THERE IS COPPER IN THE ROCKS NEARBY.', beachN: 'THE NORTH BEACH IS CLOSED FOR NOW. OPENING SOON!',
 };
 
 const GUESTS = {
-  pip: ['THE LANTERN FISH ONLY COMES OUT IN THE EVENING. IT IS SHY.', 'HOLD A LANTERN FISH AT NIGHT: NO NEED FOR A LAMP!', 'THEY SAY A PIKE WITH A CROWN LIVES IN THE RIVER. NOBODY HAS EVER CAUGHT IT!', 'HOT CHOCOLATE, AND OFF I GO TWICE AS FAST!', 'WHOEVER EATS A SNOWFLAKE SOLE GETS AS QUIET AS SNOW. REINDEER HEAR NOTHING!'],
-  lili: ['WITH GOLDEN PUDDING, A JETPACK NEVER GETS TIRED. I TRIED IT!', 'THE HERRINGS HERE WEAR HATS. LOOK IN THE SEA!', 'SEE A SHADOW IN THE WATER? THROW YOUR LINE RIGHT THERE.', 'I TRIED TO STROKE A REINDEER. IT RAN! WITH A JETPACK I WOULD HAVE CAUGHT IT.'],
+  pip: ['THE LANTERN FISH ONLY COMES OUT IN THE EVENING. IT IS SHY.', 'HOLD A LANTERN FISH AT NIGHT: NO NEED FOR A LAMP!', 'THEY SAY A PIKE WITH A CROWN LIVES IN THE RIVER. NOBODY HAS EVER CAUGHT IT!', 'HOT CHOCOLATE, AND OFF I GO TWICE AS FAST!', 'WHOEVER EATS A SNOWFLAKE SOLE GETS AS QUIET AS SNOW. REINDEER HEAR NOTHING!', 'REINDEER GIVE MILK, DID YOU KNOW? ALL IT TAKES IS A BUCKET AND WARM HANDS.'],
+  lili: ['WITH GOLDEN PUDDING, A JETPACK NEVER GETS TIRED. I TRIED IT!', 'THE HERRINGS HERE WEAR HATS. LOOK IN THE SEA!', 'SEE A SHADOW IN THE WATER? THROW YOUR LINE RIGHT THERE.', 'I TRIED TO STROKE A REINDEER. IT RAN! WITH A JETPACK I WOULD HAVE CAUGHT IT.', 'IN THE FOREST THERE ARE TREES FULL OF COTTON CANDY. IT GROWS BACK EVERY NIGHT!'],
 };
 const fill = (str, o) => Object.entries(o).reduce((s, [k, v]) => s.replace(`{${k}}`, v), tr(str));
+const TIPS = ['WHITE AND SILVER REINDEER LIVE IN THE CLEARING, IN THE SOUTH-EAST. THEY LOVE MUSHROOMS!', 'MOON MUSHROOMS GROW AROUND THE POND. AT NIGHT THEY SHINE LIKE LITTLE LAMPS.', 'COPPER AND SILVER ARE IN THE ROCKS BY THE OLD MINE, IN THE NORTH-EAST. TAKE A PICKAXE!', 'BLUEBERRIES NEED TWO NIGHTS TO GROW BACK. COTTON CANDY ONLY ONE!', 'BUILD A BIRD HOUSE, AND MY FRIENDS THE ROBINS WILL VISIT YOU.'];
+/** How milk becomes cheese. */
+function* cheeses(N) {
+  yield* N('DID YOU KNOW THAT REINDEER GIVE MILK? THERE IS A BUCKET IN YOUR CHEST!');
+  yield* N('ONCE A DAY, STAND NEXT TO YOUR REINDEER WITH IT. THE MORE IT LOVES YOU, THE MORE MILK YOU GET.');
+  yield* N('MY GRANDMOTHER HAD A MACHINE THAT TURNS MILK INTO CHEESE. NOUGAT KNOWS THE PLAN!');
+  yield* N(fill('IT TAKES {list}. THE COPPER AND THE SILVER ARE IN THE ROCKS BY THE OLD MINE.', { list: bill(PLANS.press.cost) }));
+}
 /** Pay, or be told kindly that it will not do. */
 function* buy(S, p, N, id, n, cost) {
   if (S.money < cost) { S.sound('deny'); yield* N('OH, YOU DO NOT HAVE ENOUGH COINS. SELL SOMETHING FIRST!'); return false; }
@@ -124,6 +136,32 @@ export const TALKS = {
     if (!(yield* say(S, p, null, 'SLEEP UNTIL TOMORROW MORNING?', ['YES, GOOD NIGHT!', 'NOT YET']))) { p.asleep = true; p.act = null; S.sound('squeak'); }
   },
   *snowman(S, p) { yield* say(S, p, p.look, 'WHAT A SPLENDID SNOWMAN!'); S.sound('star'); },
+  *oak(S, p) { yield* say(S, p, p.look, some(['THE OLDEST TREE OF THE FOREST. SOMEBODY IS SINGING INSIDE!', 'IT SMELLS OF HAZELNUT CAKE!'])); },
+  *mine(S, p) { yield* say(S, p, null, SIGNS.mine); },
+  *fountain(S, p) { yield* say(S, p, p.look, 'I MAKE A WISH! BUT I WILL NOT TELL YOU WHAT.'); S.sound('star'); p.cheer = 50; },
+  press: (S, p, t) => machine(S, p, t, (str, choices) => say(S, p, p.look, str, choices)),
+  *squirrel(S, p) {
+    const N = (str, choices) => say(S, p, 'squirrel', str, choices); S.sound('squeak');
+    if (!S.told.has('pistachio')) {
+      yield* N('OH! A VISITOR! I AM PISTACHIO, AND I LOOK AFTER THE FOREST.');
+      yield* N('MUSHROOMS, BERRIES, FLOWERS: TAKE WHAT YOU LIKE! IT ALL GROWS BACK OVERNIGHT.');
+      if (room(p.bag, 'mintseed')) { yield* N('HERE, MINT SEEDS FOR YOUR FARM! MINT ONLY NEEDS TWO NIGHTS.'); stow(p.bag, 'mintseed', 5); S.got(p, 'mintseed', 5); S.sting('friend'); }
+      S.told.add('pistachio'); S.save(); yield* cheeses(N); return;
+    }
+    const gift = !S.told.has('cheesegift') && ['cheese', 'brie'].find((id) => count(p.bag, id) > 0);
+    if (gift) {
+      if (yield* N('SNIFF, SNIFF... IS THAT REINDEER CHEESE I SMELL?', [{ s: 'A PIECE FOR YOU!', icon: gift }, 'NOT TODAY'])) return;
+      take(p.bag, gift); S.told.add('cheesegift'); S.sting('found'); yield* N('MMM! JUST LIKE GRANDMOTHER MADE IT! THANK YOU, THANK YOU!');
+      for (const id of ['strawseed', 'pumpseed']) { const left = stow(p.bag, id, 4); if (left) S.drop(S.region(p), id, left, p.x, p.y); S.got(p, id, 4); }
+      S.save(); yield* N('HERE: STRAWBERRY AND PUMPKIN SEEDS, FROM MY SECRET DRAWER.'); return;
+    }
+    const k = yield* N(some(['HELLO AGAIN! DID YOU BRING NUTS? NO? NEVER MIND!', 'SHHH... HEAR THE ROBINS?', 'ANOTHER LOVELY DAY IN THE FOREST!']), [{ s: 'BUY SEEDS', icon: 'mintseed' }, { s: 'HOW DO I MAKE CHEESE?', icon: 'cheese' }, { s: 'TELL ME ABOUT THE FOREST', icon: 'shroom' }, 'GOODBYE!']);
+    if (k === 1) yield* cheeses(N); else if (k === 2) yield* N(some(TIPS));
+    else if (k === 0) {
+      const list = Object.keys(SEEDS), id = list[yield* N('THEY ALL GROW IN WINTER. MY SECRET!', [...list.map((s) => ({ s: ITEMS[s].name, icon: s, price: SEEDS[s].cost, note: SEEDS[s].note })), 'NOTHING TODAY'])]; if (!id) return;
+      const n = [5, 1][yield* N('HOW MANY SHALL IT BE?', [{ s: 'FIVE', icon: id, price: 5 * SEEDS[id].cost }, { s: 'ONE', icon: id, price: SEEDS[id].cost }, 'NOTHING TODAY'])]; if (n && (yield* buy(S, p, N, id, n, n * SEEDS[id].cost))) yield* N(SEEDS[id].note);
+    }
+  },
   *oven(S, p) { yield* say(S, p, p.look, 'MMM! IT SMELLS OF CINNAMON!'); },
   *guest(S, p, t) { const lines = GUESTS[t.who]; t.said = ((t.said ?? Math.floor(Math.random() * 3)) + 1) % lines.length; yield* say(S, p, t.who, lines[t.said]); },
   *board(S, p) { const { id, left } = dish(S); yield* say(S, p, null, left ? fill('FISH OF THE DAY: {fish}. WE PAY THREE TIMES THE PRICE! STILL NEEDED: {n}', { fish: tr(ITEMS[id].name), n: left }) : 'THANK YOU! WE HAVE ALL THE FISH WE NEED TODAY. NEW DISH TOMORROW!', null, id); },
@@ -239,23 +277,29 @@ function* site(S, p) {
   p.look2 = null;
   yield* tour(S, p);
 }
-/** Everything else he can build. Wood and stones may also lie in the chest at home, or in a reindeer's bag. */
+/** Everything else he can build. Wood and stones may also lie in a chest, or in a reindeer's bag. */
 function* workshop(S, p, N) {
-  const list = Object.keys(PLANS).filter((k) => PLANS[k].cost), up = (k) => standing(S, p, k), MOVE = { stable: 'MOVE THE STABLE', hitch: 'MOVE YOUR POST' };
-  const i = yield* N('WITH PLEASURE! WHAT SHALL IT BE?', [...list.map((k) => (up(k) ? { s: MOVE[k], icon: k } : { s: PLANS[k].name, icon: k, bill: PLANS[k].cost })), 'NOTHING TODAY']), key = list[i], plan = PLANS[key];
+  const up = (k) => standing(S, p, k), MOVE = { stable: 'MOVE THE STABLE', hitch: 'MOVE YOUR POST' }, nice = yield* N('WITH PLEASURE! WHAT SHALL IT BE?', [{ s: 'SOMETHING USEFUL', icon: 'press' }, { s: 'SOMETHING PRETTY', icon: 'fountain' }, 'NOTHING TODAY']); if (nice > 1) return;
+  const list = Object.keys(PLANS).filter((k) => PLANS[k].cost && !!PLANS[k].nice === !!nice), i = yield* N(nice ? 'A FARM CAN NEVER BE TOO PRETTY!' : 'GOOD THINGS TO HAVE ON A FARM.', [...list.map((k) => (up(k) ? { s: MOVE[k], icon: k } : { s: PLANS[k].name, icon: k, bill: PLANS[k].cost })), 'NOTHING TODAY']), key = list[i], plan = PLANS[key];
   if (!key) return;
   const moving = !!up(key), less = moving ? [] : lacks(S, p, plan);
   if (moving) yield* N('MOVE IT? NO TROUBLE AT ALL! WHERE TO?');
-  if (less.length) { S.sound('deny'); if (key === 'stable') S.told.add('barnplan'); yield* N(fill('I STILL NEED: {list}. THE AXE IS FOR TREES, THE PICKAXE FOR STONES!', { list: bill(Object.fromEntries(less)) })); return; }
-  p.plot = plotFor(S, p, key);
-  while (p.plot && !p.plot.done) yield;
-  const { x: X, y: Y, done } = p.plot; p.plot = null;
-  if (done === 'no') { yield* N(moving ? 'THEN IT STAYS WHERE IT IS!' : 'NO HURRY! COME BACK WHEN YOU KNOW WHERE.'); return; }
-  if (!moving) { if (lacks(S, p, plan).length) { S.sound('deny'); yield* N('HM, SOME OF IT IS GONE. LET US TRY AGAIN!'); return; } spend(S, p, plan); }
-  const t = build(S, p, key, X, Y); p.look2 = [(X + plan.w / 2) * T, (Y + plan.d - 1) * T];
-  while (t.grow > 0) yield;
-  S.save(); yield* wait(40); p.look2 = null;
-  if (key === 'hitch') for (const d of herdOf(S, p)) if (d.mode !== 'ride' && d.mode !== 'follow') sendHome(S, p, d);
+  if (less.length) { S.sound('deny'); if (key === 'stable') S.told.add('barnplan'); yield* N(fill('I STILL NEED: {list}.', { list: bill(Object.fromEntries(less)) })); yield* N(less.some(([id]) => !['wood', 'stone', 'snow'].includes(id)) ? 'LOOK IN THE FOREST, EAST OF THE FARM! THE ORE IS IN THE ROCKS BY THE OLD MINE.' : 'THE AXE IS FOR TREES, THE PICKAXE FOR STONES!'); return; }
+  let last = null, n = 0;
+  for (;;) { // a fence goes on until somebody has had enough of it
+    p.plot = plotFor(S, p, key); if (last) { const next = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([a, b]) => (last[2] ? [last[0] + last[2], last[1] + last[3]] : [last[0] + a, last[1] + b]))[0]; Object.assign(p.plot, { x: next[0], y: next[1] }); }
+    while (p.plot && !p.plot.done) yield;
+    const { x: X, y: Y, done } = p.plot; p.plot = null;
+    if (done === 'no') { if (n) break; yield* N(moving ? 'THEN IT STAYS WHERE IT IS!' : 'NO HURRY! COME BACK WHEN YOU KNOW WHERE.'); return; }
+    if (!moving) { if (lacks(S, p, plan).length) { S.sound('deny'); yield* N('HM, SOME OF IT IS GONE. LET US TRY AGAIN!'); return; } spend(S, p, plan); }
+    const t = build(S, p, key, X, Y); p.look2 = [(X + plan.w / 2) * T, (Y + plan.d - 1) * T]; n++;
+    last = [X, Y, ...(last && Math.abs(X - last[0]) + Math.abs(Y - last[1]) === 1 ? [X - last[0], Y - last[1]] : [])];
+    while (t.grow > 0) yield;
+    if (!plan.many || lacks(S, p, plan).length) break;
+  }
+  S.save(); if (!plan.many) yield* wait(40); p.look2 = null;
+  if (key === 'hitch' || key === 'stable') for (const d of herdOf(S, p)) if (!!d.main === (key === 'hitch') && d.mode !== 'ride' && d.mode !== 'follow') sendHome(S, p, d);
+  if (key === 'press') S.hint(p, count(p.bag, 'milk') ? S.how('press', p) : 'NOW FOR SOME MILK: TAKE THE BUCKET TO YOUR REINDEER!');
   yield* N(moving ? 'THERE! IT LOOKS EVEN BETTER HERE.' : plan.done ?? 'DONE! IT LOOKS LOVELY THERE. THE AXE TAKES IT AWAY AGAIN.');
 }
 
@@ -266,10 +310,10 @@ export function* christen(S, p, d, first) {
   p.ui = { naming: true, d, str: d.name || suggest(S), cur: first ? NAME_DONE : 0, t: 0 };
   while (p.ui) yield;
   S.sound('bells'); S.save();
-  if (first) { S.hint(p, S.how('ride', p)); if (!homeOf(S, d) && p.quest > 2) S.hint(p, 'NOUGAT CAN BUILD IT A POST NEXT TO YOUR IGLOO.'); }
+  if (first) { S.hint(p, S.how('ride', p)); if (!homeOf(S, d) && p.quest > 2) S.hint(p, d.main ? 'NOUGAT CAN BUILD IT A POST NEXT TO YOUR IGLOO.' : 'NOUGAT CAN BUILD A STABLE FOR YOUR OTHER REINDEER.'); }
 }
 export const NAME_DONE = 30; // the key that says READY
-const TREATS = ['holly', 'cane'];
+const TREATS = ['holly', 'cane', 'mint', 'shroom', 'berry'];
 const DAILY = 0.5, MOST = 5; // hearts: half a one for being stroked, half a one for a treat, both once a day
 /** The green button next to a friend. */
 export function* petting(S, p, d) {
@@ -280,7 +324,7 @@ export function* petting(S, p, d) {
   S.sound('snort');
   let str = d.love >= MOST ? '{name} LOVES YOU! NOBODY RUNS FASTER.' : some(['{name} NUDGES YOU WITH A WARM NOSE.', '{name} IS HAPPY TO SEE YOU!', '{name} WAGS ITS LITTLE TAIL.']);
   for (;;) {
-    const opts = [['RIDE', 'ride'], d.mode === 'follow' ? ['WAIT HERE', 'wait'] : ['FOLLOW ME', 'follow'], ['STROKE IT', 'stroke', d.petted !== S.day], ['A TREAT', 'treat', d.fed !== S.day], ['ITS BAG', 'bag'], ['ITS NAME', 'name'], ['ITS LOOK', 'look'], ...(d.mode !== 'home' && homeOf(S, d) ? [['GO HOME', 'home']] : []), ['GOODBYE!', 'end']];
+    const opts = [['RIDE', 'ride'], d.mode === 'follow' ? ['WAIT HERE', 'wait'] : ['FOLLOW ME', 'follow'], ['STROKE IT', 'stroke', d.petted !== S.day], ['A TREAT', 'treat', d.fed !== S.day], ...(milked(S, d) ? [] : [['MILK IT', 'milk']]), ['ITS BAG', 'bag'], ['ITS NAME', 'name'], ['ITS LOOK', 'look'], ...(d.mode !== 'home' && homeOf(S, d) ? [['GO HOME', 'home']] : []), ['GOODBYE!', 'end']];
     const i = yield* N(str, opts.map(([s, , heart]) => (heart && d.love < MOST ? { s, heart } : s))), what = opts[i][1];
     p.pal.love = d.love;
     if (what === 'stroke') {
@@ -290,10 +334,11 @@ export function* petting(S, p, d) {
     if (what === 'treat') {
       const have = TREATS.filter((id) => count(p.bag, id) > 0);
       if (d.fed === S.day) { str = '{name} HAS HAD ITS TREAT FOR TODAY. MORE TOMORROW!'; continue; }
-      if (!have.length) { S.sound('deny'); str = '{name} LOVES HOLLY AND CANDY CANES. BRING IT SOME!'; continue; }
+      if (!have.length) { S.sound('deny'); str = '{name} LOVES HOLLY, CANDY CANES, MINT, BERRIES AND MUSHROOMS. BRING IT SOME!'; continue; }
       const k = have.length > 1 ? yield* N('WHAT WOULD {name} LIKE?', [...have.map((id) => ({ s: ITEMS[id].name, icon: id })), 'NOTHING TODAY']) : 0; if (!have[k]) continue;
       take(p.bag, have[k]); d.fed = S.day; love(); S.sound('candy'); str = 'CRUNCH, CRUNCH! {name} IS DELIGHTED.'; continue;
     }
+    if (what === 'milk') { if (!count(p.bag, 'pail')) { S.sound('deny'); str = 'FOR THAT YOU NEED A BUCKET. LOOK IN YOUR CHEST!'; continue; } p.pal = null; sitDown(S, p, d); S.save(); return; }
     if (what === 'ride') S.mount(p, d); else if (what === 'follow') { d.mode = 'follow'; p.trail.length = 0; S.sound('bells'); } else if (what === 'wait') { d.mode = 'stay'; d.n = 300; S.sound('snort'); } else if (what === 'home') sendHome(S, p, d);
     else if (what === 'name') yield* christen(S, p, d); else if (what === 'look') { p.ui = { looks: true, d, coat: d.coat, nose: noseOf(d), row: 0, t: 0 }; while (p.ui) yield; } else if (what === 'bag') { d.bag ??= Array(BAG).fill(null); p.ui = openBox(p, d.bag, fill('BAG OF {name}', { name: called(d) })); while (p.ui) yield; }
     break;
@@ -306,7 +351,10 @@ Object.assign(TALKS, {
     const own = herdOf(S, p), out = own.filter((d) => d.mode !== 'home' && d !== p.ride);
     if (p.ride) { yield* say(S, p, null, 'GET OFF HERE AND YOUR REINDEER STAYS AT ITS POST.'); return; }
     if (!own.length) { yield* say(S, p, null, 'A POST FOR A REINDEER. THEY LIVE IN THE MEADOW BY THE RIVER.'); return; }
-    if (!out.length) { yield* say(S, p, null, fill('THIS IS WHERE {name} LIVES.', { name: called(own[0]) })); return; }
+    if (own.length > 1) { // only one post, but it does not have to be the same reindeer for ever
+      const [first, ...rest] = own, k = yield* say(S, p, null, fill('THIS IS WHERE {name} LIVES.', { name: called(first) }), [{ s: 'EVERYBODY HOME!', icon: 'hitch' }, ...rest.map((d) => fill('{name} SHALL LIVE HERE', { name: called(d) })), 'GOODBYE!']);
+      if (k > rest.length) return; if (k) { promote(S, rest[k - 1]); S.sound('star'); for (const d of [first, rest[k - 1]]) if (!sendHome(S, p, d)) d.mode = 'stay'; S.save(); yield* wait(4); return; }
+    } else if (!out.length) { yield* say(S, p, null, fill('THIS IS WHERE {name} LIVES.', { name: called(own[0]) })); return; }
     for (const d of out) sendHome(S, p, d); S.sound('whistle'); yield* wait(4);
   },
   *bale(S, p) { yield* say(S, p, p.look, 'IT SMELLS OF SUMMER!'); },
@@ -315,7 +363,7 @@ Object.assign(TALKS, {
 function* tour(S, p) {
   const N = (str) => say(S, p, 'nougat', str);
   yield* N('THERE! HOME SWEET HOME!');
-  yield* N('IN THE CHEST INSIDE THERE IS AN AXE, A PICKAXE, A HOE... AND MAGIC SEEDS!');
+  yield* N('IN THE CHEST INSIDE THERE IS AN AXE, A PICKAXE, A HOE, A BUCKET... AND MAGIC SEEDS!');
   yield* N('CANDY CANES! THEY EVEN GROW IN WINTER, AND YOU NEVER HAVE TO WATER THEM.');
   yield* N('PUT WHAT YOU WANT TO SELL IN THE RED SACK NEXT TO ME. THE COINS COME OVERNIGHT!');
   p.quest = 3; S.save();

@@ -80,14 +80,14 @@ function cliff(v) {
 
 // --- Things that stand on it ---------------------------------------------------------------------------------
 /** A fir with snow on its shoulders. o: { h, w, lights } */
-function fir({ h = 1, w = 1, lights = false, seed = 1 } = {}) {
+function fir({ h = 1, w = 1, lights = false, seed = 1, needles = FIR } = {}) {
   const H = Math.round(64 * h) + 6, d = stand(Math.round(46 * w) + 4, H, Math.round(23 * w) + 2, H - 4), r = rng(seed);
   d.limb([0, -2], [0, -12 * h], 3.4, BARK, { r1: 3 }); d.limb([-3, -1.6], [-5, -0.6], 1.4, BARK); d.limb([3, -1.6], [5, -0.6], 1.4, BARK);
   const tiers = [[-7, 20, -36], [-22, 16.4, -48], [-37, 11.6, -62]];
   for (const [i, [y0, hw, y1]] of tiers.entries()) {
     const Y = y0 * h, Y1 = y1 * h, W = hw * w, n = 5 - i, hem = [];
     for (let k = 0; k <= n * 2; k++) { const u = 1 - k / n; hem.push([u * W, Y + (k % 2 ? 2.4 : -0.8) - Math.abs(u) * 2.2, k % 2 ? 1 : 0]); }
-    d.form([[0, Y1, 1], [W * 0.42, Y1 + (Y - Y1) * 0.5], ...hem, [-W * 0.42, Y1 + (Y - Y1) * 0.5]], FIR, { R: 9, bias: -0.02 + i * 0.03, tex: (x, y) => Math.sin(x * 0.9 + y * 0.5) * Math.sin(y * 0.7) * 0.09 });
+    d.form([[0, Y1, 1], [W * 0.42, Y1 + (Y - Y1) * 0.5], ...hem, [-W * 0.42, Y1 + (Y - Y1) * 0.5]], needles, { R: 9, bias: -0.02 + i * 0.03, tex: (x, y) => Math.sin(x * 0.9 + y * 0.5) * Math.sin(y * 0.7) * 0.09 });
     // Snow: a cap that hangs down in lobes
     const S = (k) => Y1 + (Y - Y1) * k, cap = i === 2 ? 0.52 : 0.66;
     d.form([[0, Y1 - 0.4, 1], [W * 0.3, S(0.42)], [W * 0.56, S(cap)], [W * 0.38, S(cap - 0.02)], [W * 0.26, S(cap + 0.12)], [W * 0.08, S(cap - 0.1)], [-W * 0.1, S(cap + 0.1)], [-W * 0.3, S(cap - 0.04)], [-W * 0.46, S(cap + 0.14)], [-W * 0.62, S(cap + 0.02)], [-W * 0.34, S(0.42)]], FUR, { R: 6, w: 0, bias: 0.04 });
@@ -236,4 +236,4 @@ export const townSteps = [
   (a) => { a.town = Object.fromEntries(Object.entries(things).map(([k, f]) => [k, still(f())])); a.town.flag = [still(flag(CRIMSON)), still(flag(ROYAL))]; a.town.fire = [0, 1, 2].map((i) => still(fire(i))); a.town.crop = [0, 1, 2, 3, 4].map((i) => still(crop(i))); },
   (a) => { a.icons = Object.fromEntries(Object.entries(ICONS).map(([k, f]) => [k, f().canvas()])); a.held = Object.fromEntries([...TOOLS.map((k) => [k, held(k).canvas()]), ...EDGED.map((k) => [`${k}2`, held(k, -1).canvas()])]); a.room = [room(CRIMSON).canvas(), room(ROYAL).canvas()]; },
 ];
-export { things as yard, FIR, BARK, ROCK, ICE, LEAF, WOOD, PLUM, CANVAS, BERRY, ROYAL, pick, spot, stripes, cane, icon };
+export { things as yard, fir, FIR, BARK, ROCK, ICE, LEAF, WOOD, PLUM, CANVAS, BERRY, ROYAL, pick, spot, stripes, cane, icon };

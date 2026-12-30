@@ -184,7 +184,7 @@ const ICONS = {
 };
 
 /** Something big made small, for a menu: every pixel is the middle colour of the patch it stands for. part: how much of it to show, from the top. */
-function mini({ p }, size, part = 1) {
+export function mini({ p }, size, part = 1) {
   let x0 = p.w, y0 = p.h, x1 = 0, y1 = 0; for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (p.get(x, y) >= 0) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
   y1 = y0 + Math.round((y1 - y0) * part);
   const k = Math.max(1, (x1 - x0) / (size - 2), (y1 - y0) / (size - 2)), w = (x1 - x0) / k, h = (y1 - y0) / k, ox = (size - w) / 2, oy = (size - h) / 2, o = new Pix(size, size);

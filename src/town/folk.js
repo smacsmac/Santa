@@ -43,7 +43,7 @@ export function trade(farm, a, b) {
     ...farm, homes: list(farm.homes), chests: list(farm.chests), posts: list(farm.posts),
     people: list(farm.people).map((p) => p && { ...p, place: p.place?.replace(HOME, (_, n) => `home${flip(Number(n))}`) }),
     herd: farm.herd?.map((d) => (d.owner === null ? d : { ...d, owner: flip(d.owner) })),
-    regions: land ? { ...rest, farm: { ...land, t: land.t.map((t) => (OWNED.includes(t[0]) ? [...t.slice(0, 6), flip(t[6] ?? 0)] : t)) } } : rest,
+    regions: land ? { ...rest, farm: { ...land, t: land.t.map((t) => (OWNED.includes(t[0]) ? [...t.slice(0, 6), flip(t[6] ?? 0), ...t.slice(7)] : t)) } } : rest,
   };
 }
 /**

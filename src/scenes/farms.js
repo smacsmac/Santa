@@ -193,7 +193,7 @@ export class Farms {
     const { t, cursors, art, farm } = this, swap = this.step === 'swap', duo = !swap && this.players > 1;
     drawText(g, tr(swap ? 'WHO SWAPS WITH WHOM?' : duo ? 'WHO IS PLAYING?' : 'WHO ARE YOU TODAY?'), 320, 12, { size: 2, style: 'fire' });
     FOLK.forEach((look, i) => {
-      const x = BOX.x + (i % 3) * BOX.dx, y = BOX.y + Math.floor(i / 3) * BOX.dy, open = welcome(farm, i), here = cursors.filter((c) => c.at === i), life = farm?.people?.[i], home = farm?.homes?.[i], deer = farm?.herd?.find((d) => d.owner === i);
+      const x = BOX.x + (i % 3) * BOX.dx, y = BOX.y + Math.floor(i / 3) * BOX.dy, open = welcome(farm, i), here = cursors.filter((c) => c.at === i), life = farm?.people?.[i], home = farm?.homes?.[i], pack = farm?.herd?.filter((d) => d.owner === i) ?? [], deer = pack.find((d) => d.main) ?? pack[0];
       const jolt = here.some((c) => c.deny > 46) ? Math.round(Math.sin(t * 1.9) * 3) : 0, X = x + jolt;
       g.fillStyle = '#08041a'; g.fillRect(X - 4, y - 4, BOX.w + 8, BOX.h + 8);
       // Red and gold for the first cursor, blue for the second; both of them when they meet

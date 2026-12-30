@@ -196,6 +196,10 @@ export function buildLevelSamples() {
   s.bells = { data: normalise(make(0.5, (t) => { let v = 0; for (const [d, k] of [[0, 1], [0.1, 0.7], [0.2, 0.85], [0.3, 0.4]]) if (t > d) { const u = t - d; for (const [f, a] of [[3520, 1], [4286, 0.8], [5180, 0.7], [6230, 0.5]]) v += a * k * sin(f + d * 90, u) * Math.exp(-u * 20); } return v * fade(t, 0.5); })) };
   s.snort = { data: normalise(filter(make(0.42, (t) => { const u = t < 0.2 ? t : t - 0.2, k = t < 0.2 ? 0.7 : 1; return ((((u * (128 - 60 * u)) % 1) - 0.5) * 0.9 + white() * 0.5) * k * Math.sin(Math.min(1, u / 0.2) * Math.PI) * (0.6 + 0.4 * sin(31, u)); }), 'band', 540, 0.9)) };
   s.whistle = { data: normalise(make(0.62, (t) => { const a = t < 0.24, u = a ? t : t - 0.24, f = a ? 1180 * u + 1500 * u * u : 1980 * u - 700 * u * u; return (wave(f) + 0.12 * wave(f * 2) + white() * 0.05) * Math.min(1, u / 0.02) * (a ? Math.min(1, (0.24 - u) / 0.03) : Math.min(1, (0.38 - u) / 0.1)); })) };
+  // The forest and the dairy: milk into a bucket, a kettle that bubbles, a robin
+  s.squirt = { data: normalise(filter(make(0.26, (t) => white() * Math.min(1, t / 0.02) * Math.exp(-t * 11) + 0.34 * sin(1240, t) * Math.exp(-t * 30)), 'band', (t) => 2300 + 3200 * t, 1.3)) };
+  s.bubble = { data: normalise(make(0.4, (t) => { let v = 0; for (const [d, f] of [[0, 300], [0.11, 420], [0.2, 350], [0.29, 520]]) if (t > d) { const u = t - d; v += wave(f * u + f * 5 * u * u) * Math.exp(-u * 34); } return v; })) };
+  s.chirp = { data: normalise(make(0.5, (t) => { let v = 0; for (const [d, f, k] of [[0, 3200, 9000], [0.1, 4100, -7000], [0.19, 3600, 8000], [0.32, 4400, -9000]]) if (t > d && t < d + 0.08) { const u = t - d; v += wave(f * u + k * u * u) * Math.sin((Math.PI * u) / 0.08); } return v; })) };
   s.roll = { loop: [0, 1], data: seam(filter(make(1.15, (t) => white() * (0.55 + 0.45 * sin(9, t)) * 2 + 0.6 * sin(41, t)), 'low', 260, 1.1)) };
   return s;
 }

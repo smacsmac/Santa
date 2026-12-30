@@ -11,7 +11,8 @@ import { COLS, ROWS, HOUR, DISH_OF, drawItem, nameOf, count, ITEMS } from './ite
 import { SNOW_NEEDED } from './talk.js';
 import { isRod } from './fishing.js';
 import { herdOf } from './reindeer.js';
-import { PLANS, have } from './build.js';
+import { PLANS, have, onFarm } from './build.js';
+import { milked } from './dairy.js';
 
 const CELL = 26;
 export const barAt = (w) => ({ x: Math.round((w - COLS * CELL) / 2), y: 328 });
@@ -48,16 +49,28 @@ export function goal(S, p) {
 }
 /** The first steps by the water. */
 function river(S, p, R) {
+  const has = (id) => count(p.bag, id) > 0;
   if (!S.told.has('moustache')) return R.name === 'river' || R.name === 'shop' ? tr('TALK TO MOUSTACHE AT THE FISHING SHOP') : tr('NEW: A RIVER, NORTH OF THE FARM!');
   if (!S.told.has('fished')) return p.bag.some((s) => s && isRod(s.id)) ? tr('CATCH YOUR FIRST FISH') : null;
   if (!S.told.has('cook')) return tr('SAY HELLO AT THE GOLDEN PUDDING');
   // Then the reindeer
   const own = herdOf(S, p);
   if (!own.length) return R.name === 'river' ? tr('TAME A REINDEER IN THE MEADOW') : tr('NEW: WILD REINDEER BY THE RIVER!');
-  if (!S.posts[p.own]) { const n = have(S, p, 'wood'), need = PLANS.hitch.cost.wood; return n < need ? `${tr('A POST FOR YOUR REINDEER')}: ${tr('WOOD')} ${n}/${need}` : tr('ASK NOUGAT FOR A CANDY CANE POST'); }
-  if (S.barn) return null;
-  const { wood, stone } = PLANS.stable.cost, a = have(S, p, 'wood'), b = have(S, p, 'stone');
-  return a >= wood && b >= stone ? tr('ASK NOUGAT FOR A STABLE') : `${tr('A STABLE')}: ${tr('WOOD')} ${Math.min(a, wood)}/${wood}, ${tr('STONE')} ${Math.min(b, stone)}/${stone}`;
+  // What is still missing for something Nougat could build
+  const build = (key, name, ask) => { const list = Object.entries(PLANS[key].cost).map(([id, n]) => [id, Math.min(n, have(S, p, id)), n]); return list.some(([, a, n]) => a < n) ? { s: tr(name), list } : tr(ask); };
+  if (!S.posts[p.own]) return build('hitch', 'A POST FOR YOUR REINDEER', 'ASK NOUGAT FOR A CANDY CANE POST');
+  // The forest, and cheese
+  if (!S.told.has('forest')) return tr('NEW: A FOREST, EAST OF THE FARM!');
+  if (!S.told.has('pistachio')) return tr(R.name === 'forest' ? 'TALK TO PISTACHIO AT THE OLD TREE' : 'SOMEBODY LIVES IN THE FOREST...');
+  if (!S.told.has('milked')) return own.some((d) => !milked(S, d)) ? tr(has('pail') ? 'MILK YOUR REINDEER' : 'TAKE THE BUCKET FROM YOUR CHEST') : null;
+  if (!S.told.has('cheese')) {
+    if (!onFarm(S, 'press')) return build('press', 'CHEESE MACHINE', 'ASK NOUGAT FOR THE CHEESE MACHINE');
+    if (!S.told.has('pressed')) return tr(have(S, p, 'milk') ? 'PUT THE MILK IN THE CHEESE MACHINE' : 'MILK YOUR REINDEER');
+    return null;
+  }
+  if (!S.told.has('cheesegift')) return has('cheese') || has('brie') ? tr('LET PISTACHIO TASTE YOUR CHEESE') : null;
+  if (S.barn || own.length < 2) return null;
+  return build('stable', 'A STABLE', 'ASK NOUGAT FOR A STABLE');
 }
 export const PAINT = { yellow: ['#8c5408', '#f8b818', '#fff0a0'], green: ['#0c5c28', '#30b850', '#a0f4a0'], blue: ['#143c8c', '#3890ff', '#b0dcff'], red: ['#80142c', '#e83848', '#ffb0b0'] };
 const CAPS = { keys: { green: 'SPACE', blue: 'X', red: 'C', yellow: 'V' }, numpad: { green: '0', blue: 'ENTER', red: '.', yellow: '+' }, pad: { green: 'A', blue: 'X', red: 'B', yellow: 'Y' }, touch: { green: '', blue: '', red: '', yellow: '' } };
@@ -81,6 +94,15 @@ function effects(g, S, p, X, right) {
     plate(g, x, 3, 25, 24, 0.5); g.drawImage(S.art.icons[DISH_OF[k]], x + 2, 3); drawText(g, `${Math.ceil(n / HOUR)}H`, x + 26, 17, { align: 'right', style: 'gold' });
   });
 }
+/** What to do next: a line of text, and if something has to be collected, how much of it there is. */
+function task(g, S, p, G, w, right) {
+  const L = wrap(G.s ?? G, S.team.length > 1 ? 20 : 40), rows = [[]], most = S.team.length > 1 ? 176 : 330; let at = 0, wide = 0;
+  for (const [id, a, n] of G.list ?? []) { const s = `${a}/${n}`, k = s.length * 8 + 28; if (at + k > most) { rows.push([]); at = 0; } rows.at(-1).push([id, s, at, a >= n]); at += k; wide = Math.max(wide, at); }
+  const W = Math.max(Math.max(...L.map((l) => l.length)) * 8 + 24, G.list ? wide + 8 : 0), H = L.length * 12 + 6 + (G.list ? rows.length * 19 + 1 : 0), x = right ? w - W - 3 : 3;
+  plate(g, x, 30, W, H, 0.5); g.fillStyle = '#ffd048'; g.fillRect(x + 6, 35, 6, 6); g.fillStyle = '#fff8d0'; g.fillRect(x + 7, 36, 2, 2);
+  L.forEach((l, i) => drawText(g, l, x + 17, 34 + i * 12, { align: 'left', style: 'white' }));
+  if (G.list) rows.forEach((row, j) => row.forEach(([id, s, X, ok]) => { const y = 34 + L.length * 12 + j * 19; g.drawImage(S.art.icons[id], x + 5 + X, y - 2); drawText(g, s, x + 26 + X, y + 5, { align: 'left', style: ok ? 'gold' : 'white' }); }));
+}
 /** Everything that belongs to one player, in a view of their own. */
 /** While holding on, the four keys take the place of the bar; a mouse can click them. */
 const GRIP = ['green', 'blue', 'red', 'yellow'];
@@ -97,7 +119,7 @@ export function drawHud(g, S, p) {
   effects(g, S, p, X, right);
   if (p.box || p.plot) return;
   const G = p.script || p.asleep || p.line || p.tame ? null : goal(S, p);
-  if (G) { const L = wrap(G, S.team.length > 1 ? 20 : 40), W = Math.max(...L.map((l) => l.length)) * 8 + 24, gx = right ? w - W - 3 : 3; plate(g, gx, 30, W, L.length * 12 + 6, 0.5); g.fillStyle = '#ffd048'; g.fillRect(gx + 6, 35, 6, 6); g.fillStyle = '#fff8d0'; g.fillRect(gx + 7, 36, 2, 2); L.forEach((l, i) => drawText(g, l, gx + 17, 34 + i * 12, { align: 'left', style: 'white' })); }
+  if (G) task(g, S, p, G, w, right);
   if (p.tame && /keys|numpad/.test(S.device(p))) {
     const L = grip(S, p), a = L[0], z = L[3]; plate(g, Math.round(a.x - a.w / 2) - 8, 323, Math.round(z.x + z.w / 2 - a.x + a.w / 2) + 16, 34, 0.6);
     for (const r of L) { const on = r.k === p.tame.key; g.globalAlpha = on ? 1 : 0.45; button(g, S, p, r.k, r.x, r.y - (on ? 2 : 0), !on); } g.globalAlpha = 1; return;
@@ -125,7 +147,7 @@ export function drawZoom(g, S, p) {
 export function drawHint(g, S, p) {
   const h = p.hints[0];
   if (!h || p.box || p.ui || p.plot || S.shout) return;
-  const L = wrap(h.text, Math.floor((p.view.w - 24) / 8)), w = Math.max(...L.map((l) => l.length)) * 8 + 20, x = p.view.w / 2, y = S.team.length > 1 ? 84 : 62;
+  const L = wrap(h.text, Math.floor((p.view.w - 24) / 8)), w = Math.max(...L.map((l) => l.length)) * 8 + 20, x = p.view.w / 2, y = p.milk ? 238 : S.team.length > 1 ? 84 : 62; // out of the way of the two buttons
   g.globalAlpha = Math.max(0, Math.min(1, h.t / 8, (h.life - h.t) / 10));
   plate(g, x - w / 2, y, w, L.length * 13 + 6, 0.76);
   L.forEach((l, i) => drawText(g, l, x, y + 5 + i * 13, { style: 'gold' }));

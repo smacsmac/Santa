@@ -34,6 +34,7 @@ Dans **Christmas Town** (niveau 2), les boutons servent à la vie de tous les jo
 | Utiliser l'outil choisi | X (ou L), ou un clic | Entrée ou + | X (bleu) | Bouton bleu |
 | Pêcher : lancer la ligne (garder appuyé : plus loin) | X (ou L), ou la souris | Entrée ou + | X (bleu) | Bouton bleu |
 | Pêcher : ferrer quand ça mord, puis garder appuyé pour monter | Espace | 0 | A (vert) | Bouton vert |
+| Traire : une main, puis l'autre | Espace et X à tour de rôle, ou cliquer | 0 et Entrée à tour de rôle | A et X à tour de rôle | Boutons vert et bleu |
 | Renne : siffler, monter, descendre | C | . | B (rouge) | Bouton rouge |
 | Renne sauvage : le bouton qui s'affiche (vert, bleu, jaune, rouge) | Espace, X, V, C | 0, Entrée, +, . | A, X, Y, B | Les quatre ronds de couleur |
 | Changer d'outil | 1 à 0, ou la molette | 7 et 9 | Gâchettes LT et RT | Toucher la barre |
@@ -132,7 +133,7 @@ Une île vue de dessus, à explorer et à cultiver, dans l'esprit de Stardew Val
 
 - **L'arrivée** : le bateau s'échoue sur la plage. Impossible de repartir : la réparation coûte 5000 pièces.
 - **Nougat**, l'ours bâtisseur, attend à la ferme. Avec 20 neiges ramassées à la pelle, il construit un igloo où l'on veut (3 × 3 cases ; les arbres qui gênent disparaissent). Chaque héros a le sien.
-- **Dans l'igloo**, bien plus grand à l'intérieur : un lit pour dormir jusqu'au lendemain et un coffre avec la hache, la pioche, la houe et 10 graines.
+- **Dans l'igloo**, bien plus grand à l'intérieur : un lit pour dormir jusqu'au lendemain et un coffre avec la hache, la pioche, la houe, un seau et 10 graines. Dans une ferme commencée avant la forêt, chaque coffre reçoit son seau.
 - **Les sucres d'orge** poussent même en hiver, sans arrosage : préparer la terre avec la houe, semer, dormir trois nuits, récolter.
 - **La hotte** rouge, à côté de Nougat : ce qu'on y met est vendu pendant la nuit. Pour n'en vendre qu'une partie, on garde le bouton vert appuyé sur la pile, on choisit combien, et on pose cette part dans une autre case. Nougat revend des graines à 20 pièces.
 - **Les journées** : 10 minutes passent en 7 secondes, de 6 h à 2 h du matin. La nuit tombe vers 18 h. L'heure s'arrête quand on parle ou qu'on range son sac.
@@ -165,20 +166,60 @@ La sole flocon, un poisson de la rivière, rend discret elle aussi quand on la m
 
 ![Les rennes](preview-reindeer.png)
 
-- **Deux rennes sauvages**, un par joueur, vivent dans le pré, au sud du restaurant ; l'un des deux a le nez rouge. D'autres viendront plus tard. Ils se sauvent dès qu'on approche, plus vite que quelqu'un à pied. On les rattrape avec le jetpack, ou on s'approche sans bruit grâce à la meringue ou à la sole.
+- **Quatre rennes sauvages** : deux dans le pré, au sud du restaurant (l'un des deux a le nez rouge), et deux dans la clairière de la forêt. Seul, on peut les apprivoiser tous les quatre ; à deux, chacun en a deux au plus. Ils se sauvent dès qu'on approche, plus vite que quelqu'un à pied. On les rattrape avec le jetpack, ou on s'approche sans bruit grâce à la meringue ou à la sole.
 - **Le dressage** : on saute sur son dos avec le bouton vert, et le renne se cabre. Il faut appuyer sur le bouton qui apparaît au-dessus de la tête : vert, bleu, jaune ou rouge, dans un ordre différent à chaque fois. Cinq fois en *Standard*, où se tromper de bouton fait seulement perdre un peu de temps ; sept fois et plus vite en *Difficile*. Après trois ratés, on tombe dans la neige et on recommence.
 - **À dos de renne**, on va presque deux fois plus vite, et le bouton vert fait un grand bond au-dessus des arbres. On passe d'une région à l'autre sans descendre.
 - **Le bouton vert à côté de lui** ouvre son menu : monter, le faire suivre ou attendre, le caresser, une friandise, son sac (30 cases de plus), son nom, son apparence, rentrer chez lui.
-- **Ses cinq cœurs** : une caresse et une friandise (du houx ou un sucre d'orge) par jour, un demi-cœur chacune. Plus il a de cœurs, plus il court vite.
+- **Ses cinq cœurs** : une caresse et une friandise (houx, sucre d'orge, menthe, champignon ou myrtilles) par jour, un demi-cœur chacune. Plus il a de cœurs, plus il court vite.
 - **Son apparence** : cinq pelages, et neuf couleurs de nez, du noir à l'arc-en-ciel. La nuit, sa lueur a la couleur de son nez.
 
 ![L'apparence des rennes](preview-looks.png)
 
 - **Le bouton rouge** le siffle : il arrive de n'importe où.
 - **Le dressage à la souris** : on clique sur la bonne touche, en bas de l'écran.
-- **Nougat construit** un poteau en sucre d'orge près de l'igloo (8 bois) : chaque héros a le sien, et son renne y dort. Il construit aussi une écurie de six places (50 bois et 30 pierres), pour les rennes qui viendront plus tard ; on y entre et on en sort à dos de renne. Le poteau et l'écurie se déplacent gratuitement, autant de fois qu'on veut : il suffit de demander à Nougat. Il fait aussi des lanternes, des bancs, des sapins décorés et des bonshommes de neige.
+- **Nougat construit** un poteau en sucre d'orge près de l'igloo (8 bois) : chaque héros a le sien, et son premier renne y dort. Les autres vivent dans l'écurie de six places (50 bois et 30 pierres). Au poteau, on peut choisir quel renne passe en premier. Dans l'écurie, on entre et on en sort à dos de renne. Le poteau et l'écurie se déplacent gratuitement, autant de fois qu'on veut : il suffit de demander à Nougat. 
 
-Les barrières rouges et blanches marquent les chemins vers la suite : le nord de la plage, la forêt, les mines et la ville avec son château.
+### La forêt
+
+À l'est de la ferme. Il n'y a aucun ennemi.
+
+![La forêt](preview-forest.png)
+
+- **Pistache**, l'écureuil, habite le vieil arbre. Il offre des graines de menthe, en vend d'autres et connaît l'histoire de la machine à fromage.
+- **Les arbres** : sapins verts et bleus, bouleaux dorés ou givrés, et arbres à barbe à papa.
+- **La cueillette** : champignons à bonnet, champignons-lune qui brillent la nuit, myrtilles, menthe sauvage, perce-neige, étoiles de Noël et pommes de pin. On marche dessus ou on appuie sur le bouton vert, et tout repousse pendant la nuit. Les myrtilles et la barbe à papa rendent des cœurs, les rennes aiment la menthe, les champignons à bonnet et les myrtilles, et la hotte rouge achète tout.
+- **Le minerai** : un peu de cuivre et d'argent, à casser à la pioche, près de la vieille mine fermée. Il en repousse quelques-uns ; les mines en auront bien plus.
+- **De nouvelles graines** pour la ferme :
+
+| Graine | Prix | Récolte |
+| --- | --- | --- |
+| Menthe | 12 | en deux nuits |
+| Fraises | 45 | en trois nuits, puis tous les deux jours sur le même plant |
+| Citrouille | 40 | en quatre nuits, mais elle vaut 95 pièces |
+
+### Le lait et le fromage
+
+![La traite](preview-milk.png)
+
+- **La traite** : une fois par jour, on choisit le seau et on se met à côté de son renne. Main gauche, main droite : on appuie sur le bouton vert et le bouton bleu, chacun son tour, dix fois. Un renne donne un lait, deux s'il a au moins trois cœurs, trois s'il en a cinq.
+- **La machine à fromage** : 10 bois, 5 pierres, 5 cuivres et 1 argent, chez Nougat. Un lait devient un fromage en trois heures du jeu, même pendant qu'on dort. Elle en garde six à la fois. Avec un champignon à bonnet en plus, on obtient un fromage de la forêt.
+- **Le fromage** se vend bien (75 pièces, 110 pour celui de la forêt), ou se mange : deux cœurs et des coups qui comptent double, ou trois cœurs et un jetpack infatigable.
+
+### Les constructions de Nougat
+
+| Pour la ferme | Prix | Pour faire joli | Prix |
+| --- | --- | --- | --- |
+| Poteau en sucre d'orge | 8 bois | Lanterne | 3 bois, 1 pierre |
+| Écurie | 50 bois, 30 pierres | Sapin décoré | 4 bois, 2 houx |
+| Machine à fromage | 10 bois, 5 pierres, 5 cuivres, 1 argent | Banc | 6 bois |
+| Grand coffre (30 cases, pour tous) | 20 bois, 2 cuivres | Bonhomme de neige | 12 neiges |
+| Barrière en sucre d'orge | 1 bois par case | Bac à fleurs | 4 bois, 2 étoiles de Noël, 3 perce-neige |
+| | | Nichoir (les rouges-gorges viennent) | 6 bois, 2 myrtilles |
+| | | Fontaine | 20 pierres, 4 cuivres, 1 argent |
+
+Les barrières se posent l'une après l'autre et se relient toutes seules. La hache (la pioche pour la fontaine) démonte la machine, un coffre vide, une barrière, un bac ou un nichoir, et rend tout ce qu'ils ont coûté.
+
+Les barrières rouges et blanches marquent les chemins vers la suite : le nord de la plage, les mines et la ville avec son château.
 
 ## Où en est le jeu
 
@@ -195,7 +236,8 @@ Les barrières rouges et blanches marquent les chemins vers la suite : le nord d
 - [x] Images dans les menus des marchands, lancer long, sabre pour couper, marche en diagonale, dressage à quatre boutons
 - [x] Jusqu'à quatre fermes, un igloo et un renne par héros, zoom pour chaque joueur, manettes attachées à leur joueur
 - [x] « Qui fait quoi ? » sur le bateau, apparence des rennes, demi-cœurs, écurie à déplacer, piles à partager, poisson-lanterne
-- [ ] Christmas Town, la suite : forêt, mines, ville et château
+- [x] Christmas Town, quatrième partie : la forêt, deux rennes de plus, le lait, le fromage, le cuivre et l'argent, de nouvelles plantes et constructions
+- [ ] Christmas Town, la suite : mines, ville et château
 
 ## Organisation du code
 
@@ -206,8 +248,8 @@ Aucune installation ni compilation : du JavaScript simple. Tous les dessins et t
 - `src/stage/` : le niveau (`level.js` = plan des salles, `player.js` = mouvements des héros, `team.js` = le duo et le partenaire automatique, `saber.js` = sabres laser, `foes.js` = ennemis, `things.js` et `relics.js` = objets et pièges, `story.js` = cinématiques, `flight.js` = vol, `finale.js` = fin)
 - `src/voyage/` : le bateau (`roles.js` = qui conduit et qui défend, `course.js` = plan du parcours, `items.js` = obstacles et bonbons, `boat.js` = bateau et équipage, `gunner.js` = lance-neige, `pirates.js` = manchots pirates et Capitaine, `sea.js` = mer, ciel et coucher de soleil, `view.js` = perspective, `tale.js` = petites scènes)
 - `src/deck/` : le bateau vu de côté (`course.js` = plan du parcours, `items.js` = obstacles et trésors, `boat.js` = saut et plongée, `guard.js` = renvoi des boules, `foes.js` = pirates, prison et Capitaine, `night.js` = ciel et mer, `tale.js` = petites scènes)
-- `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `folk.js` = les six habitants et ce qui est à chacun, `farmer.js` = mouvements et outils, `way.js` = les huit directions, `fishing.js` = pêche, poissons et canards, `reindeer.js` = rennes, `build.js` = constructions de Nougat, `items.js` = objets, plats et cannes, `panel.js` = sac, coffres, album des poissons et noms des rennes, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
-- `src/art/` : village, Santa, princesse, portraits, logo, villageois, prison, usine, île, temple. Les décors du niveau sont peints en arrière-plan (`worker.js`) pendant les menus
+- `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `folk.js` = les six habitants et ce qui est à chacun, `farmer.js` = mouvements et outils, `way.js` = les huit directions, `fishing.js` = pêche, poissons et canards, `reindeer.js` = rennes, `dairy.js` = traite et machine à fromage, `birds.js` = rouges-gorges, `build.js` = constructions de Nougat, `items.js` = objets, plats et cannes, `panel.js` = sac, coffres, album des poissons et noms des rennes, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
+- `src/art/` : village, Santa, princesse, portraits, logo, villageois, prison, usine, île, temple, forêt. Les décors du niveau sont peints en arrière-plan (`worker.js`) pendant les menus
 - `src/audio/` : instruments, musique, moteur sonore
 - `src/core/` : outils de dessin pixel art, police, commandes, particules, sauvegarde
 
@@ -221,4 +263,4 @@ puis ouvrir http://localhost:8000.
 
 ## Musique
 
-Arrangements originaux d'airs du domaine public : « Shchedryk » (titre), « God Rest Ye Merry, Gentlemen » (prison et directeur), « Deck the Halls » (usine), « Jingle Bells » (île), « We Three Kings » (temple), « I Saw Three Ships » (bateau et Capitaine), « Good King Wenceslas » (passe de glace), « Shchedryk » encore (sous les étoiles), « Mon beau sapin » (ferme) et « Douce nuit » (cellule, bateau et soirées à la ferme). Le reste est original.
+Arrangements originaux d'airs du domaine public : « Shchedryk » (titre), « God Rest Ye Merry, Gentlemen » (prison et directeur), « Deck the Halls » (usine), « Jingle Bells » (île), « We Three Kings » (temple), « I Saw Three Ships » (bateau et Capitaine), « Good King Wenceslas » (passe de glace), « Shchedryk » encore (sous les étoiles), « Mon beau sapin » (ferme), « Es ist ein Ros entsprungen » (forêt) et « Douce nuit » (cellule, bateau et soirées à la ferme). Le reste est original.
