@@ -23,7 +23,7 @@ export class Input {
   constructor(target, toGame, onGesture) {
     this.devices = { keys: { queue: new Set(), held: new Map() }, numpad: { queue: new Set(), held: new Map() }, touch: { queue: new Set(), held: new Map() } };
     this.any = false;
-    this.pointer = { x: -1, y: -1, moved: false, tapped: false, mouse: false };
+    this.pointer = { x: -1, y: -1, moved: false, tapped: false, mouse: false, down: false };
     this.playing = false; // true while a level wants thumb controls
     this.armed = false; // true once there is a sabre to press a button for
     this.choosy = false; // true once there is somebody else to change into
@@ -36,7 +36,7 @@ export class Input {
     this.duo = false; // two players chosen from the menu, rather than one who is joined on the way
     this.first = 'keys';
     this.pads = []; // gamepads in the order they were picked up
-    this.touch = { stick: null, jump: new Set() };
+    this.touch = { stick: null, jump: new Set(), tool: new Set() };
     addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       onGesture();
@@ -48,12 +48,13 @@ export class Input {
     });
     addEventListener('keyup', (e) => { this.devices.keys.held.delete(e.code); this.devices.numpad.held.delete(e.code); });
     // Nothing may stay pressed when the window loses the keyboard
-    const letGo = () => { this.devices.keys.held.clear(); this.devices.numpad.held.clear(); this.touch.stick = null; this.touch.jump.clear(); };
+    const letGo = () => { this.devices.keys.held.clear(); this.devices.numpad.held.clear(); this.touch.stick = null; this.touch.jump.clear(); this.touch.tool.clear(); this.pointer.down = false; };
     addEventListener('blur', letGo);
     document.addEventListener('visibilitychange', letGo);
 
     const track = (e) => { const [x, y] = toGame(e.clientX, e.clientY); this.pointer.x = x; this.pointer.y = y; this.pointer.mouse = e.pointerType === 'mouse'; return [x, y]; };
     target.addEventListener('pointerdown', (e) => {
+      this.pointer.down = true;
       if (e.pointerType === 'mouse') return;
       this.last = 'touch';
       const [x, y] = track(e);
@@ -63,7 +64,7 @@ export class Input {
       if (x < 320) this.touch.stick = { id: e.pointerId, x0: x, y0: y, x, y };
       else if (!this.hole && over(x, y, ROLL_PAD)) this.press('touch', ['roll']);
       else if (this.choosy && over(x, y, SWAP_PAD)) this.press('touch', ['swap', 'trade']);
-      else if (this.armed && over(x, y, SABER_PAD)) this.press('touch', ['slash', 'tool']);
+      else if (this.armed && over(x, y, SABER_PAD)) { this.touch.tool.add(e.pointerId); this.press('touch', ['slash', 'tool']); }
       else if (!this.aiming || y >= 212) { this.touch.jump.add(e.pointerId); this.press('touch', ['jump', 'act']); }
     });
     target.addEventListener('pointermove', (e) => {
@@ -76,7 +77,7 @@ export class Input {
       const d = Math.hypot(x - s.x0, y - s.y0);
       if (d > 30) { s.x0 += ((x - s.x0) * (d - 30)) / d; s.y0 += ((y - s.y0) * (d - 30)) / d; }
     });
-    const release = (e) => { if (this.touch.stick?.id === e.pointerId) this.touch.stick = null; this.touch.jump.delete(e.pointerId); };
+    const release = (e) => { if (this.touch.stick?.id === e.pointerId) this.touch.stick = null; this.touch.jump.delete(e.pointerId); this.touch.tool.delete(e.pointerId); this.pointer.down = false; };
     target.addEventListener('pointercancel', release);
     // Act on release: that is the moment phones accept as permission to play sound
     target.addEventListener('pointerup', (e) => {
@@ -144,7 +145,7 @@ export class Input {
 
   hit(action, seat) { return this.of(seat).some((d) => d.queue.has(action)); }
   down(action, seat) {
-    if (action === 'jump' && this.touch.jump.size && (seat === undefined || this.seatOf('touch') === seat)) return true;
+    if ((action === 'jump' || action === 'tool') && this.touch[action].size && (seat === undefined || this.seatOf('touch') === seat)) return true;
     return this.of(seat).some((d) => { for (const list of d.held.values()) if (list.includes(action)) return true; return false; });
   }
   /** Did this seat press anything at all this tick? */

@@ -15,6 +15,7 @@ import { deckSteps } from './deck.js';
 import { deepSteps } from './deep.js';
 import { walkerSteps } from './walkers.js';
 import { townSteps } from './town.js';
+import { riverSteps } from './river.js';
 import { buildLevelSamples } from '../audio/samples.js';
 
 export const steps = [
@@ -27,7 +28,7 @@ export const steps = [
   (a) => { a.props = buildProps(); },
   ...placeSteps,
   ...templeSteps,
-  crewSteps, pirateSteps, shipSteps, ...waterSteps, ...deckSteps, ...deepSteps, ...walkerSteps, ...townSteps,
+  crewSteps, pirateSteps, shipSteps, ...waterSteps, ...deckSteps, ...deepSteps, ...walkerSteps, ...townSteps, ...riverSteps,
   (a) => { a.samples = buildLevelSamples(); },
 ];
 

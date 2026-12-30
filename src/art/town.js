@@ -183,7 +183,8 @@ function tool(q, kind, x, y, a, len) {
 }
 export const TOOLS = ['shovel', 'axe', 'pick', 'hoe', 'sword'];
 export const HELD = { w: 38, h: 26, x: 6, y: 13 }, ICON = 20;
-const icon = (fn) => { const q = pen(ICON, ICON), M = q.M, d = { q, cx: 10, foot: 10, at: ([x, y, z]) => (z ? [10 + x, 10 + y, 1] : [10 + x, 10 + y]), blob: (x, y, rx, ry, col, o) => q.S(M().ellipse(10 + x, 10 + y, rx, ry, o?.rot ?? 0), col, { R: Math.min(rx, ry), ...o }), form: (pts, col, o) => q.S(q.shape(pts.map(([x, y, z]) => (z ? [10 + x, 10 + y, 1] : [10 + x, 10 + y])), 6), col, { R: 4, ...o }), dot: (x, y, w, h, c) => q.p.rect(Math.round(10 + x - w / 2), Math.round(10 + y - h / 2), w, h, c) }; fn(d, q); return q.p; };
+/** A drawing table for one square of the bag, with its middle for an origin. */
+const icon = (fn) => { const d = stand(ICON, ICON, 10, 10); fn(d, d.q); return d.p; };
 const ICONS = {
   ...Object.fromEntries(TOOLS.map((k) => [k, () => icon((d, q) => tool(q, k, 4.4, 15.6, -Math.PI / 4, k === 'sword' ? 13 : 12))])),
   hilt: () => icon((d, q) => { q.p.line(3, 16, 7, 12, INK).line(4, 17, 8, 13, INK).line(2, 15, 6, 11, INK).line(3, 17, 7, 13, 0xb8c8dc).line(3, 16, 7, 12, 0x606c90); }),
@@ -220,7 +221,7 @@ function room(rug) {
 const ROYAL = ramp([0x101c50, 0x24409c, 0x3c70d8, 0x6ca4f4, 0xacd4fc, 0xe8f8ff], 9);
 
 /** A picture and the point in it that touches the ground. */
-const still = (d) => ({ img: d.p.canvas(), x: d.cx, y: d.foot });
+export const still = (d) => ({ img: d.p.canvas(), x: d.cx, y: d.foot });
 
 export const townSteps = [
   (a) => {
@@ -233,3 +234,4 @@ export const townSteps = [
   (a) => { a.town = Object.fromEntries(Object.entries(things).map(([k, f]) => [k, still(f())])); a.town.flag = [still(flag(CRIMSON)), still(flag(ROYAL))]; a.town.fire = [0, 1, 2].map((i) => still(fire(i))); a.town.crop = [0, 1, 2, 3, 4].map((i) => still(crop(i))); },
   (a) => { a.icons = Object.fromEntries(Object.entries(ICONS).map(([k, f]) => [k, f().canvas()])); a.held = Object.fromEntries(TOOLS.map((k) => [k, held(k).canvas()])); a.room = [room(CRIMSON).canvas(), room(ROYAL).canvas()]; },
 ];
+export { FIR, BARK, ROCK, ICE, LEAF, WOOD, PLUM, CANVAS, BERRY, ROYAL, pick, spot, stripes, cane, icon };

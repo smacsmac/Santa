@@ -2,6 +2,7 @@
 import { drawText } from '../core/font.js';
 import { tr } from '../core/lang.js';
 import { ITEMS, COLS, ROWS, FULL, drawItem, nameOf, stow } from './items.js';
+import { FISH } from './fishing.js';
 
 const CELL = 26, WIDE = COLS * CELL;
 /** Red and white frame, like everything else in this town. */
@@ -38,6 +39,7 @@ function under(p, w, px, py) {
 }
 /** Returns 'close' or 'quit' when it is time to go. */
 export function panel(S, p, c, pointer) {
+  if (p.ui.album) return ++p.ui.t > 12 && (c.ok || c.x || c.no || c.menu || pointer?.tapped) ? 'close' : null;
   const { ui } = p, { cur } = ui, w = p.view.w, z = zones(ui), before = `${cur.zone}${cur.i}`;
   ui.t++;
   const on = pointer && under(p, w, pointer.x - p.view.x, pointer.y), tap = pointer?.tapped;
@@ -70,7 +72,21 @@ export function panel(S, p, c, pointer) {
   }
   return null;
 }
+/** The book next to the tank: who has been caught, and how often. */
+function drawAlbum(g, S, p) {
+  const w = p.view.w, ids = Object.keys(FISH), n = ids.filter((id) => S.fish[id]).length, narrow = w < 400, W = narrow ? 296 : 420, x = Math.round((w - W) / 2), y = narrow ? 62 : 74, col = narrow ? 1 : 2, high = narrow ? 21 : 34, H = 40 + Math.ceil(ids.length / col) * high;
+  g.fillStyle = 'rgba(8,4,26,0.55)'; g.fillRect(0, 0, w, 360);
+  frame(g, x, y, W, H, '#fff6e4');
+  drawText(g, `${tr('THE FISH OF CHRISTMAS TOWN')} ${n}/${ids.length}`, w / 2, y + 10, { style: 'red' });
+  ids.forEach((id, i) => {
+    const X = x + 12 + (i % col) * 202, Y = y + 30 + Math.floor(i / col) * high, k = S.fish[id];
+    g.fillStyle = '#b8dcf4'; g.fillRect(X, Y, 20 + 4, 20); g.fillStyle = '#d8eefc'; g.fillRect(X, Y + 12, 24, 8); g.drawImage(k ? S.art.icons[id] : S.art.shadow[id], X + 2, Y);
+    if (narrow) { drawText(g, k ? tr(ITEMS[id].name) : '? ? ?', X + 30, Y + 6, { align: 'left', style: 'ink' }); drawText(g, k ? String(ITEMS[id].price) : tr(WHERE(id)), x + W - 10, Y + 6, { align: 'right', style: k ? 'red' : 'ink' }); } else { drawText(g, k ? tr(ITEMS[id].name) : '? ? ?', X + 30, Y + 1, { align: 'left', style: 'ink' }); drawText(g, k ? `${ITEMS[id].price} ${tr('COINS')} - ${tr('CAUGHT')}: ${k}` : tr(WHERE(id)), X + 30, Y + 13, { align: 'left', style: k ? 'red' : 'ink' }); }
+  });
+}
+const WHERE = (id) => (FISH[id].night ? 'IN THE EVENING' : FISH[id].sea ? 'IN THE SEA' : FISH[id].both ? 'EVERYWHERE' : 'IN THE RIVER');
 export function drawPanel(g, S, p) {
+  if (p.ui.album) { drawAlbum(g, S, p); return; }
   const { ui } = p, w = p.view.w, L = layout(p, w), top = ui.box ? 58 : 82, bottom = ui.box ? 310 : 282;
   g.fillStyle = 'rgba(8,4,26,0.55)'; g.fillRect(0, 0, w, 360);
   frame(g, L.x - 10, top, WIDE + 20, bottom - top);

@@ -1,6 +1,7 @@
 // One player in Christmas Town: walking, flying, and whatever is in their hands.
-import { T, SNOW, EARTH, SOIL, SAND, SEA, ICE, WOOD, VOID, KINDS } from './world.js';
+import { T, SNOW, EARTH, SOIL, SAND, ICE, KINDS, HALLS } from './world.js';
 import { ITEMS, COLS, ROWS, stow, take, room } from './items.js';
+import { cast, isRod, drawLine, drawCatch } from './fishing.js';
 import { glow } from '../core/fx.js';
 import { rod, tint } from '../stage/saber.js';
 import { bladeOf, HEROES } from '../stage/heroes.js';
@@ -15,7 +16,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (t) => t * t * (3
 export class Farmer {
   constructor(seat, look, from = {}) {
     Object.assign(this, { seat, look, place: 'beach', x: 0, y: 0, dir: 'd', hearts: 5, sel: 0, row: 0, quest: 0, bag: Array(COLS * ROWS).fill(null) }, from);
-    Object.assign(this, { seat, look, step: 0, moving: false, z: 0, vz: 0, air: false, fuel: TANK, burn: 0, act: null, inv: 0, slip: [0, 0], fade: 0, going: null, script: null, box: null, ui: null, plot: null, asleep: false, cam: null, hints: [], tick: 0, cheer: 0, show: 0, hidden: false, got: [], rescue: null, shove: null });
+    Object.assign(this, { seat, look, step: 0, moving: false, z: 0, vz: 0, air: false, fuel: TANK, burn: 0, act: null, inv: 0, slip: [0, 0], fade: 0, going: null, script: null, box: null, ui: null, plot: null, asleep: false, cam: null, hints: [], tick: 0, cheer: 0, show: 0, hidden: false, got: [], rescue: null, shove: null, line: null, warm: 0, golden: 0 });
   }
   pack() { const { place, x, y, dir, hearts, sel, row, quest, bag, look } = this; return { place, x: Math.round(x), y: Math.round(y), dir, hearts, sel, row, quest, bag, look }; }
   get held() { return this.bag[this.row * COLS + this.sel]; }
@@ -27,13 +28,13 @@ export class Farmer {
   update(S, c) {
     const R = S.region(this);
     this.tick++;
-    for (const k of ['inv', 'cheer', 'show']) if (this[k] > 0) this[k]--;
+    for (const k of ['inv', 'cheer', 'show', 'warm', 'golden']) if (this[k] > 0) this[k]--;
     if (this.going) { this.travel(S); return; }
     if (this.asleep || this.hidden) return;
     if (this.act) this.swing(S, R);
     this.steer(S, R, c);
     if (this.air) this.fly(S, R, c); else if (this.fuel < TANK) this.fuel = Math.min(TANK, this.fuel + 2.5);
-    const out = R.exit(Math.floor(this.x / T), Math.floor(this.y / T)) ?? R.exit(...this.tile()) ?? (R.inside && this.y > 9.4 * T ? R.exits[0] : null);
+    const out = R.exit(Math.floor(this.x / T), Math.floor(this.y / T)) ?? R.exit(...this.tile()) ?? (R.inside && this.y > (R.h - 0.6) * T ? R.exits[0] : null);
     if (out) this.leave(S, R, out); else if (!this.air) this.feet(S, R); // gates work for flyers as well
   }
   steer(S, R, c) {
@@ -46,7 +47,7 @@ export class Farmer {
       const side = Math.abs(x) > Math.abs(y) * (this.dir === 'l' || this.dir === 'r' ? 0.8 : 1.25);
       this.dir = side ? (x < 0 ? 'l' : 'r') : y < 0 ? 'u' : 'd';
     }
-    const [tx, ty] = this.tile(), ice = !this.air && R.at(tx, ty) === ICE, speed = this.air ? FLY : ice ? 2.3 : WALK, grip = ice ? 0.045 : 1;
+    const [tx, ty] = this.tile(), ice = !this.air && R.at(tx, ty) === ICE, speed = this.air ? FLY : ice ? 2.3 : this.warm ? WALK * 1.35 : WALK, grip = ice ? 0.045 : 1;
     this.slip[0] += (x * speed - this.slip[0]) * grip; this.slip[1] += (y * speed - this.slip[1]) * grip;
     if (this.rescue) { const [rx, ry] = this.rescue, d = Math.hypot(rx - this.x, ry - this.y); this.slip = d > 1.5 ? [((rx - this.x) / d) * 2.4, ((ry - this.y) / d) * 2.4] : [0, 0]; }
     if (this.shove) { this.slip[0] += this.shove[0]; this.slip[1] += this.shove[1]; this.shove = null; }
@@ -75,14 +76,18 @@ export class Farmer {
     if (t?.kind === 'shell') { R.drop(t); S.drop(R, 'shell', 1, (x + 0.5) * T, (y + 0.6) * T); }
     if (t?.kind === 'urchin' && !this.inv) this.hurt(S, 'OUCH! A SEA URCHIN!');
     const door = this.dir === 'u' && this.moving && R.thing(x, y - 1);
-    if (door?.kind === 'igloo' && !door.grow && x === door.x + 1 && Math.abs(this.x - (x + 0.5) * T) < 8 && this.y - y * T < 11) { S.sound('door'); this.travelTo(`home${door.seat}`, 6.5 * T, 8.7 * T, 'u'); }
+    if (!door || door.grow || x !== door.x + KINDS[door.kind].door || Math.abs(this.x - (x + 0.5) * T) > 8 || this.y - y * T > 11) return;
+    S.sound('door');
+    const h = HALLS[door.kind];
+    if (h) this.travelTo(door.kind, h.in[0] * T, h.in[1] * T, 'u'); else this.travelTo(`home${door.seat}`, 6.5 * T, 8.7 * T, 'u');
   }
   leave(S, R, e) {
+    if (HALLS[e.door]) { const [x, y] = HALLS[e.door].out; S.sound('door'); this.travelTo(e.to, x * T, y * T + 13, 'd'); return; }
     if (e.door !== undefined) { const h = S.homes[e.door]; S.sound('door'); this.travelTo('farm', (h.x + 1.5) * T, (h.y + 3) * T + 13, 'd'); return; }
-    const off = clamp((e.side === 'w' || e.side === 'e' ? this.y : this.x) / T - e.from, 0.4, e.size - 0.2) + e.back, [w] = S.sizeOf(e.to);
-    if (e.side === 'w') this.travelTo(e.to, (w - 1.2) * T, off * T, 'l'); else if (e.side === 'e') this.travelTo(e.to, 1.2 * T, off * T, 'r');
+    const off = clamp((e.side === 'w' || e.side === 'e' ? this.y : this.x) / T - e.from, 0.4, e.size - 0.2) + e.back, [w, h] = S.sizeOf(e.to);
+    if (e.side === 'w') this.travelTo(e.to, (w - 1.2) * T, off * T, 'l'); else if (e.side === 'e') this.travelTo(e.to, 1.2 * T, off * T, 'r'); else if (e.side === 'n') this.travelTo(e.to, off * T, (h - 0.8) * T, 'u'); else this.travelTo(e.to, off * T, 1.4 * T, 'd');
   }
-  travelTo(place, x, y, dir) { this.going = { place, x, y, dir, t: 0 }; this.act = null; }
+  travelTo(place, x, y, dir) { this.going = { place, x, y, dir, t: 0 }; this.act = this.line = null; }
   travel(S) {
     const w = this.going;
     this.fade = w.t < 14 ? w.t / 14 : w.t < 20 ? 1 : 1 - (w.t - 20) / 14;
@@ -96,7 +101,7 @@ export class Farmer {
     this.since++;
     const low = R.inside ? 0 : this.fuel, over = this.z < 9 && this.vz <= 0 && !this.landing(R);
     this.burn = 0;
-    if (c.up && low > 0 && this.since > 7) { this.vz += clamp((HOVER - this.z) * 0.12, -0.6, 1.1) * 0.3; this.vz *= 0.86; this.fuel--; this.burn = 2; } else this.vz = Math.max(-2.4, this.vz - 0.17);
+    if (c.up && low > 0 && this.since > 7) { this.vz += clamp((HOVER - this.z) * 0.12, -0.6, 1.1) * 0.3; this.vz *= 0.86; if (!this.golden) this.fuel--; this.burn = 2; } else this.vz = Math.max(-2.4, this.vz - 0.17);
     if (over) { this.rescue ??= R.refuge(this.x, this.y); this.vz = 0.5; this.burn = 1; } else if (this.landing(R)) this.rescue = null;
     if (this.burn && this.since === 8) S.sound('puff');
     this.z += this.vz;
@@ -111,6 +116,7 @@ export class Farmer {
     if (this.act) return;
     const q = this.held;
     if (!q) return;
+    if (isRod(q.id)) { cast(S, R, this); return; }
     if (ITEMS[q.id].tool) { this.act = { id: q.id, t: 0 }; return; }
     if (this.air) return;
     const [x, y] = this.target();
@@ -122,6 +128,8 @@ export class Farmer {
     } else if (q.id === 'snow') { take(this.bag, 'snow'); const [a, b] = FACE[this.dir]; R.balls.push({ x: this.x + a * 8, y: this.y - 2 + b * 6, z: 16, vx: a * 4.4, vy: b * 4.4, vz: 1, by: this }); this.act = { id: null, t: 10 }; S.sound('throw'); }
     else if (q.id === 'cane' && this.hearts < 5) { take(this.bag, 'cane'); this.hearts++; this.cheer = 50; S.sound('heal'); }
     else if (q.id === 'cane') S.hint(this, 'ALL YOUR HEARTS ARE FULL!');
+    else if (q.id === 'cocoa') { take(this.bag, 'cocoa'); this.hearts = Math.min(5, this.hearts + 1); this.warm = 5400; this.cheer = 50; S.sound('heal'); S.hint(this, 'NICE AND WARM! YOU WALK FASTER.'); }
+    else if (q.id === 'pudding') { take(this.bag, 'pudding'); this.hearts = 5; this.golden = 5400; this.fuel = TANK; this.cheer = 60; S.sound('heal'); S.sound('star'); S.hint(this, 'WHAT ENERGY! YOUR JETPACK NEVER GETS TIRED.'); }
   }
   swing(S, R) {
     const a = this.act;
@@ -164,13 +172,18 @@ export class Farmer {
     const { art } = S, set = art.walk[this.look], flip = this.dir === 'l', dir = flip || this.dir === 'r' ? 's' : this.dir, a = this.act, x = this.x, y = this.y - this.z;
     if (!this.air || this.landing(S.region(this))) spot(g, x, this.y - 1, this.air ? 14 : 18, this.air ? 0.3 : 0.38);
     if (this.inv && this.inv % 8 < 3) return;
-    const pose = this.cheer ? 'cheer' : this.air ? 'fly' : a ? (a.t < STRIKE - 1 && a.id ? 'up' : 'use') : this.moving ? ['a', 'stand', 'b', 'stand'][Math.floor(this.step) % 4] : (this.tick + this.seat * 60) % 190 < 7 ? 'blink' : 'stand', d = this.cheer ? 'd' : dir, img = set[d][pose] ?? set[d].stand;
+    const line = this.line && this.line.st !== 'got' ? this.line : null;
+    if (line && this.dir === 'u') drawLine(g, S, this);
+    const pose = line ? (line.st === 'cast' && line.t < 9 ? 'up' : 'use') : this.cheer ? 'cheer' : this.air ? 'fly' : a ? (a.t < STRIKE - 1 && a.id ? 'up' : 'use') : this.moving ? ['a', 'stand', 'b', 'stand'][Math.floor(this.step) % 4] : (this.tick + this.seat * 60) % 190 < 7 ? 'blink' : 'stand', d = this.cheer ? 'd' : dir, img = set[d][pose] ?? set[d].stand;
     const tool = a?.id && (() => this.tool(g, S, x, y, a)), flame = () => this.flame(g, S, x, y, dir, flip);
     if (dir !== 'u') flame();
     if (tool && this.dir === 'u') tool();
     sprite(g, img, x, y - (this.cheer ? Math.abs(Math.sin(this.cheer * 0.2)) * 5 : 0), flip && !this.cheer, WALKER.cx, WALKER.foot);
     if (dir === 'u') flame();
     if (tool && this.dir !== 'u') tool();
+    if (line && this.dir !== 'u') drawLine(g, S, this);
+    if (this.line) drawCatch(g, S, this);
+    if (this.golden && this.tick % 60 < 40) for (let i = 0; i < 2; i++) { g.fillStyle = i ? '#fff8d0' : '#ffd848'; const a = this.tick * 0.09 + i * 3.1; g.fillRect(Math.round(x + Math.cos(a) * 14), Math.round(y - 18 + Math.sin(a * 1.3) * 13), 2, 2); }
   }
   flame(g, S, x, y, dir, flip) {
     if (!this.burn) return;

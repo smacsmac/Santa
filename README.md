@@ -32,6 +32,7 @@ Dans **Christmas Town** (niveau 2), les boutons servent à la vie de tous les jo
 | Marcher | Flèches ou ZQSD / WASD | 8, 4, 5, 6 | Croix ou stick | Pouce gauche |
 | Parler, ouvrir, récolter, dormir ; sinon s'envoler (garder appuyé) | Espace | 0 | A (vert) | Bouton vert |
 | Utiliser l'outil choisi | X (ou L), ou un clic | Entrée ou + | X (bleu) | Bouton bleu |
+| Pêcher : lancer, ferrer quand ça mord, puis garder appuyé pour monter | X (ou L), ou la souris | Entrée ou + | X (bleu) | Bouton bleu |
 | Changer d'outil | 1 à 0, ou la molette | 7 et 9 | Gâchettes LT et RT | Toucher la barre |
 | Changer de ligne | R | 1 et 3 | LB et RB | |
 | Ouvrir le sac (et quitter) | Entrée, I ou Échap | * ou / | Start | En haut à droite |
@@ -114,7 +115,17 @@ Une île vue de dessus, à explorer et à cultiver, dans l'esprit de Stardew Val
 - **À deux**, l'écran se partage en deux, et chacun va où il veut. L'argent est commun.
 - La partie est sauvegardée toute seule. Seules les régions où il y a quelqu'un sont chargées.
 
-Pour l'instant : une partie de la plage, la ferme et les igloos. Les barrières rouges et blanches marquent les chemins vers la suite : la rivière, la forêt, les mines et la ville avec son château.
+### La rivière
+
+Au nord de la ferme : une cascade, un pont, un ponton, et deux maisons où l'on peut entrer.
+
+![La rivière](preview-river.png)
+
+- **Le magasin de pêche** : Moustache, le morse, offre une canne à pêche et achète tous les poissons. Il vend aussi des appâts (ça mord deux fois plus vite) et une canne dorée. Son aquarium se remplit avec chaque nouvelle sorte de poisson.
+- **La pêche** : au bord de l'eau, on lance, on attend le « ! », on appuie, puis on garde le poisson dans le sucre d'orge jusqu'à allumer les cinq étoiles. Il y a dix sortes de poissons, dans la rivière, dans la mer ou seulement le soir, et 500 pièces pour qui les trouve toutes.
+- **Le restaurant « Au Pudding d'or »** : Cannelle, en pain d'épices, paie trois fois le prix pour le poisson du jour (trois par jour). Son chocolat chaud fait marcher plus vite, et son pudding doré donne un jetpack infatigable pendant une minute et demie.
+
+Les barrières rouges et blanches marquent les chemins vers la suite : le nord de la plage, la forêt, les mines et la ville avec son château.
 
 ## Où en est le jeu
 
@@ -126,7 +137,8 @@ Pour l'instant : une partie de la plage, la ferme et les igloos. Les barrières 
 - [x] Niveau 1 : Le bateau, vu de derrière puis de côté, jusqu'à la nuit étoilée
 - [x] Troisième héros (Robin), même héros pour deux, changement de héros en jeu
 - [x] Niveau 2 : Christmas Town, première partie (plage, ferme, igloos, premières récoltes)
-- [ ] Christmas Town, la suite : rivière, magasin de pêche, restaurant, forêt, mines, ville et château
+- [x] Christmas Town, deuxième partie : la rivière, la pêche, le magasin et le restaurant
+- [ ] Christmas Town, la suite : forêt, mines, ville et château
 
 ## Organisation du code
 
@@ -137,7 +149,7 @@ Aucune installation ni compilation : du JavaScript simple. Tous les dessins et t
 - `src/stage/` : le niveau (`level.js` = plan des salles, `player.js` = mouvements des héros, `team.js` = le duo et le partenaire automatique, `saber.js` = sabres laser, `foes.js` = ennemis, `things.js` et `relics.js` = objets et pièges, `story.js` = cinématiques, `flight.js` = vol, `finale.js` = fin)
 - `src/voyage/` : le bateau (`course.js` = plan du parcours, `items.js` = obstacles et bonbons, `boat.js` = bateau et équipage, `gunner.js` = lance-neige, `pirates.js` = manchots pirates et Capitaine, `sea.js` = mer, ciel et coucher de soleil, `view.js` = perspective, `tale.js` = petites scènes)
 - `src/deck/` : le bateau vu de côté (`course.js` = plan du parcours, `items.js` = obstacles et trésors, `boat.js` = saut et plongée, `guard.js` = renvoi des boules, `foes.js` = pirates, prison et Capitaine, `night.js` = ciel et mer, `tale.js` = petites scènes)
-- `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `farmer.js` = mouvements et outils, `items.js` = objets et sac, `panel.js` = sac et coffres ouverts, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
+- `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `farmer.js` = mouvements et outils, `fishing.js` = pêche, poissons et canards, `items.js` = objets et sac, `panel.js` = sac, coffres et album des poissons, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
 - `src/art/` : village, Santa, princesse, portraits, logo, villageois, prison, usine, île, temple. Les décors du niveau sont peints en arrière-plan (`worker.js`) pendant les menus
 - `src/audio/` : instruments, musique, moteur sonore
 - `src/core/` : outils de dessin pixel art, police, commandes, particules, sauvegarde

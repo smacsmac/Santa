@@ -9,6 +9,7 @@ import { frame, square } from './panel.js';
 import { bauble, weekday, date, season, hour, DAWN } from './clock.js';
 import { COLS, ROWS, drawItem, nameOf, count, ITEMS } from './items.js';
 import { SNOW_NEEDED } from './talk.js';
+import { isRod } from './fishing.js';
 
 const CELL = 26;
 export const barAt = (w) => ({ x: Math.round((w - COLS * CELL) / 2), y: 328 });
@@ -36,11 +37,19 @@ export function goal(S, p) {
   if (p.quest === 0) return R.name === 'beach' ? tr('FOLLOW THE PATH EAST') : tr('TALK TO NOUGAT');
   if (p.quest === 1) return n < SNOW_NEEDED ? `${tr('SNOW')} ${n}/${SNOW_NEEDED}` : tr('GO BACK TO NOUGAT');
   if (p.quest === 2) return tr('TALK TO NOUGAT');
-  if (S.told.has('harvested')) return S.told.has('sold') ? null : has('cane') ? tr('PUT YOUR CANES IN THE RED SACK') : null;
+  if (S.told.has('harvested') && !S.told.has('sold') && has('cane')) return tr('PUT YOUR CANES IN THE RED SACK');
+  if (S.told.has('harvested') || (S.told.has('sown') && !S.ripe)) { const more = river(S, p, R); if (more || S.told.has('harvested')) return more; }
   if (!has('hoe') && !S.told.has('tilled')) return tr('OPEN THE CHEST IN YOUR IGLOO');
   if (!S.told.has('tilled')) return tr('PREPARE THE GROUND WITH THE HOE');
   if (!S.told.has('sown')) return tr('SOW YOUR SEEDS');
   return S.ripe ? tr('PICK YOUR CANDY CANES!') : tr('RIPE IN THREE NIGHTS: SLEEP WELL!');
+}
+/** The first steps by the water. */
+function river(S, p, R) {
+  if (!S.told.has('moustache')) return R.name === 'river' || R.name === 'shop' ? tr('TALK TO MOUSTACHE AT THE FISHING SHOP') : tr('NEW: A RIVER, NORTH OF THE FARM!');
+  if (!S.told.has('fished')) return p.bag.some((s) => s && isRod(s.id)) ? tr('CATCH YOUR FIRST FISH') : null;
+  if (!S.told.has('cook')) return tr('SAY HELLO AT THE GOLDEN PUDDING');
+  return null;
 }
 /** Everything that belongs to one player, in a view of their own. */
 export function drawHud(g, S, p) {
@@ -49,7 +58,7 @@ export function drawHud(g, S, p) {
   plate(g, X, 3, 108, 24, 0.5);
   for (let i = 0; i < 5; i++) g.drawImage(i < p.hearts ? props.heart : props.heartEmpty, X + 5 + i * 20, 5 - (p.hearts === 1 && !i && S.t % 40 < 8 ? 1 : 0));
   if (p.box || p.plot) return;
-  const G = p.script || p.asleep ? null : goal(S, p);
+  const G = p.script || p.asleep || p.line ? null : goal(S, p);
   if (G) { const L = wrap(G, S.team.length > 1 ? 20 : 40), W = Math.max(...L.map((l) => l.length)) * 8 + 24, gx = right ? w - W - 3 : 3; plate(g, gx, 30, W, L.length * 12 + 6, 0.5); g.fillStyle = '#ffd048'; g.fillRect(gx + 6, 35, 6, 6); g.fillStyle = '#fff8d0'; g.fillRect(gx + 7, 36, 2, 2); L.forEach((l, i) => drawText(g, l, gx + 17, 34 + i * 12, { align: 'left', style: 'white' })); }
   // The bar
   const b = barAt(w), q = p.held;
@@ -77,7 +86,7 @@ export function drawHint(g, S, p) {
 function thumbs(g, S, p) {
   const { input } = S.game, s = input.touch.stick, ring = (x, y, r, a, c = '#ffffff') => { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.globalAlpha = 1; }, bx = s ? s.x0 : 56, by = s ? s.y0 : 290;
   ring(bx, by, 32, 0.2, '#203050'); ring(s ? s.x : bx, s ? s.y : by, 14, 0.5);
-  for (const [b, c, on] of [[JUMP_PAD, '#38c858', input.touch.jump.size], [SABER_PAD, '#3890ff', p.act]]) { ring(b.x, b.y, b.r, on ? 0.6 : 0.4, c); ring(b.x, b.y, b.r - 4, 0.16); }
+  for (const [b, c, on] of [[JUMP_PAD, '#38c858', input.touch.jump.size], [SABER_PAD, '#3890ff', p.act || input.touch.tool.size]]) { ring(b.x, b.y, b.r, on ? 0.6 : 0.4, c); ring(b.x, b.y, b.r - 4, 0.16); }
   // Green: a hand's worth of things. Blue: whatever is selected.
   g.globalAlpha = 0.9; g.fillStyle = '#ffffff'; for (let i = 0; i < 9; i++) g.fillRect(JUMP_PAD.x - i, JUMP_PAD.y - 10 + i, i * 2 + 1, 1); g.fillRect(JUMP_PAD.x - 3, JUMP_PAD.y - 1, 7, 11); g.globalAlpha = 1;
   if (p.held) drawItem(g, S, p.held.id, SABER_PAD.x - 10, SABER_PAD.y - 10, p);

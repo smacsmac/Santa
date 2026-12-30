@@ -185,6 +185,12 @@ export function buildLevelSamples() {
   s.hum2 = { data: normalise(filter(make(0.42, (t) => { const f = t < 0.2 ? 165 : 208, u = t % 0.21; return (((t * f) % 1) - 0.5) * Math.sin(Math.min(1, u / 0.21) * Math.PI); }), 'low', 900)) };
   s.clunk = { data: normalise(make(0.22, (t) => (sin(410, t) + 0.7 * sin(667, t) + 0.5 * sin(1130, t)) * Math.exp(-t * 26) + white() * 0.3 * Math.exp(-t * 90))) };
   s.laugh2 = { data: normalise(filter(make(0.9, (t) => { const u = t % 0.15, f = 300 + 70 * Math.sin(t * 9) - 260 * u; return u > 0.1 ? 0 : (((u * f) % 1) - 0.5) * Math.sin((Math.PI * u) / 0.1) * (1 - t * 0.5); }), 'band', 1250, 2)) };
+  // Fishing: the float, the fish, the reel, and the river itself
+  s.plop = { data: normalise(make(0.24, (t) => wave(260 * t + 1500 * t * t) * Math.exp(-t * 17) + white() * 0.3 * Math.exp(-t * 60))) };
+  s.drop = { data: normalise(make(0.1, (t) => wave(520 * t + 2600 * t * t) * Math.exp(-t * 34))) };
+  s.bite = { data: normalise(make(0.42, (t) => (t < 0.12 ? sin(988, t) : sin(1480, t)) * Math.exp(-(t % 0.12) * 9) * fade(t, 0.42) * 0.8 + white() * 0.5 * Math.exp(-t * 22))) };
+  s.reel = { data: normalise(filter(make(0.09, (t) => white() * (Math.exp(-t * 190) + 0.7 * Math.exp(-Math.max(0, t - 0.04) * 190) * (t > 0.04))), 'band', 3100, 1.6)) };
+  s.brook = { loop: [0, 1], data: seam(filter(make(1.15, (t) => { const b = t % 1; let v = white() * 0.42; for (const [a, f] of [[0.05, 620], [0.19, 840], [0.31, 560], [0.46, 940], [0.58, 700], [0.72, 520], [0.83, 780]]) { const u = (b - a + 1) % 1; if (u < 0.12) v += Math.sin(TAU * (f * u + 1700 * u * u)) * Math.sin((Math.PI * u) / 0.12) * 0.55; } return v; }), 'low', 1900, 0.7)) };
   s.roll = { loop: [0, 1], data: seam(filter(make(1.15, (t) => white() * (0.55 + 0.45 * sin(9, t)) * 2 + 0.6 * sin(41, t)), 'low', 260, 1.1)) };
   return s;
 }

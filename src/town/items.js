@@ -8,8 +8,11 @@ export const ITEMS = {
   shovel: { name: 'SHOVEL', tool: true }, saber: { name: 'LIGHT SABRE', tool: true }, axe: { name: 'AXE', tool: true }, pick: { name: 'PICKAXE', tool: true }, hoe: { name: 'HOE', tool: true },
   seeds: { name: 'CANDY CANE SEEDS', price: 10 }, cane: { name: 'CANDY CANE', price: 35 }, snow: { name: 'SNOW', price: 1 },
   wood: { name: 'WOOD', price: 2 }, stone: { name: 'STONE', price: 2 }, holly: { name: 'HOLLY', price: 6 }, shell: { name: 'SEASHELL', price: 12 },
+  rod: { name: 'OLD FISHING ROD', tool: true }, rod2: { name: 'GOLDEN FISHING ROD', tool: true }, bait: { name: 'BAIT', price: 2 }, cocoa: { name: 'HOT CHOCOLATE', price: 6, food: true }, pudding: { name: 'GOLDEN PUDDING', price: 16, food: true },
+  flake: { name: 'SNOWFLAKE SOLE', price: 15 }, trout: { name: 'CANDY CANE TROUT', price: 20 }, ginger: { name: 'GINGERBREAD CARP', price: 28 }, bauble: { name: 'BAUBLE FISH', price: 38 }, lantern: { name: 'LANTERN FISH', price: 50 }, star: { name: 'STAR SALMON', price: 70 },
+  herring: { name: 'HERRING IN A HAT', price: 16 }, nut: { name: 'NUTCRACKER CRAB', price: 32 }, horse: { name: 'REINDEER SEAHORSE', price: 55 }, gold: { name: 'ROYAL PIKE', price: 250 },
 };
-export const COLS = 10, ROWS = 3, FULL = 99, SEED_COST = 20;
+export const COLS = 10, ROWS = 3, FULL = 99, SEED_COST = 20, BAIT_COST = 5, ROD_COST = 400, COCOA_COST = 15, PUDDING_COST = 40;
 export const nameOf = (id, look) => (id === 'saber' && look && HEROES[look].sword ? 'SWORD' : ITEMS[id].name);
 /** Put n of something into a list of squares; returns what did not fit. */
 export function stow(list, id, n = 1) {

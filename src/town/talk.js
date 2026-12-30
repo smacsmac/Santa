@@ -6,10 +6,11 @@ import { wrap } from '../stage/draw.js';
 import { HEROES, base } from '../stage/heroes.js';
 import { frame } from './panel.js';
 import { T, SPOT } from './world.js';
-import { count, take, stow, room, SEED_COST } from './items.js';
+import { ITEMS, count, take, stow, room, SEED_COST, BAIT_COST, ROD_COST, COCOA_COST, PUDDING_COST } from './items.js';
+import { FISH, DEAR, SERVINGS, catches, dish, isRod } from './fishing.js';
 
 export const REPAIR = 5000, SNOW_NEEDED = 20;
-const NAMES = { nougat: 'NOUGAT' }, nameOf = (who) => NAMES[who] ?? HEROES[who].name;
+const NAMES = { nougat: 'NOUGAT', walrus: 'MOUSTACHE', cook: 'CINNAMON', pip: 'PIP', lili: 'LILI' }, nameOf = (who) => NAMES[who] ?? HEROES[who].name;
 
 /** owner: a player, or the scene. who: a face, or null for signs and thoughts. Returns the answer picked, if there were any. */
 export function* say(S, owner, who, str, choices = null) {
@@ -35,7 +36,7 @@ export function drawBox(g, S, b, w) {
   g.save(); g.translate(0, Math.round((1 - open) * 30)); g.globalAlpha = open;
   frame(g, x, y, W, H, '#fff6e4');
   if (face) {
-    const talking = b.n < b.str.length && b.t % 12 < 6, blink = b.t % 170 > 163, img = b.who === 'nougat' ? face[talking ? 'talk' : blink ? 'blink' : 'open'] : face[talking ? 'open' : 'calm'];
+    const talking = b.n < b.str.length && b.t % 12 < 6, blink = b.t % 170 > 163, img = NAMES[b.who] ? face[talking ? 'talk' : blink ? 'blink' : 'open'] : face[talking ? 'open' : 'calm'];
     g.fillStyle = '#b8dcf4'; g.fillRect(x + 5, y + 5, 60, 60); g.fillStyle = '#d8eefc'; g.fillRect(x + 5, y + 40, 60, 25);
     g.drawImage(img, 0, 0, img.width, img.height, x + 6, y + 6, 58, 58);
     g.fillStyle = '#c89048'; for (const [i, j, k, l] of [[5, 5, 60, 1], [5, 64, 60, 1], [5, 5, 1, 60], [64, 5, 1, 60]]) g.fillRect(x + i, y + j, k, l);
@@ -64,9 +65,22 @@ const CAMP = {
 };
 const SIGNS = {
   farm: 'CHRISTMAS TOWN FARM. WEST: THE BEACH.', cross: 'NORTH: THE RIVER. EAST: THE FOREST.', beach: 'EAST: THE FARM.',
-  farmN: 'THE ROAD TO THE RIVER IS CLOSED: TOO MUCH SNOW. OPENING SOON!', farmE: 'THE ROAD TO THE FOREST IS CLOSED FOR NOW. OPENING SOON!', beachN: 'THE NORTH BEACH IS CLOSED FOR NOW. OPENING SOON!',
+  river: 'LEFT: MOUSTACHE, FISHING SHOP. RIGHT, OVER THE BRIDGE: THE GOLDEN PUDDING, RESTAURANT.', shop: 'MOUSTACHE BUYS FISH. FRESH, PLEASE!', riverN: 'THE NORTH BEACH IS CLOSED FOR NOW. OPENING SOON!',
+  farmE: 'THE ROAD TO THE FOREST IS CLOSED FOR NOW. OPENING SOON!', beachN: 'THE NORTH BEACH IS CLOSED FOR NOW. OPENING SOON!',
 };
 
+const GUESTS = {
+  pip: ['THE LANTERN FISH ONLY COMES OUT IN THE EVENING. IT IS SHY.', 'THEY SAY A PIKE WITH A CROWN LIVES IN THE RIVER. NOBODY HAS EVER CAUGHT IT!', 'HOT CHOCOLATE, AND OFF I GO TWICE AS FAST!'],
+  lili: ['WITH GOLDEN PUDDING, A JETPACK NEVER GETS TIRED. I TRIED IT!', 'THE HERRINGS HERE WEAR HATS. LOOK IN THE SEA!', 'SEE A SHADOW IN THE WATER? THROW YOUR LINE RIGHT THERE.'],
+};
+const fill = (str, o) => Object.entries(o).reduce((s, [k, v]) => s.replace(`{${k}}`, v), tr(str));
+/** Pay, or be told kindly that it will not do. */
+function* buy(S, p, N, id, n, cost) {
+  if (S.money < cost) { S.sound('deny'); yield* N('OH, YOU DO NOT HAVE ENOUGH COINS. SELL SOMETHING FIRST!'); return false; }
+  if (!room(p.bag, id)) { S.sound('deny'); yield* N('YOUR BAG IS FULL!'); return false; }
+  S.money -= cost; stow(p.bag, id, n); S.got(p, id, n); S.sound('coin'); S.save();
+  return true;
+}
 /** Conversations with one player, started by the green button. */
 export const TALKS = {
   *sign(S, p, t) { yield* say(S, p, null, SIGNS[t.kind === 'barrier' ? S.region(p).name + (t.says === 'e' ? 'E' : 'N') : t.says]); },
@@ -76,6 +90,57 @@ export const TALKS = {
   *camper(S, p, t) { const lines = CAMP[base(t.who)]; t.said = ((t.said ?? Math.floor(Math.random() * 3)) + 1) % lines.length; yield* say(S, p, t.who, lines[t.said]); },
   *bed(S, p) {
     if (!(yield* say(S, p, null, 'SLEEP UNTIL TOMORROW MORNING?', ['YES, GOOD NIGHT!', 'NOT YET']))) { p.asleep = true; p.act = null; S.sound('squeak'); }
+  },
+  *snowman(S, p) { yield* say(S, p, p.look, 'WHAT A SPLENDID SNOWMAN!'); S.sound('star'); },
+  *oven(S, p) { yield* say(S, p, p.look, 'MMM! IT SMELLS OF CINNAMON!'); },
+  *guest(S, p, t) { const lines = GUESTS[t.who]; t.said = ((t.said ?? Math.floor(Math.random() * 3)) + 1) % lines.length; yield* say(S, p, t.who, lines[t.said]); },
+  *board(S, p) { const { id, left } = dish(S); yield* say(S, p, null, left ? fill('FISH OF THE DAY: {fish}. WE PAY THREE TIMES THE PRICE! STILL NEEDED: {n}', { fish: tr(ITEMS[id].name), n: left }) : 'THANK YOU! WE HAVE ALL THE FISH WE NEED TODAY. NEW DISH TOMORROW!'); },
+  desk: (S, p) => TALKS.walrus(S, p), counter: (S, p) => TALKS.cook(S, p),
+  *walrus(S, p) {
+    const N = (str, choices) => say(S, p, 'walrus', str, choices), has = (id) => count(p.bag, id) > 0;
+    S.sound('hum2');
+    if (!p.bag.some((s) => s && isRod(s.id))) {
+      if (!S.told.has('moustache')) { yield* N('AHOY! MOUSTACHE IS THE NAME, AND FISHING IS THE GAME!'); yield* N('NO ROD? TAKE THIS ONE! IT IS OLD, BUT IT KNOWS THE RIVER BY HEART.'); } else yield* N('NO ROD ANY MORE? HERE, I ALWAYS KEEP A SPARE ONE.');
+      if (!room(p.bag, 'rod')) { S.sound('deny'); yield* N('YOUR BAG IS FULL!'); return; }
+      stow(p.bag, 'rod'); S.got(p, 'rod', 1); S.sting('friend');
+      yield* N(S.how('cast', p));
+      yield* N('THEN KEEP THE FISH INSIDE THE CANDY CANE UNTIL ALL THE STARS SHINE. I BUY EVERYTHING YOU CATCH!');
+      const i = p.bag.findIndex((s) => s?.id === 'rod'); p.row = Math.floor(i / 10); p.sel = i % 10; p.show = 90;
+      S.told.add('moustache'); S.save(); return;
+    }
+    if (Object.keys(FISH).every((id) => S.fish[id]) && !S.told.has('allfish')) {
+      yield* N('TEN KINDS OF FISH! ALL OF THEM! IN FORTY YEARS I NEVER SAW THAT!'); S.told.add('allfish'); S.money += 500; S.sting('win'); p.cheer = 80;
+      yield* N('HERE ARE 500 COINS. YOU ARE THE BEST ANGLER ON THE ISLAND!'); S.save(); return;
+    }
+    const all = catches(p.bag), sum = all.reduce((a, s) => a + s.n * ITEMS[s.id].price, 0), better = !has('rod2'), opts = [sum ? fill('SELL MY FISH: {n}', { n: sum }) : 'SELL MY FISH', fill('5 BAITS: {n}', { n: 5 * BAIT_COST }), ...(better ? [fill('GOLDEN ROD: {n}', { n: ROD_COST })] : []), 'GOODBYE!'], pickd = yield* N(some(['AHOY! ARE THEY BITING TODAY?', 'A GOOD DAY TO GET YOUR FEET WET!', 'HAVE YOU SEEN MY TANK? EVERY FISH YOU CATCH GETS A FRIEND IN IT.']), opts);
+    if (pickd === 0) {
+      if (!sum) { yield* N('NOT ONE FISH IN YOUR BAG! THE RIVER IS JUST OUTSIDE.'); return; }
+      p.bag.forEach((s, i) => { if (s && FISH[s.id]) p.bag[i] = null; });
+      S.money += sum; S.sound('coin'); S.sound('confirm'); S.told.add('soldfish'); S.save();
+      yield* N(fill('WHAT BEAUTIES! HERE ARE {n} COINS.', { n: sum }));
+    } else if (pickd === 1) { if (yield* buy(S, p, N, 'bait', 5, 5 * BAIT_COST)) yield* N('COOKIE CRUMBS! WITH THEM IN YOUR BAG, FISH BITE TWICE AS FAST.'); } else if (pickd === 2 && better) {
+      if (!(yield* buy(S, p, N, 'rod2', 1, ROD_COST))) return;
+      S.sting('found'); p.cheer = 70; const old = p.bag.findIndex((s) => s?.id === 'rod'), now = p.bag.findIndex((s) => s?.id === 'rod2'); if (old >= 0) { p.bag[old] = p.bag[now]; p.bag[now] = null; }
+      yield* N('THE GOLDEN ROD! THE CANDY CANE IS LONGER, AND RARE FISH LOVE IT.');
+    }
+  },
+  *cook(S, p) {
+    const N = (str, choices) => say(S, p, 'cook', str, choices), today = dish(S), name = tr(ITEMS[today.id].name);
+    S.sound('hum2');
+    if (!S.told.has('cook')) {
+      yield* N('WELCOME TO THE GOLDEN PUDDING! I AM CINNAMON. I COOK, AND I NEVER BURN... NOT ANY MORE!');
+      yield* N('EVERY DAY I NEED THREE FISH FOR THE DISH OF THE DAY, AND I PAY THREE TIMES THE PRICE!');
+      if (room(p.bag, 'cocoa')) { yield* N('THE FIRST HOT CHOCOLATE IS ON THE HOUSE. IT KEEPS YOU WARM!'); S.hint(p, S.how('eat', p)); stow(p.bag, 'cocoa'); S.got(p, 'cocoa', 1); S.sting('friend'); }
+      S.told.add('cook'); S.save();
+    }
+    const mine = count(p.bag, today.id), n = Math.min(mine, today.left), pay = ITEMS[today.id].price * DEAR, k = yield* N(some(['WHAT CAN I GET YOU?', 'COME IN, COME IN, IT IS COLD OUTSIDE!', 'THE PUDDING IS JUST OUT OF THE OVEN!']), ['FISH OF THE DAY', fill('HOT CHOCOLATE: {n}', { n: COCOA_COST }), fill('GOLDEN PUDDING: {n}', { n: PUDDING_COST }), 'GOODBYE!']);
+    if (k === 0) {
+      if (!today.left) { yield* N('THANK YOU! WE HAVE ALL THE FISH WE NEED TODAY. NEW DISH TOMORROW!'); return; }
+      if (!n) { yield* N(fill('TODAY I AM COOKING: {fish}. BRING ME {n}, I PAY {c} COINS EACH!', { fish: name, n: today.left, c: pay })); return; }
+      take(p.bag, today.id, n); S.dish.n += n; S.money += n * pay; S.sound('coin'); S.sound('confirm'); S.save();
+      yield* N(fill('EXACTLY WHAT I NEEDED! HERE ARE {n} COINS.', { n: n * pay }));
+      if (S.dish.n >= SERVINGS && room(p.bag, 'pudding')) { yield* N('AND BECAUSE YOU BROUGHT ALL THREE: A GOLDEN PUDDING, JUST FOR YOU!'); stow(p.bag, 'pudding'); S.got(p, 'pudding', 1); S.sting('friend'); S.save(); }
+    } else if (k === 1) { if (yield* buy(S, p, N, 'cocoa', 1, COCOA_COST)) yield* N('CAREFUL, IT IS HOT! ONE MORE HEART, AND WARM FEET THAT WALK FASTER.'); } else if (k === 2) { if (yield* buy(S, p, N, 'pudding', 1, PUDDING_COST)) yield* N('ALL YOUR HEARTS, AND A JETPACK THAT NEVER GETS TIRED. ENJOY!'); }
   },
   *nougat(S, p) {
     const N = (str, choices) => say(S, p, 'nougat', str, choices);
