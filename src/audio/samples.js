@@ -191,6 +191,11 @@ export function buildLevelSamples() {
   s.bite = { data: normalise(make(0.42, (t) => (t < 0.12 ? sin(988, t) : sin(1480, t)) * Math.exp(-(t % 0.12) * 9) * fade(t, 0.42) * 0.8 + white() * 0.5 * Math.exp(-t * 22))) };
   s.reel = { data: normalise(filter(make(0.09, (t) => white() * (Math.exp(-t * 190) + 0.7 * Math.exp(-Math.max(0, t - 0.04) * 190) * (t > 0.04))), 'band', 3100, 1.6)) };
   s.brook = { loop: [0, 1], data: seam(filter(make(1.15, (t) => { const b = t % 1; let v = white() * 0.42; for (const [a, f] of [[0.05, 620], [0.19, 840], [0.31, 560], [0.46, 940], [0.58, 700], [0.72, 520], [0.83, 780]]) { const u = (b - a + 1) % 1; if (u < 0.12) v += Math.sin(TAU * (f * u + 1700 * u * u)) * Math.sin((Math.PI * u) / 0.12) * 0.55; } return v; }), 'low', 1900, 0.7)) };
+  // Reindeer: hooves in the snow, bells on a collar, a snort, and two fingers in the mouth
+  s.hoof = { data: normalise(make(0.1, (t) => (sin(176, t) + 0.5 * sin(402, t)) * Math.exp(-t * 52) + white() * 0.35 * Math.exp(-t * 130))) };
+  s.bells = { data: normalise(make(0.5, (t) => { let v = 0; for (const [d, k] of [[0, 1], [0.1, 0.7], [0.2, 0.85], [0.3, 0.4]]) if (t > d) { const u = t - d; for (const [f, a] of [[3520, 1], [4286, 0.8], [5180, 0.7], [6230, 0.5]]) v += a * k * sin(f + d * 90, u) * Math.exp(-u * 20); } return v * fade(t, 0.5); })) };
+  s.snort = { data: normalise(filter(make(0.42, (t) => { const u = t < 0.2 ? t : t - 0.2, k = t < 0.2 ? 0.7 : 1; return ((((u * (128 - 60 * u)) % 1) - 0.5) * 0.9 + white() * 0.5) * k * Math.sin(Math.min(1, u / 0.2) * Math.PI) * (0.6 + 0.4 * sin(31, u)); }), 'band', 540, 0.9)) };
+  s.whistle = { data: normalise(make(0.62, (t) => { const a = t < 0.24, u = a ? t : t - 0.24, f = a ? 1180 * u + 1500 * u * u : 1980 * u - 700 * u * u; return (wave(f) + 0.12 * wave(f * 2) + white() * 0.05) * Math.min(1, u / 0.02) * (a ? Math.min(1, (0.24 - u) / 0.03) : Math.min(1, (0.38 - u) / 0.1)); })) };
   s.roll = { loop: [0, 1], data: seam(filter(make(1.15, (t) => white() * (0.55 + 0.45 * sin(9, t)) * 2 + 0.6 * sin(41, t)), 'low', 260, 1.1)) };
   return s;
 }

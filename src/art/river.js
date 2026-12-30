@@ -235,6 +235,7 @@ const ICONS = {
 };
 const rodIcon = (col, float) => icon((d, q) => { q.S(q.M().capsule(3.4, 16.6, 1.6, 15.6, 3.4, 0.7), col, { R: 2 }); q.p.path([[15, 3], [17, 7], [16, 12]], 0xf4f8ff); q.p.fill(q.M().ellipse(16, 13.6, 2.2), INK).fill(q.M().ellipse(16, 13.6, 1.4), float); q.p.set(16, 13, 0xffffff); q.S(q.M().ellipse(7.4, 14.4, 2.2), STEEL, { R: 2 }); });
 export const FISHES = Object.keys(FISH);
+export { GINGER, YELLOW, BRICK, snowcap, chimney, rodIcon, mat, hall, porthole, garland }; // the stable is built out of the same things
 
 /** Something woven, so nothing shines. */
 function mat(q, x, y, rx, ry, cols) { q.p.fill(q.M().ellipse(x, y, rx + 1, ry + 1), INK); for (const [k, c] of cols) q.p.fill(q.M().ellipse(x, y, rx - k, ry - k * 0.7), (a, b) => mix(c, 0x1c1030, clamp((b - y) / ry, 0, 1) * 0.12 + (noise(a / 3, b / 2, 5) > 0.62 ? 0.07 : 0))); }

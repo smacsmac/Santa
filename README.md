@@ -32,7 +32,9 @@ Dans **Christmas Town** (niveau 2), les boutons servent à la vie de tous les jo
 | Marcher | Flèches ou ZQSD / WASD | 8, 4, 5, 6 | Croix ou stick | Pouce gauche |
 | Parler, ouvrir, récolter, dormir ; sinon s'envoler (garder appuyé) | Espace | 0 | A (vert) | Bouton vert |
 | Utiliser l'outil choisi | X (ou L), ou un clic | Entrée ou + | X (bleu) | Bouton bleu |
-| Pêcher : lancer, ferrer quand ça mord, puis garder appuyé pour monter | X (ou L), ou la souris | Entrée ou + | X (bleu) | Bouton bleu |
+| Pêcher : lancer la ligne | X (ou L), ou la souris | Entrée ou + | X (bleu) | Bouton bleu |
+| Pêcher : ferrer quand ça mord, puis garder appuyé pour monter | Espace | 0 | A (vert) | Bouton vert |
+| Renne : siffler, monter, descendre | C | . | B (rouge) | Bouton rouge |
 | Changer d'outil | 1 à 0, ou la molette | 7 et 9 | Gâchettes LT et RT | Toucher la barre |
 | Changer de ligne | R | 1 et 3 | LB et RB | |
 | Ouvrir le sac (et quitter) | Entrée, I ou Échap | * ou / | Start | En haut à droite |
@@ -121,9 +123,30 @@ Au nord de la ferme : une cascade, un pont, un ponton, et deux maisons où l'on 
 
 ![La rivière](preview-river.png)
 
-- **Le magasin de pêche** : Moustache, le morse, offre une canne à pêche et achète tous les poissons. Il vend aussi des appâts (ça mord deux fois plus vite) et une canne dorée. Son aquarium se remplit avec chaque nouvelle sorte de poisson.
-- **La pêche** : au bord de l'eau, on lance, on attend le « ! », on appuie, puis on garde le poisson dans le sucre d'orge jusqu'à allumer les cinq étoiles. Il y a dix sortes de poissons, dans la rivière, dans la mer ou seulement le soir, et 500 pièces pour qui les trouve toutes.
-- **Le restaurant « Au Pudding d'or »** : Cannelle, en pain d'épices, paie trois fois le prix pour le poisson du jour (trois par jour). Son chocolat chaud fait marcher plus vite, et son pudding doré donne un jetpack infatigable pendant une minute et demie.
+- **Le magasin de pêche** : Moustache, le morse, offre une première canne et achète tous les poissons. Il vend des appâts (ça mord deux fois plus vite) et trois meilleures cannes : sucre d'orge (300 pièces), glace (1000) et dorée (3000). Avec chacune, ça mord plus vite, le sucre d'orge est plus long, et les poissons sont plus gros et plus rares. L'aquarium se remplit avec chaque nouvelle sorte.
+- **La pêche** : dans la rivière, et dans la mer depuis la plage, qui a maintenant son ponton. On lance, on attend le « ! », on appuie sur le bouton vert, puis on le garde appuyé pour faire monter le sucre d'orge et tenir le poisson dedans jusqu'à allumer les cinq étoiles. Parfois, un cadeau flotte dans la barre. Il y a dix sortes de poissons, chacun avec sa taille et son record, et 500 pièces pour qui les trouve toutes.
+- **Le restaurant « Au Pudding d'or »** : Cannelle, en pain d'épices, paie trois fois le prix pour le poisson du jour (trois par jour). Ses plats ont un effet pendant quelques heures du jeu, affiché à côté des cœurs :
+
+| Plat | Prix | Effet |
+| --- | --- | --- |
+| Chocolat chaud | 15 | un cœur, et on marche plus vite |
+| Pudding doré | 40 | tous les cœurs, et un jetpack infatigable |
+| Bouclier pain d'épices | 30 | défense : rien ne fait mal |
+| Soupe du dragon | 35 | attaque : chaque coup compte double |
+| Meringue plume | 45 | discrétion : les rennes n'entendent rien |
+
+La sole flocon, un poisson de la rivière, rend discret elle aussi quand on la mange.
+
+### Les rennes
+
+![Les rennes](preview-reindeer.png)
+
+- **Un troupeau sauvage** vit dans le pré, au sud du restaurant. Les rennes se sauvent dès qu'on approche, plus vite que quelqu'un à pied. On les rattrape avec le jetpack, ou on s'approche sans bruit grâce à la meringue ou à la sole.
+- **Le dressage** : on saute sur son dos avec le bouton vert, et le renne se cabre. Il faut appuyer sur le bouton chaque fois qu'il apparaît au-dessus de la tête : cinq fois en *Standard*, sept fois et plus vite en *Difficile*, avec deux boutons. Après trois erreurs, on tombe dans la neige et on recommence.
+- **À dos de renne**, on va presque deux fois plus vite, et le bouton vert fait un grand bond au-dessus des arbres. On passe d'une région à l'autre sans descendre.
+- **Le bouton vert à côté de lui** ouvre son menu : monter, le faire suivre ou attendre, son sac (30 cases de plus), une friandise, son nom, rentrer chez lui. Les caresses et les friandises remplissent ses cinq cœurs, et il court un peu plus vite.
+- **Le bouton rouge** le siffle : il arrive de n'importe où.
+- **Nougat construit** un poteau en sucre d'orge près de l'igloo (8 bois, un par joueur), puis une écurie de six places (50 bois et 30 pierres), où l'on entre et d'où l'on sort à dos de renne. Sans écurie, c'est un renne par joueur. Il fait aussi des lanternes, des bancs, des sapins décorés et des bonshommes de neige.
 
 Les barrières rouges et blanches marquent les chemins vers la suite : le nord de la plage, la forêt, les mines et la ville avec son château.
 
@@ -138,6 +161,7 @@ Les barrières rouges et blanches marquent les chemins vers la suite : le nord d
 - [x] Troisième héros (Robin), même héros pour deux, changement de héros en jeu
 - [x] Niveau 2 : Christmas Town, première partie (plage, ferme, igloos, premières récoltes)
 - [x] Christmas Town, deuxième partie : la rivière, la pêche, le magasin et le restaurant
+- [x] Christmas Town, troisième partie : les rennes, l'écurie, les plats à effets et les quatre cannes
 - [ ] Christmas Town, la suite : forêt, mines, ville et château
 
 ## Organisation du code
@@ -149,7 +173,7 @@ Aucune installation ni compilation : du JavaScript simple. Tous les dessins et t
 - `src/stage/` : le niveau (`level.js` = plan des salles, `player.js` = mouvements des héros, `team.js` = le duo et le partenaire automatique, `saber.js` = sabres laser, `foes.js` = ennemis, `things.js` et `relics.js` = objets et pièges, `story.js` = cinématiques, `flight.js` = vol, `finale.js` = fin)
 - `src/voyage/` : le bateau (`course.js` = plan du parcours, `items.js` = obstacles et bonbons, `boat.js` = bateau et équipage, `gunner.js` = lance-neige, `pirates.js` = manchots pirates et Capitaine, `sea.js` = mer, ciel et coucher de soleil, `view.js` = perspective, `tale.js` = petites scènes)
 - `src/deck/` : le bateau vu de côté (`course.js` = plan du parcours, `items.js` = obstacles et trésors, `boat.js` = saut et plongée, `guard.js` = renvoi des boules, `foes.js` = pirates, prison et Capitaine, `night.js` = ciel et mer, `tale.js` = petites scènes)
-- `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `farmer.js` = mouvements et outils, `fishing.js` = pêche, poissons et canards, `items.js` = objets et sac, `panel.js` = sac, coffres et album des poissons, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
+- `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `farmer.js` = mouvements et outils, `fishing.js` = pêche, poissons et canards, `reindeer.js` = rennes, `build.js` = constructions de Nougat, `items.js` = objets, plats et cannes, `panel.js` = sac, coffres, album des poissons et noms des rennes, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
 - `src/art/` : village, Santa, princesse, portraits, logo, villageois, prison, usine, île, temple. Les décors du niveau sont peints en arrière-plan (`worker.js`) pendant les menus
 - `src/audio/` : instruments, musique, moteur sonore
 - `src/core/` : outils de dessin pixel art, police, commandes, particules, sauvegarde

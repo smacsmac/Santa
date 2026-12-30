@@ -3,13 +3,15 @@ import { drawText } from '../core/font.js';
 import { tr } from '../core/lang.js';
 import { css } from '../core/pix.js';
 import { plate, bigText, wrap, sprite } from '../stage/draw.js';
-import { JUMP_PAD, SABER_PAD, PAUSE_PAD } from '../core/input.js';
+import { JUMP_PAD, SABER_PAD, PAUSE_PAD, BELL_PAD } from '../core/input.js';
 import { swapButton } from '../stage/hud.js';
 import { frame, square } from './panel.js';
 import { bauble, weekday, date, season, hour, DAWN } from './clock.js';
-import { COLS, ROWS, drawItem, nameOf, count, ITEMS } from './items.js';
+import { COLS, ROWS, HOUR, DISH_OF, drawItem, nameOf, count, ITEMS } from './items.js';
 import { SNOW_NEEDED } from './talk.js';
 import { isRod } from './fishing.js';
+import { herdOf } from './reindeer.js';
+import { PLANS, have } from './build.js';
 
 const CELL = 26;
 export const barAt = (w) => ({ x: Math.round((w - COLS * CELL) / 2), y: 328 });
@@ -49,7 +51,35 @@ function river(S, p, R) {
   if (!S.told.has('moustache')) return R.name === 'river' || R.name === 'shop' ? tr('TALK TO MOUSTACHE AT THE FISHING SHOP') : tr('NEW: A RIVER, NORTH OF THE FARM!');
   if (!S.told.has('fished')) return p.bag.some((s) => s && isRod(s.id)) ? tr('CATCH YOUR FIRST FISH') : null;
   if (!S.told.has('cook')) return tr('SAY HELLO AT THE GOLDEN PUDDING');
-  return null;
+  // Then the reindeer
+  const own = herdOf(S, p);
+  if (!own.length) return R.name === 'river' ? tr('TAME A REINDEER IN THE MEADOW') : tr('NEW: WILD REINDEER BY THE RIVER!');
+  if (S.barn) return null;
+  if (!S.posts[p.seat]) { const n = have(S, p, 'wood'), need = PLANS.hitch.cost.wood; return n < need ? `${tr('A POST FOR YOUR REINDEER')}: ${tr('WOOD')} ${n}/${need}` : tr('ASK NOUGAT FOR A CANDY CANE POST'); }
+  const { wood, stone } = PLANS.stable.cost, a = have(S, p, 'wood'), b = have(S, p, 'stone');
+  return a >= wood && b >= stone ? tr('ASK NOUGAT FOR A STABLE') : `${tr('A STABLE')}: ${tr('WOOD')} ${Math.min(a, wood)}/${wood}, ${tr('STONE')} ${Math.min(b, stone)}/${stone}`;
+}
+const PAINT = { green: ['#0c5c28', '#30b850', '#a0f4a0'], blue: ['#143c8c', '#3890ff', '#b0dcff'], red: ['#80142c', '#e83848', '#ffb0b0'] };
+const CAPS = { keys: { green: 'SPACE', blue: 'X', red: 'C' }, numpad: { green: '0', blue: 'ENTER', red: '.' }, pad: { green: 'A', blue: 'X', red: 'B' }, touch: { green: '', blue: '', red: '' } };
+/** The button itself, as it looks on whatever this player is holding. x, y: its middle. */
+export function button(g, S, p, what, x, y, down = false) {
+  const d = S.device(p), [edge, face, shine] = PAINT[what], s = tr(CAPS[d][what]), key = d === 'keys' || d === 'numpad', w = key ? Math.max(22, s.length * 8 + 12) : 24, X = Math.round(x - w / 2), Y = Math.round(y - 11), o = down ? 3 : 0;
+  if (key) {
+    g.fillStyle = '#140c1e'; g.fillRect(X - 1, Y + o, w + 2, 24 - o); g.fillRect(X, Y - 1 + o, w, 26 - o);
+    g.fillStyle = edge; g.fillRect(X, Y + o, w, 24 - o); g.fillStyle = face; g.fillRect(X, Y + o, w, 19); g.fillStyle = shine; g.fillRect(X + 1, Y + o, w - 2, 1); g.fillRect(X, Y + 1 + o, 1, 16);
+  } else {
+    const disc = (r, c, v) => { g.fillStyle = c; for (let j = -r; j <= r; j++) { const k = Math.round(Math.sqrt(r * r + r * 0.8 - j * j)); g.fillRect(Math.round(x) - k, Math.round(y) + j + v, k * 2 + 1, 1); } };
+    disc(13, '#140c1e', 1); disc(12, edge, 2); disc(12, '#140c1e', o - 1); disc(11, face, o - 1); g.fillStyle = shine; g.fillRect(Math.round(x) - 5, Math.round(y) - 10 + o, 10, 1); g.fillRect(Math.round(x) - 8, Math.round(y) - 8 + o, 3, 2);
+  }
+  if (s) drawText(g, s, Math.round(x) + 1, Y + (key ? 6 : 6) + o, { style: 'white' });
+}
+/** What this player has eaten, and for how many hours it still works. */
+function effects(g, S, p, X, right) {
+  Object.entries(p.fx).filter(([, n]) => n > 0).forEach(([k, n], i, all) => {
+    const step = S.team.length > 1 && all.length > 4 ? 23 : 28, x = right ? X - 30 - i * step : X + 112 + i * step;
+    if (n < 500 && S.t % 30 < 10) return;
+    plate(g, x, 3, 25, 24, 0.5); g.drawImage(S.art.icons[DISH_OF[k]], x + 2, 3); drawText(g, `${Math.ceil(n / HOUR)}H`, x + 26, 17, { align: 'right', style: 'gold' });
+  });
 }
 /** Everything that belongs to one player, in a view of their own. */
 export function drawHud(g, S, p) {
@@ -57,8 +87,9 @@ export function drawHud(g, S, p) {
   if (p.ui) return;
   plate(g, X, 3, 108, 24, 0.5);
   for (let i = 0; i < 5; i++) g.drawImage(i < p.hearts ? props.heart : props.heartEmpty, X + 5 + i * 20, 5 - (p.hearts === 1 && !i && S.t % 40 < 8 ? 1 : 0));
+  effects(g, S, p, X, right);
   if (p.box || p.plot) return;
-  const G = p.script || p.asleep || p.line ? null : goal(S, p);
+  const G = p.script || p.asleep || p.line || p.tame ? null : goal(S, p);
   if (G) { const L = wrap(G, S.team.length > 1 ? 20 : 40), W = Math.max(...L.map((l) => l.length)) * 8 + 24, gx = right ? w - W - 3 : 3; plate(g, gx, 30, W, L.length * 12 + 6, 0.5); g.fillStyle = '#ffd048'; g.fillRect(gx + 6, 35, 6, 6); g.fillStyle = '#fff8d0'; g.fillRect(gx + 7, 36, 2, 2); L.forEach((l, i) => drawText(g, l, gx + 17, 34 + i * 12, { align: 'left', style: 'white' })); }
   // The bar
   const b = barAt(w), q = p.held;
@@ -71,7 +102,7 @@ export function drawHud(g, S, p) {
   for (let i = 0; i < ROWS; i++) { g.fillStyle = '#140c1e'; g.fillRect(b.x - 14, b.y + 1 + i * 8, 7, 7); g.fillStyle = i === p.row ? '#ffd048' : '#6c64a0'; g.fillRect(b.x - 13, b.y + 2 + i * 8, 5, 5); }
   if (q && p.show) { const s = tr(nameOf(q.id, p.look)), W = s.length * 8 + 14; g.globalAlpha = Math.min(1, p.show / 16); plate(g, w / 2 - W / 2, b.y - 22, W, 16, 0.66); drawText(g, s, w / 2, b.y - 18, { style: 'gold' }); g.globalAlpha = 1; }
   p.got.forEach((q2, i) => { const y = b.y - 24 - i * 20, a = Math.min(1, (100 - q2.t) / 16); g.globalAlpha = a; plate(g, 4, y, 52, 18, 0.6); g.drawImage(S.art.icons[q2.id], 5, y - 1); g.globalAlpha = a; drawText(g, `+${q2.n}`, 28, y + 5, { align: 'left', style: 'white' }); g.globalAlpha = 1; });
-  if (S.team.length > 1 && S.t % 900 < 160) drawText(g, p.seat ? '2P' : '1P', right ? w - 124 : 122, 11, { style: p.seat ? 'gold' : 'red' });
+  if (S.team.length > 1 && S.t % 900 < 160 && !Object.values(p.fx).some((n) => n > 0)) drawText(g, p.seat ? '2P' : '1P', right ? w - 124 : 122, 11, { style: p.seat ? 'gold' : 'red' });
   if (touch && !p.seat) thumbs(g, S, p);
 }
 export function drawHint(g, S, p) {
@@ -89,8 +120,14 @@ function thumbs(g, S, p) {
   for (const [b, c, on] of [[JUMP_PAD, '#38c858', input.touch.jump.size], [SABER_PAD, '#3890ff', p.act || input.touch.tool.size]]) { ring(b.x, b.y, b.r, on ? 0.6 : 0.4, c); ring(b.x, b.y, b.r - 4, 0.16); }
   // Green: a hand's worth of things. Blue: whatever is selected.
   g.globalAlpha = 0.9; g.fillStyle = '#ffffff'; for (let i = 0; i < 9; i++) g.fillRect(JUMP_PAD.x - i, JUMP_PAD.y - 10 + i, i * 2 + 1, 1); g.fillRect(JUMP_PAD.x - 3, JUMP_PAD.y - 1, 7, 11); g.globalAlpha = 1;
+  if (p.tame?.key) { const b = p.tame.key === 'green' ? JUMP_PAD : SABER_PAD, k = p.tame.t % 24; g.globalAlpha = 1 - k / 24; g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(b.x, b.y, b.r + k * 0.6, 0, 7); g.stroke(); g.globalAlpha = g.lineWidth = 1; } // this one!
   if (p.held) drawItem(g, S, p.held.id, SABER_PAD.x - 10, SABER_PAD.y - 10, p);
   if (input.choosy) swapButton(g);
+  if (input.belled) { // red: whistle, or get off
+    const { x, y, r } = BELL_PAD; ring(x, y, r, 0.45, '#e83848'); ring(x, y, r - 4, 0.16);
+    g.globalAlpha = 0.95; g.fillStyle = '#ffffff'; if (p.ride) { for (let i = 0; i < 7; i++) g.fillRect(x - i, y + 7 - i, i * 2 + 1, 1); g.fillRect(x - 2, y - 8, 5, 9); } else { for (const s of [-1, 1]) { g.fillRect(x + s * 4 - 1, y - 6, 3, 9); g.fillRect(x + s * 9 - 1, y - 8, 3, 7); g.fillRect(x + (s > 0 ? 4 : -10), y - 2, 7, 3); } g.fillRect(x - 5, y + 2, 11, 7); g.fillStyle = '#e83848'; g.fillRect(x - 1, y + 6, 3, 3); }
+    g.globalAlpha = 1;
+  }
   g.globalAlpha = 0.9; g.fillStyle = '#ffffff'; g.fillRect(PAUSE_PAD.x - 8, PAUSE_PAD.y - 7, 17, 15); g.fillStyle = '#7c4c30'; g.fillRect(PAUSE_PAD.x - 7, PAUSE_PAD.y - 6, 15, 13); g.fillStyle = '#ffd048'; g.fillRect(PAUSE_PAD.x - 2, PAUSE_PAD.y - 2, 5, 5); g.globalAlpha = 1;
 }
 export function drawShout(g, S) {

@@ -244,6 +244,7 @@ export const STINGS = {
   princess: () => sting(150, [['G4:1 C5:1 E5:1 G5:3 E5:1 G5:1 | C6:8', 'flute', 1.2], ['C5:2 E5:2 G5:2 E5:2 | E5:8', 'bell', 0.9], ['C4:4 F4:4 | G4:8', 'strings', 0.9], ['E4:4 A4:4 | C5:8', 'choir', 0.8], ['C3:4 F3:4 | C3:8', 'timpani', 0.7]]),
   lullaby: () => sting(84, [['G4:3 A4:1 G4:2 E4:6 | G5:4 E5:4 C5:8', 'bell', 0.8, 12], ['C4:6 G3:6 | C4:14', 'strings', 0.7], ['E4:6 E4:6 | E4:14', 'choir', 0.5]]),
   catch: () => sting(168, [['G4:1 C5:1 E5:1 G5:2 E5:1 G5:5', 'bell', 1], ['C5:1 E5:1 G5:1 C6:2 G5:1 C6:5', 'flute', 0.8], ['C4:3 G3:3 C4:5', 'timpani', 0.5]]),
+  tamed: () => sting(172, [['G4:1 C5:1 E5:1 G5:2 E5:1 G5:1 C6:3 | B5:1 A5:1 B5:1 C6:1 E6:7', 'bell', 1], ['E4:4 E4:3 G4:3 | A4:2 B4:2 C5:7', 'brass', 0.8], ['C3:3 G3:4 C3:3 | F3:2 G3:2 C3:7', 'timpani', 0.6], ['C5:5 E5:5 | F5:2 G5:2 G5:7', 'strings', 0.7]]),
   morning: () => sting(150, [['G4:1 C5:1 E5:1 G5:3 E5:2 | A5:3 G5:1 C6:8', 'flute', 1], ['C4:4 E4:4 | F4:4 G4:8', 'strings', 0.6], ['C5:2 E5:2 G5:2 C6:2 | A5:4 G5:8', 'bell', 0.6]]),
   win: () => sting(170, [['C5:1 C5:1 C5:1 F5:3 E5:1 F5:1 G5:8', 'brass', 1], ['F5:3 A5:3 C6:2 E6:8', 'bell', 0.8], ['A4:3 C5:5 C5:8', 'strings', 0.8]]),
 };

@@ -3,6 +3,8 @@ import { drawText } from '../core/font.js';
 import { tr } from '../core/lang.js';
 import { ITEMS, COLS, ROWS, FULL, drawItem, nameOf, stow } from './items.js';
 import { FISH } from './fishing.js';
+import { DEER } from '../art/reindeer.js';
+import { NAME_LENGTH, suggest } from './reindeer.js';
 
 const CELL = 26, WIDE = COLS * CELL;
 /** Red and white frame, like everything else in this town. */
@@ -38,7 +40,8 @@ function under(p, w, px, py) {
   return null;
 }
 /** Returns 'close' or 'quit' when it is time to go. */
-export function panel(S, p, c, pointer) {
+export function panel(S, p, c, pointer, typed = []) {
+  if (p.ui.naming) return naming(S, p, c, pointer, typed);
   if (p.ui.album) return ++p.ui.t > 12 && (c.ok || c.x || c.no || c.menu || pointer?.tapped) ? 'close' : null;
   const { ui } = p, { cur } = ui, w = p.view.w, z = zones(ui), before = `${cur.zone}${cur.i}`;
   ui.t++;
@@ -80,12 +83,51 @@ function drawAlbum(g, S, p) {
   drawText(g, `${tr('THE FISH OF CHRISTMAS TOWN')} ${n}/${ids.length}`, w / 2, y + 10, { style: 'red' });
   ids.forEach((id, i) => {
     const X = x + 12 + (i % col) * 202, Y = y + 30 + Math.floor(i / col) * high, k = S.fish[id];
-    g.fillStyle = '#b8dcf4'; g.fillRect(X, Y, 20 + 4, 20); g.fillStyle = '#d8eefc'; g.fillRect(X, Y + 12, 24, 8); g.drawImage(k ? S.art.icons[id] : S.art.shadow[id], X + 2, Y);
-    if (narrow) { drawText(g, k ? tr(ITEMS[id].name) : '? ? ?', X + 30, Y + 6, { align: 'left', style: 'ink' }); drawText(g, k ? String(ITEMS[id].price) : tr(WHERE(id)), x + W - 10, Y + 6, { align: 'right', style: k ? 'red' : 'ink' }); } else { drawText(g, k ? tr(ITEMS[id].name) : '? ? ?', X + 30, Y + 1, { align: 'left', style: 'ink' }); drawText(g, k ? `${ITEMS[id].price} ${tr('COINS')} - ${tr('CAUGHT')}: ${k}` : tr(WHERE(id)), X + 30, Y + 13, { align: 'left', style: k ? 'red' : 'ink' }); }
+    g.fillStyle = '#b8dcf4'; g.fillRect(X, Y, 20 + 4, 20); g.fillStyle = '#d8eefc'; g.fillRect(X, Y + 12, 24, 8); g.drawImage(k ? S.art.icons[id] : S.art.shadow[id], X + 2, Y); if (k > 1 && !narrow) drawText(g, String(k), X + 25, Y + 13, { align: 'right', style: 'white' });
+    if (narrow) { drawText(g, k ? tr(ITEMS[id].name) : '? ? ?', X + 30, Y + 6, { align: 'left', style: 'ink' }); drawText(g, k ? `${S.sizes[id] ? `${S.sizes[id]} CM` : k}` : tr(WHERE(id)), x + W - 10, Y + 6, { align: 'right', style: k ? 'red' : 'ink' }); } else { drawText(g, k ? tr(ITEMS[id].name) : '? ? ?', X + 30, Y + 1, { align: 'left', style: 'ink' }); drawText(g, k ? `${ITEMS[id].price} ${tr('COINS')} - ${S.sizes[id] ? `${tr('BEST')}: ${S.sizes[id]} CM` : `${tr('CAUGHT')}: ${k}`}` : tr(WHERE(id)), X + 30, Y + 13, { align: 'left', style: k ? 'red' : 'ink' }); }
   });
 }
 const WHERE = (id) => (FISH[id].night ? 'IN THE EVENING' : FISH[id].sea ? 'IN THE SEA' : FISH[id].both ? 'EVERYWHERE' : 'IN THE RIVER');
+// --- A name, letter by letter ----------------------------------------------------------------------------------------
+const KEYS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '-', ' ', 'ERASE', 'ANOTHER', 'READY'], ACROSS = 9, DONE = KEYS.length;
+/** Where every key is: three rows of nine letters, a short one, and the long ones underneath. Number DONE - 1 finishes. */
+const keyAt = (w) => { const big = w > 400, s = big ? 28 : 26, x0 = Math.round(w / 2 - (ACROSS * s) / 2), y0 = 178; return KEYS.map((k, i) => (i < 27 ? [x0 + (i % ACROSS) * s, y0 + Math.floor(i / ACROSS) * 24, s - 3, 21] : i === 27 ? [x0, y0 + 74, 60, 21] : i === 28 ? [x0 + 66, y0 + 74, ACROSS * s - 69, 21] : i === 29 ? [x0, y0 + 100, Math.round(ACROSS * s * 0.52), 24] : [x0 + Math.round(ACROSS * s * 0.52) + 6, y0 + 100, ACROSS * s - Math.round(ACROSS * s * 0.52) - 9, 24])); };
+const LETTER = /^[A-ZÀÂÇÉÈÊËÎÏÔÙÛ-]$/;
+function naming(S, p, c, pointer, typed) {
+  const { ui } = p, w = p.view.w, at = keyAt(w), was = ui.cur;
+  ui.t++;
+  const add = (ch) => { if (ui.str.length < NAME_LENGTH && (ch !== ' ' || ui.str.length)) { ui.str += ch; S.sound('pop'); } else S.sound('deny'); }, erase = () => { if (ui.str) { ui.str = ui.str.slice(0, -1); S.sound('move'); } else S.sound('deny'); };
+  for (const k of typed) { ui.fresh ??= (ui.str = '', true); if (k === 'BACKSPACE') { if (ui.str) erase(); } else if (LETTER.test(k)) add(k); }
+  const x = pointer ? pointer.x - p.view.x : -1, on = pointer ? at.findIndex(([a, b, m, n]) => x >= a && x < a + m && pointer.y >= b && pointer.y < b + n) : -1;
+  if (on >= 0 && (pointer.moved || pointer.tapped)) ui.cur = on;
+  if (c.dx || c.dy) { // to the nearest key that way
+    const [a, b, m, n] = at[ui.cur], X = a + m / 2, Y = b + n / 2; let best = -1, d0 = Infinity;
+    at.forEach(([i, j, k, l], q) => { const u = i + k / 2 - X, v = j + l / 2 - Y, fwd = c.dx ? u * c.dx : v * c.dy, side = Math.abs(c.dx ? v : c.dy && k > 40 ? Math.max(0, Math.abs(u) - k / 2) : u); if (fwd > 8 && (!c.dx || side < 12)) { const d = fwd + side * 2; if (d < d0) { d0 = d; best = q; } } });
+    if (best < 0 && c.dx) best = at.reduce((o, [i, j], q) => (Math.abs(j - b) < 4 && (o < 0 || (c.dx > 0 ? i < at[o][0] : i > at[o][0])) ? q : o), -1);
+    if (best >= 0) ui.cur = best;
+  }
+  if (ui.cur !== was) S.sound('move');
+  if (ui.t < 8) return null;
+  if (c.no) { erase(); return null; }
+  const go = c.ok || (pointer?.tapped && on >= 0), k = KEYS[ui.cur];
+  if (c.menu || (go && k === 'READY')) { const s = ui.str.trim(); if (!s) { ui.str = suggest(S); S.sound('deny'); return null; } ui.d.name = s; S.sound('confirm'); return 'close'; }
+  if (!go) return null;
+  if (k === 'ERASE') erase(); else if (k === 'ANOTHER') { ui.str = suggest(S, ui.str); S.sound('star'); } else add(k);
+  return null;
+}
+function drawNaming(g, S, p) {
+  const { ui } = p, w = p.view.w, big = w > 400, at = keyAt(w), W = big ? 292 : 268, x = Math.round((w - W) / 2), y = 60, t = S.t;
+  g.fillStyle = 'rgba(8,4,26,0.5)'; g.fillRect(0, 0, w, 360); frame(g, x, y, W, 250, '#fff6e4');
+  drawText(g, tr('WHAT IS ITS NAME?'), w / 2, y + 9, { style: 'red' });
+  g.fillStyle = '#b8dcf4'; g.fillRect(x + 12, y + 26, 70, 76); g.fillStyle = '#eef6fe'; g.fillRect(x + 12, y + 80, 70, 22);
+  const set = S.art.deer[ui.d.coat][ui.d.owner ? 'blue' : 'red']; g.drawImage(t % 170 < 8 ? set.d.blink : set.d.stand, x + 47 - DEER.cx, y + 97 - DEER.foot);
+  // One square per letter
+  const n = NAME_LENGTH, s = 17, X = x + 92, Y = y + 54; for (let i = 0; i < n; i++) { g.fillStyle = '#c89048'; g.fillRect(X + i * s, Y + 16, s - 3, 2); const ch = ui.str[i]; if (ch) drawText(g, ch, X + i * s + 8, Y + 2, { style: 'ink' }); else if (i === ui.str.length && t % 40 < 24) { g.fillStyle = '#d83048'; g.fillRect(X + i * s + 3, Y + 1, 2, 12); } }
+  KEYS.forEach((k, i) => { const [a, b, m, h] = at[i], hot = i === ui.cur; g.fillStyle = '#d8b880'; g.fillRect(a, b + 1, m, h); g.fillStyle = hot ? '#d83048' : '#c89048'; g.fillRect(a, b, m, h); g.fillStyle = hot ? '#ffe0a8' : i === DONE - 1 ? '#c8f0b0' : '#ffeccc'; g.fillRect(a + (hot ? 2 : 1), b + (hot ? 2 : 1), m - (hot ? 4 : 2), h - (hot ? 4 : 2)); drawText(g, k === ' ' ? tr('BLANK') : k.length > 1 ? tr(k) : k, a + m / 2 + 1, b + Math.round(h / 2) - 4, { style: hot ? 'red' : 'ink' }); });
+  drawText(g, tr(S.how('name', p)), w / 2, y + 258, { style: 'white' });
+}
 export function drawPanel(g, S, p) {
+  if (p.ui.naming) { drawNaming(g, S, p); return; }
   if (p.ui.album) { drawAlbum(g, S, p); return; }
   const { ui } = p, w = p.view.w, L = layout(p, w), top = ui.box ? 58 : 82, bottom = ui.box ? 310 : 282;
   g.fillStyle = 'rgba(8,4,26,0.55)'; g.fillRect(0, 0, w, 360);

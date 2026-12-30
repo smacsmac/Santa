@@ -101,21 +101,24 @@ const HEAD = {
   },
 };
 
-/** One picture. pose: { step: -1, 0 or 1, arms: 'rest' | 'up' | 'use' | 'cheer', face, air } */
-function person(kind, dir, { step = 0, arms = 'rest', face = 'open', air = false } = {}) {
+/** One picture. pose: { step: -1, 0 or 1, arms: 'rest' | 'up' | 'use' | 'cheer', face, air, ride } */
+function person(kind, dir, { step = 0, arms = 'rest', face = 'open', air = false, ride = false } = {}) {
   const d = stand(), w = WEAR[kind], b = step ? -1 : 0, side = dir === 's', y = -25 + b, sway = step * 1.2 + (air ? 2 : 0);
   const pack = (x, k = 1) => { d.limb([x, -20 + b], [x, -10 + b], 2.7 * k, w.body, { bias: 0.02 }); d.form([[x - 3, -19.6 + b, 1], [x - 2, -23.4 + b], [x, -25.4 + b], [x + 2, -23.4 + b], [x + 3, -19.6 + b, 1]], w.tip, { R: 3 }); d.dot(x, -7 + b, 4, 3, 0x3c4868); d.dot(x, -7.6 + b, 4, 1, 0x94a8c4); };
   const hand = (x, v) => d.blob(x, v, 2.1, 2.1, w.glove);
   // Legs
   const foot = (x, v, far) => { if (!w.gown) d.limb([x * 0.85, -10 + b], [x, v - 1.6], 2.3, w.leg, { bias: far ? -0.16 : -0.04 }); d.blob(x + (side ? 0.9 : 0), v, side ? 3.2 : 2.7, 2.1, w.boot, { bias: far ? -0.14 : 0.02 }); };
-  if (side) { const k = air ? -3 : step * 4; foot(-k + (air ? -1 : -0.4), air ? -3 : -2 - (step > 0 ? 1 : 0), true); }
+  if (side && !ride) { const k = air ? -3 : step * 4; foot(-k + (air ? -1 : -0.4), air ? -3 : -2 - (step > 0 ? 1 : 0), true); }
   if (side) pack(-7.4);
   // The far arm of someone seen from the side
   if (side && arms === 'rest') d.limb([1.6, -16 + b], [3.4 - step * 3, -11 + b], 1.9, w.sleeve, { bias: -0.14 });
-  if (side) { const k = air ? -3 : step * 4; foot(k + (air ? -3 : 0.6), air ? -2.4 : -2 - (step < 0 ? 1 : 0)); } else { foot(-3.6, -2 - (step > 0 ? 2 : 0) + (air ? 1 : 0)); foot(3.6, -2 - (step < 0 ? 2 : 0) + (air ? 1 : 0)); }
+  // In the saddle: knees forward, or one boot on either side
+  if (ride) { if (side) { d.limb([-0.6, -8], [4.6, -4.4], 2.6, w.gown ? w.coat : w.leg, { bias: -0.02 }); d.limb([4.6, -4.4], [3.4, 0.6], 2.2, w.gown ? PEACH : w.leg); d.blob(5, 1.6, 3.2, 2.1, w.boot); } else for (const s of [-1, 1]) { d.limb([s * 5, -8.6], [s * 10, -4.6], 2.6, w.gown ? w.coat : w.leg); d.blob(s * 11, -1.4, 2.6, 2.6, w.boot); } } else if (side) { const k = air ? -3 : step * 4; foot(k + (air ? -3 : 0.6), air ? -2.4 : -2 - (step < 0 ? 1 : 0)); } else { foot(-3.6, -2 - (step > 0 ? 2 : 0) + (air ? 1 : 0)); foot(3.6, -2 - (step < 0 ? 2 : 0) + (air ? 1 : 0)); }
   if (dir === 'd') for (const x of [-7.4, 7.4]) pack(x, 0.85);
   // Coat, tunic or gown
-  if (w.gown) {
+  if (w.gown && ride) {
+    d.form(side ? [[-3.6, -18], [3.4, -18], [5, -10], [3.4, -6], [-5.4, -6], [-5, -10]] : [[-4.6, -18], [4.6, -18], [7.4, -10], [8.6, -6], [0, -5], [-8.6, -6], [-7.4, -10]], w.coat, { R: 6 }); d.band(side ? [[-3.6, -12], [4, -12]] : [[-5, -12], [5, -12]], 1, GOLD);
+  } else if (w.gown) {
     d.form(side ? [[-3.6, -18 + b], [3.4, -18 + b], [5.4, -10 + b], [7.4, -4], [1, -2.8], [-6.6, -4], [-5, -10 + b]] : [[-4.6, -18 + b], [4.6, -18 + b], [6.6, -10 + b], [9, -4], [0, -2.6], [-9, -4], [-6.6, -10 + b]], w.coat, { R: 7 });
     d.band(side ? [[-6.6, -4], [1, -2.8], [7.4, -4]] : [[-8.8, -4], [0, -2.8], [8.8, -4]], 1.3, ROSE); d.band(side ? [[-3.6, -12 + b], [4, -12 + b]] : [[-5, -12 + b], [5, -12 + b]], 1, GOLD);
   } else {
@@ -145,7 +148,7 @@ function person(kind, dir, { step = 0, arms = 'rest', face = 'open', air = false
 }
 
 /** All the pictures of one hero: set.d.walk[i], set.s.use, ... */
-const POSES = { stand: {}, a: { step: 1 }, b: { step: -1 }, up: { arms: 'up' }, use: { arms: 'use' }, fly: { air: true } };
+const POSES = { stand: {}, a: { step: 1 }, b: { step: -1 }, up: { arms: 'up' }, use: { arms: 'use' }, fly: { air: true }, ride: { ride: true, arms: 'use' } };
 function album(kind) {
   const set = {};
   for (const dir of ['d', 'u', 's']) {

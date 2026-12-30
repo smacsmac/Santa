@@ -6,6 +6,7 @@
 import { rng, noise } from '../core/pix.js';
 import { T, ROOM } from '../art/town.js';
 import { SHOP, INN } from '../art/river.js';
+import { BARN } from '../art/reindeer.js';
 
 export { T };
 export const SNOW = 0, EARTH = 1, SOIL = 2, PATH = 3, SAND = 4, SEA = 5, ICE = 6, BANK = 7, WOOD = 8, VOID = 9, WATER = 10, DECK = 11;
@@ -27,17 +28,18 @@ export const KINDS = {
   log: { hp: 2, tools: ['axe', 'saber'], gives: ['wood', 2, 3], solid: true, hit: 'chop' },
   drift: { hp: 1, tools: ['axe', 'saber'], gives: ['wood', 1, 2], solid: true, hit: 'chop' },
   shell: { gives: ['shell', 1, 1], loose: true }, urchin: { hp: 1, tools: ['saber', 'shovel', 'pick', 'axe', 'hoe'], hurts: true, hit: 'pop' },
-  crop: {}, igloo: { w: 3, d: 3, solid: true, high: true, door: 1 }, palm: { solid: true, high: true }, lamp: { solid: true }, sign: { solid: true, use: true }, barrier: { w: 3, solid: true, wall: true, use: true },
+  crop: {}, igloo: { w: 3, d: 3, solid: true, high: true, door: 1 }, palm: { solid: true, high: true }, lamp: { hp: 2, tools: ['axe', 'pick'], gives: ['wood', 3, 3], solid: true, hit: 'chop' }, sign: { solid: true, use: true }, barrier: { w: 3, solid: true, wall: true, use: true },
   crate: { solid: true }, tent: { w: 3, solid: true, use: true, high: true }, fire: { solid: true }, sack: { solid: true, use: true }, boat: { w: 7, d: 2, solid: true, use: true },
   nougat: { d: 2, solid: true, use: true }, camper: { solid: true, use: true }, chest: { solid: true, use: true }, bed: { w: 2, d: 2, solid: true, use: true }, stove: { solid: true, use: true }, tree: { solid: true, use: true },
   shop: { w: 7, d: 3, solid: true, high: true, door: 3 }, inn: { w: 9, d: 4, solid: true, high: true, door: 4 }, bridge: { w: 9, d: 3 }, railing: { w: 9 }, pier: { w: 4, d: 2 },
-  barrel: { solid: true }, bench: { w: 2, solid: true }, board: { solid: true, use: true }, snowman: { solid: true, use: true }, table: { w: 2, solid: true }, guest: { solid: true, use: true }, walrus: { solid: true, use: true }, cook: { solid: true, use: true },
+  barrel: { solid: true }, bench: { w: 2, hp: 2, tools: ['axe'], gives: ['wood', 6, 6], solid: true, hit: 'chop' }, board: { solid: true, use: true }, snowman: { hp: 1, tools: ['shovel', 'axe', 'pick'], gives: ['snow', 6, 8], solid: true, use: true, hit: 'puff' }, table: { w: 2, solid: true }, guest: { solid: true, use: true }, walrus: { solid: true, use: true }, cook: { solid: true, use: true },
   desk: { w: 6, solid: true, wall: true, use: true }, counter: { w: 7, solid: true, wall: true, use: true }, oven: { w: 3, solid: true, wall: true, use: true }, tank: { w: 6, solid: true, wall: true, use: true },
+  hitch: { solid: true, use: true }, stable: { w: 6, d: 4, solid: true, high: true, door: [2, 3] }, bale: { w: 2, solid: true, use: true }, trough: { w: 2, solid: true, use: true },
 };
 export const BARE = new Set(['fir', 'stone', 'bush', 'log', 'drift']); // may be cleared away to make room for a house
 
 export class Region {
-  constructor(name, w, h) { Object.assign(this, { name, w, h, ground: new Uint8Array(w * h), cells: new Map(), things: [], fixed: [], drops: [], bits: [], falls: [], balls: [], prints: [], exits: [], picture: null, inside: false }); }
+  constructor(name, w, h) { Object.assign(this, { name, w, h, ground: new Uint8Array(w * h), cells: new Map(), things: [], fixed: [], drops: [], bits: [], falls: [], balls: [], prints: [], hearts: [], exits: [], picture: null, inside: false }); }
   at(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? VOID : this.ground[y * this.w + x]; }
   thing(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? undefined : this.cells.get(y * this.w + x); }
   set(x, y, g) { if (this.at(x, y) !== VOID) { this.ground[y * this.w + x] = g; this.touch(x, y); } }
@@ -77,7 +79,7 @@ export class Region {
     this.pen = this.picture.getContext('2d');
     for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) this.tile(x, y);
   }
-  forget() { this.picture = this.pen = null; this.drops.length = this.bits.length = this.falls.length = this.balls.length = this.prints.length = 0; }
+  forget() { this.picture = this.pen = null; this.drops.length = this.bits.length = this.falls.length = this.balls.length = this.prints.length = this.hearts.length = 0; }
   touch(x, y) { if (this.pen) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (this.at(x + i, y + j) !== VOID) this.tile(x + i, y + j); }
   tile(x, y) { this.square(x, y); if (this.banks) this.bankside(x, y); }
   /** Where a stream runs, the ground is cut away along a smooth line, one row of pixels at a time. */
@@ -97,7 +99,7 @@ export class Region {
   square(x, y) {
     const { art, pen: g } = this, k = this.banks && (wet(this.at(x, y)) || this.at(x, y) === ICE) ? SNOW : this.at(x, y), X = x * T, Y = y * T, h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 4;
     g.clearRect(X, Y, T, T);
-    if (k === SEA) { this.lap(g, x, y, k, h); return; }
+    if (k === SEA || k === DECK) { this.lap(g, x, y, k, h); return; }
     const set = art.land[NAME[k]], extra = art.specks[NAME[k]];
     g.drawImage(set.length > 15 ? set[(x % 4) + (y % 4) * 4] : set[h % set.length], X, Y);
     if (extra && k !== BANK && h % 6 === 0) g.drawImage(extra[(h >> 4) % extra.length], X, Y);
@@ -127,16 +129,17 @@ export class Region {
   unpack(d) {
     for (let i = 0; i < this.ground.length; i++) this.ground[i] = (d.g.charCodeAt(i) || 48) - 48;
     for (const t of this.things.filter((q) => !q.fixed)) this.drop(t);
-    for (const [kind, x, y, hp, v, stage, seat] of d.t) if (KINDS[kind]) this.put(kind, x, y, { hp, v, stage, seat });
+    for (const [kind, x, y, hp, v, stage, seat] of d.t) if (KINDS[kind] && !this.thing(x, y)?.fixed) this.put(kind, x, y, { hp, v, stage, seat });
+    this.mend?.(); // what has been added to this place since
   }
 }
 
 /** An empty room with its way out at the bottom, `door` tiles wide. */
-function hall(name, { w, h }, door) {
+function hall(name, { w, h }, door, to = 'river') {
   const R = new Region(name, w, h), x = (w - door) / 2;
   R.inside = R.hall = true; R.ground.fill(VOID);
   for (let i = 0; i < door; i++) R.ground[(h - 1) * w + x + i] = WOOD;
-  R.exits.push({ side: 's', from: x, size: door, to: 'river', door: name });
+  R.exits.push({ side: 's', from: x, size: door, to, door: name });
   return R;
 }
 const wobble = (x, s) => Math.round(1.6 * Math.sin(x * 0.31 + s) + 1.1 * Math.sin(x * 0.83 + s * 2));
@@ -155,9 +158,11 @@ function gate(R, side, from, size, to, back) {
 }
 const road = (R, pts) => { for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2); for (let k = 0; k <= n; k++) { const x = Math.round(x0 + ((x1 - x0) * k) / n), y = Math.round(y0 + ((y1 - y0) * k) / n); for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (R.at(x + a, y + b) !== BANK) R.ground[(y + b) * R.w + x + a] = PATH; } } };
 
-export const SPOT = { nougat: [13, 25], sack: [16, 25], farmGate: 27, beachGate: 20, fire: [20, 14], tent: [21, 11], boat: [6, 19], riverRoad: 42, farmRoad: 20, shop: [8, 17], inn: [36, 23], bridge: [21, 28] };
+export const SPOT = { nougat: [13, 25], sack: [16, 25], farmGate: 27, beachGate: 20, fire: [20, 14], tent: [21, 11], boat: [6, 19], riverRoad: 42, farmRoad: 20, shop: [8, 17], inn: [36, 23], bridge: [21, 28], pier: [7, 30] };
+/** Where the reindeer live: a hollow of grass south of the restaurant. */
+export const MEADOW = { x: 43, y: 36.5, rx: 7, ry: 5 };
 /** Where the feet are after going in, and after coming out again. */
-export const HALLS = { shop: { in: [7.5, 9.7], out: [SPOT.shop[0] + 3.5, SPOT.shop[1] + 3] }, inn: { in: [9, 11.7], out: [SPOT.inn[0] + 4.5, SPOT.inn[1] + 4] } };
+export const HALLS = { shop: { in: [7.5, 9.7], out: [SPOT.shop[0] + 3.5, SPOT.shop[1] + 3] }, inn: { in: [9, 11.7], out: [SPOT.inn[0] + 4.5, SPOT.inn[1] + 4] }, stable: { in: [7.5, 9.7] } }; // the stable stands wherever it was built
 const MAKE = {
   /** Four thousand steps of snow, more or less: 64 by 50 tiles. */
   farm(seed) {
@@ -191,7 +196,9 @@ const MAKE = {
     gate(R, 'e', SPOT.beachGate, 3, 'farm', SPOT.farmGate); gate(R, 'n', 16, 3);
     road(R, [[36, 21], [28, 21], [23, 20]]);
     woods(R, r);
-    for (const [k, x, y, o] of [['boat', ...SPOT.boat], ['tent', ...SPOT.tent], ['fire', ...SPOT.fire], ['crate', 25, 12], ['crate', 26, 12], ['sign', 31, 19, { says: 'beach' }], ['lamp', 29, 18], ['lamp', 33, 24]]) R.put(k, x, y, { fixed: true, ...o });
+    const [px, py] = SPOT.pier;
+    R.mend = () => { for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const t = R.thing(px + i, py + j); if (t && !t.fixed) R.drop(t); if (R.at(px + i, py + j) === SEA) R.ground[(py + j) * R.w + px + i] = DECK; } for (const t of [...R.things]) if (t.kind === 'urchin' && Math.hypot(t.x - px - 4, t.y - py) < 5) R.drop(t); };
+    for (const [k, x, y, o] of [['pier', px, py, { flip: true }], ['sign', px + 5, py - 1, { says: 'sea' }], ['barrel', px + 6, py + 1], ['boat', ...SPOT.boat], ['tent', ...SPOT.tent], ['fire', ...SPOT.fire], ['crate', 25, 12], ['crate', 26, 12], ['sign', 31, 19, { says: 'beach' }], ['lamp', 29, 18], ['lamp', 33, 24]]) R.put(k, x, y, { fixed: true, ...o });
     for (const [x, y] of [[15, 8], [19, 27], [15, 33], [22, 36], [17, 38], [24, 6], [13, 28]]) if (!R.solid(x, y)) R.put('palm', x, y, { fixed: true });
     for (let y = 4; y < R.h - 3; y++) for (let x = 1; x < R.w - 3; x++) {
       if (R.thing(x, y) || Math.hypot(x - 20, y - 17) < 7 || Math.hypot(x - 15, y - 22) < 5) continue;
@@ -199,6 +206,7 @@ const MAKE = {
       if (g === SAND) { if (u < 0.02) R.put('drift', x, y); } else if (g === SNOW && x < 31) { if (u < 0.05) R.put('fir', x, y, { v: Math.floor(r() * 3) }); else if (u < 0.075) R.put('stone', x, y, { v: 1 }); else if (u < 0.1) R.put('bush', x, y); }
     }
     for (const [kind, n, wide] of [['urchin', 4, 4], ['shell', 3, 9]]) for (let k = 0, left = n; k < 400 && left; k++) { const y = 4 + Math.floor(r() * (R.h - 8)), x = Math.ceil(shore(y)) + Math.floor(r() * wide); if (R.at(x, y) === SAND && !R.thing(x, y) && Math.hypot(x - 14, y - 21) > 5) { R.put(kind, x, y); left--; } }
+    R.mend();
     return R;
   },
   /** North of the farm: the stream, with a shop on one bank and a restaurant on the other. */
@@ -228,14 +236,17 @@ const MAKE = {
     for (let x = 0; x < 4; x++) for (let y = 0; y < 2; y++) { const i = (20 + y) * R.w + pier + x; R.ground[i] = R.ground[i] === WATER ? DECK : PATH; }
     woods(R, r);
     for (const [k, x, y, o] of [['bridge', bx, by], ['railing', bx, by + 2], ['pier', pier, 20], ['shop', sx, sy], ['inn', ix, iy], ['sign', 18, 39, { says: 'river' }], ['lamp', 23, 38], ['lamp', 18, 27], ['lamp', 30, 27], ['lamp', sx - 1, sy + 4], ['lamp', ix - 1, iy + 4], ['lamp', ix + 9, iy + 4], ['barrel', sx + 5, sy + 3], ['barrel', sx + 6, sy + 3], ['sign', sx + 1, sy + 3, { says: 'shop' }],
-      ['board', ix + 2, iy + 4], ['table', ix + 6, iy + 6], ['table', ix + 9, iy + 7], ['snowman', 32, 23], ['bench', pier - 3, 25], ['bench', 31, 33], ['fir', ix - 2, iy + 3, { v: 3 }], ['fir', sx + 8, sy + 1, { v: 3 }], ['lamp', 14, 9], ['lamp', 42, 9]]) R.put(k, x, y, { fixed: true, ...o });
-    const calm = (x, y) => [[sx + 3, sy + 3, 8, 5], [ix + 4, iy + 5, 9, 6], [24, 29, 9, 4], [pier, 20, 5, 4], [21, 41, 5, 4]].reduce((m, [a, b, p, q]) => Math.max(m, 1 - Math.hypot((x - a) / p, (y - b) / q)), 0);
+      ['board', ix + 2, iy + 4], ['table', ix + 6, iy + 6], ['table', ix + 9, iy + 7], ['snowman', 32, 23], ['bench', pier - 3, 25], ['bench', 31, 33], ['fir', ix - 2, iy + 3, { v: 3 }], ['fir', sx + 8, sy + 1, { v: 3 }], ['lamp', 14, 9], ['lamp', 42, 9], ['sign', 37, 31, { says: 'meadow' }]]) R.put(k, x, y, { fixed: true, ...o });
+    // Grass shows through where the reindeer scratch, and no tree gets old there
+    R.mend = () => { for (let y = 30; y < 43; y++) for (let x = 34; x < 52; x++) { const q = ((x - MEADOW.x) / (MEADOW.rx + 0.8)) ** 2 + ((y - MEADOW.y) / (MEADOW.ry + 0.6)) ** 2, t = R.thing(x, y); if (q > 1) continue; if (t && !t.fixed) R.drop(t); if (R.at(x, y) === SNOW && noise(x / 2.4, y / 2.1, 61) - q * 0.18 > 0.42) R.ground[y * R.w + x] = EARTH; } };
+    const calm = (x, y) => [[sx + 3, sy + 3, 8, 5], [ix + 4, iy + 5, 9, 6], [24, 29, 9, 4], [pier, 20, 5, 4], [21, 41, 5, 4], [MEADOW.x, MEADOW.y, MEADOW.rx + 2, MEADOW.ry + 1.5]].reduce((m, [a, b, p, q]) => Math.max(m, 1 - Math.hypot((x - a) / p, (y - b) / q)), 0);
     for (let y = 3; y < R.h - 2; y++) for (let x = 2; x < R.w - 2; x++) {
       if (R.at(x, y) !== SNOW || R.thing(x, y) || calm(x, y) > 0.2 || [...SIDES, ...CORNERS].some(([i, j]) => [PATH, BANK, WATER, ICE, DECK].includes(R.at(x + i, y + j)))) continue;
       const wood = noise(x / 6, y / 6, 33), u = r();
       if (u < (wood > 0.52 ? 0.24 : 0.05) && !(R.thing(x - 1, y)?.kind === 'fir' && R.thing(x, y - 1)?.kind === 'fir')) R.put('fir', x, y, { v: Math.floor(r() * 3) });
       else if (u > 0.975) R.put('bush', x, y); else if (u > 0.955) R.put('stone', x, y, { v: Math.floor(r() * 2) }); else if (u > 0.94) R.put('log', x, y);
     }
+    R.mend();
     return R;
   },
   shop() {
@@ -250,6 +261,12 @@ const MAKE = {
     for (let y = 4; y < 12; y++) for (let x = 1; x < R.w - 1; x++) if (y > 5 || x < 10) R.ground[y * R.w + x] = WOOD;
     R.panes = [[62, 34], [188, 34]];
     for (const [k, x, y, o] of [['counter', 10, 5], ['cook', 13, 4], ['oven', 5, 3], ['tree', 1, 4], ['board', 9, 4], ['table', 4, 8], ['table', 13, 8], ['guest', 3, 8, { who: 'pip' }], ['guest', 15, 8, { who: 'lili' }]]) R.put(k, x, y, { fixed: true, ...o });
+    return R;
+  },
+  stable() {
+    const R = hall('stable', BARN, 3, 'farm');
+    for (let y = 5; y < BARN.h - 1; y++) for (let x = 1; x < R.w - 1; x++) R.ground[y * R.w + x] = WOOD;
+    for (const [k, x, y] of [['bale', 1, 9], ['bale', 1, 8], ['trough', 12, 8]]) R.put(k, x, y, { fixed: true });
     return R;
   },
   home(seat) {

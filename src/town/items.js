@@ -8,11 +8,33 @@ export const ITEMS = {
   shovel: { name: 'SHOVEL', tool: true }, saber: { name: 'LIGHT SABRE', tool: true }, axe: { name: 'AXE', tool: true }, pick: { name: 'PICKAXE', tool: true }, hoe: { name: 'HOE', tool: true },
   seeds: { name: 'CANDY CANE SEEDS', price: 10 }, cane: { name: 'CANDY CANE', price: 35 }, snow: { name: 'SNOW', price: 1 },
   wood: { name: 'WOOD', price: 2 }, stone: { name: 'STONE', price: 2 }, holly: { name: 'HOLLY', price: 6 }, shell: { name: 'SEASHELL', price: 12 },
-  rod: { name: 'OLD FISHING ROD', tool: true }, rod2: { name: 'GOLDEN FISHING ROD', tool: true }, bait: { name: 'BAIT', price: 2 }, cocoa: { name: 'HOT CHOCOLATE', price: 6, food: true }, pudding: { name: 'GOLDEN PUDDING', price: 16, food: true },
+  rod: { name: 'OLD FISHING ROD', tool: true }, rod3: { name: 'CANDY CANE ROD', tool: true }, rod4: { name: 'ICE ROD', tool: true }, rod2: { name: 'GOLDEN FISHING ROD', tool: true }, bait: { name: 'BAIT', price: 2 },
+  cocoa: { name: 'HOT CHOCOLATE', price: 6 }, pudding: { name: 'GOLDEN PUDDING', price: 16 }, bread: { name: 'GINGERBREAD SHIELD', price: 12 }, soup: { name: 'DRAGON SOUP', price: 14 }, cloud: { name: 'FEATHER MERINGUE', price: 18 },
   flake: { name: 'SNOWFLAKE SOLE', price: 15 }, trout: { name: 'CANDY CANE TROUT', price: 20 }, ginger: { name: 'GINGERBREAD CARP', price: 28 }, bauble: { name: 'BAUBLE FISH', price: 38 }, lantern: { name: 'LANTERN FISH', price: 50 }, star: { name: 'STAR SALMON', price: 70 },
   herring: { name: 'HERRING IN A HAT', price: 16 }, nut: { name: 'NUTCRACKER CRAB', price: 32 }, horse: { name: 'REINDEER SEAHORSE', price: 55 }, gold: { name: 'ROYAL PIKE', price: 250 },
 };
-export const COLS = 10, ROWS = 3, FULL = 99, SEED_COST = 20, BAIT_COST = 5, ROD_COST = 400, COCOA_COST = 15, PUDDING_COST = 40;
+export const COLS = 10, ROWS = 3, FULL = 99, SEED_COST = 20, BAIT_COST = 5, HOUR = 2520; // ticks in one hour of the town
+/**
+ * What a meal does. fx: swift (faster on foot), jet (the jetpack never tires),
+ * guard (nothing hurts), power (every blow counts twice), sly (as quiet as snow).
+ */
+export const MEALS = {
+  cocoa: { fx: 'swift', hearts: 1, hours: 3, cost: 15, says: 'NICE AND WARM! YOU WALK FASTER.', sold: 'CAREFUL, IT IS HOT! ONE MORE HEART, AND WARM FEET THAT WALK FASTER.' },
+  pudding: { fx: 'jet', hearts: 5, hours: 3, cost: 40, says: 'WHAT ENERGY! YOUR JETPACK NEVER GETS TIRED.', sold: 'ALL YOUR HEARTS, AND A JETPACK THAT NEVER GETS TIRED. ENJOY!' },
+  bread: { fx: 'guard', hearts: 1, hours: 4, cost: 30, says: 'HARD AS A SHIELD! NOTHING CAN HURT YOU NOW.', sold: 'BAKED AS HARD AS A SHIELD! FOR FOUR HOURS, NOTHING CAN HURT YOU.' },
+  soup: { fx: 'power', hearts: 1, hours: 4, cost: 35, says: 'STRONG AS A DRAGON! EVERY BLOW COUNTS TWICE.', sold: 'IT TICKLES THE NOSE! FOR FOUR HOURS, EVERY BLOW COUNTS TWICE.' },
+  cloud: { fx: 'sly', hearts: 1, hours: 3, cost: 45, says: 'SHHH! YOU ARE AS QUIET AS SNOW. EVEN REINDEER WILL NOT HEAR YOU.', sold: 'LIGHT AS A FEATHER! WHOEVER EATS IT WALKS AS QUIETLY AS SNOW. PERFECT FOR SHY ANIMALS.' },
+  flake: { fx: 'sly', hearts: 0, hours: 1.5, says: 'SHHH! YOU ARE AS QUIET AS SNOW. EVEN REINDEER WILL NOT HEAR YOU.' },
+};
+export const DISH_OF = { swift: 'cocoa', jet: 'pudding', guard: 'bread', power: 'soup', sly: 'cloud' };
+/** size: more candy cane; pace: how long until a bite; rare: how much it likes rare fish; big: how long they get. */
+export const RODS = {
+  rod: { size: 0, pace: 1, rare: 1, big: 0.55, gift: 0.16 },
+  rod3: { size: 5, pace: 0.8, rare: 0.9, big: 0.8, gift: 0.2, cost: 300, says: 'THE CANDY CANE ROD! FISH BITE SOONER, AND THE CANDY CANE IS LONGER.' },
+  rod4: { size: 9, pace: 0.6, rare: 0.78, big: 1.1, gift: 0.25, cost: 1000, says: 'THE ICE ROD! THE BIG ONES CANNOT RESIST IT.' },
+  rod2: { size: 14, pace: 0.42, rare: 0.64, big: 1.5, gift: 0.34, cost: 3000, says: 'THE GOLDEN ROD! THE BEST ONE ON THE ISLAND. RARE FISH LOVE IT!' },
+};
+export const RANKS = Object.keys(RODS);
 export const nameOf = (id, look) => (id === 'saber' && look && HEROES[look].sword ? 'SWORD' : ITEMS[id].name);
 /** Put n of something into a list of squares; returns what did not fit. */
 export function stow(list, id, n = 1) {
