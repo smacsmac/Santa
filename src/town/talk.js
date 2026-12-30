@@ -7,8 +7,8 @@ import { HEROES, base } from '../stage/heroes.js';
 import { frame, openBox } from './panel.js';
 import { T, SPOT } from './world.js';
 import { ITEMS, MEALS, RODS, RANKS, count, take, stow, room, SEED_COST, BAIT_COST } from './items.js';
-import { PLANS, plotFor, build, spend, lacks, bill, have } from './build.js';
-import { herdOf, homeOf, nameOf as called, suggest, sendHome, mine, BAG } from './reindeer.js';
+import { PLANS, plotFor, build, standing, spend, lacks, bill, have } from './build.js';
+import { herdOf, homeOf, nameOf as called, suggest, sendHome, noseOf, pip, BAG } from './reindeer.js';
 import { FISH, DEAR, SERVINGS, catches, dish, isRod } from './fishing.js';
 
 export const REPAIR = 5000, SNOW_NEEDED = 20;
@@ -18,7 +18,8 @@ const NAMES = { nougat: 'NOUGAT', walrus: 'MOUSTACHE', cook: 'CINNAMON', pip: 'P
  * owner: a player, or the scene. who: a face, or null for signs and thoughts.
  * Returns the answer picked, if there were any. An answer is a line of text, or
  * { s: the text, icon: a little picture of it, price: coins, gain: coins the other
- * way round, bill: { wood: 8 }, note: something to read about it }.
+ * way round, bill: { wood: 8 }, heart: true for half a heart, note: something to
+ * read about it }.
  * pic: a picture instead of a face.
  */
 export function* say(S, owner, who, str, choices = null, pic = null) {
@@ -43,6 +44,7 @@ const textOf = (c) => tr(c.s ?? c), THINGS = ['wood', 'stone', 'holly', 'snow'];
 function cost(g, S, p, c, x, y, on) {
   const bits = c.price ? [[c.price, 'coin', S.money < c.price]] : c.gain ? [[`+${c.gain}`, 'coin', false]] : c.bill ? THINGS.filter((id) => c.bill[id]).map((id) => [c.bill[id], id, have(S, p, id) < c.bill[id]]) : [];
   let w = 0;
+  if (c.heart) { if (x !== null) { pip(g, x - 11, y + 6, 0.5); g.drawImage(text('+', { style: on ? 'red' : 'ink' }), x - 23, y + 3); } return 24; }
   for (const [n, id, short] of bits.reverse()) { const s = String(n); if (x !== null) { g.drawImage(S.art.icons[id], x - w - 17, y + 1, 18, 18); g.globalAlpha *= short ? 0.55 : 1; g.drawImage(text(s, { style: short ? 'red' : on ? 'red' : 'ink' }), x - w - 21 - s.length * 8, y + 3); g.globalAlpha /= short ? 0.55 : 1; } w += s.length * 8 + 26; }
   return w;
 }
@@ -63,6 +65,8 @@ export function drawBox(g, S, b, w) {
   const note = b.since > 100 && b.notes?.[b.i];
   let n = note ? 999 : Math.floor(b.n);
   for (const [i, l] of wrap(note ? tr(note) : b.str, Math.floor((W - left - 12) / 8)).entries()) { const s = l.slice(0, Math.max(0, n)); n -= l.length + 1; if (s) g.drawImage(text(s, { style: 'ink' }), x + left + 1, top + i * 13 - 3); }
+  const pal = S.team.find((q) => q.box === b)?.pal; // how good friends they are, and what is new
+  if (pal) { const n = b.t < 110 && b.t % 20 < 9 ? pal.love : pal.d.love; g.save(); g.translate(x + left + 2, y + H - 18); g.scale(2, 2); for (let i = 0; i < 5; i++) pip(g, i * 10, 0, Math.min(1, n - i)); g.restore(); }
   if (b.n >= b.str.length && !b.choices && b.t % 40 < 26) { g.fillStyle = '#d83048'; for (let i = 0; i < 5; i++) g.fillRect(x + W - 16 + i, y + H - 12 + i, 9 - i * 2, 1); }
   if (b.choices && b.n >= b.str.length) {
     const rich = b.choices.some((c) => c.icon), p = S.team.find((q) => q.box === b) ?? S.team[0], rh = rich ? 22 : 18, gap = rich ? 25 : 0;
@@ -98,7 +102,7 @@ const SIGNS = {
 };
 
 const GUESTS = {
-  pip: ['THE LANTERN FISH ONLY COMES OUT IN THE EVENING. IT IS SHY.', 'THEY SAY A PIKE WITH A CROWN LIVES IN THE RIVER. NOBODY HAS EVER CAUGHT IT!', 'HOT CHOCOLATE, AND OFF I GO TWICE AS FAST!', 'WHOEVER EATS A SNOWFLAKE SOLE GETS AS QUIET AS SNOW. REINDEER HEAR NOTHING!'],
+  pip: ['THE LANTERN FISH ONLY COMES OUT IN THE EVENING. IT IS SHY.', 'HOLD A LANTERN FISH AT NIGHT: NO NEED FOR A LAMP!', 'THEY SAY A PIKE WITH A CROWN LIVES IN THE RIVER. NOBODY HAS EVER CAUGHT IT!', 'HOT CHOCOLATE, AND OFF I GO TWICE AS FAST!', 'WHOEVER EATS A SNOWFLAKE SOLE GETS AS QUIET AS SNOW. REINDEER HEAR NOTHING!'],
   lili: ['WITH GOLDEN PUDDING, A JETPACK NEVER GETS TIRED. I TRIED IT!', 'THE HERRINGS HERE WEAR HATS. LOOK IN THE SEA!', 'SEE A SHADOW IN THE WATER? THROW YOUR LINE RIGHT THERE.', 'I TRIED TO STROKE A REINDEER. IT RAN! WITH A JETPACK I WOULD HAVE CAUGHT IT.'],
 };
 const fill = (str, o) => Object.entries(o).reduce((s, [k, v]) => s.replace(`{${k}}`, v), tr(str));
@@ -201,7 +205,7 @@ export const TALKS = {
       return;
     }
     if (p.quest === 2) { yield* tour(S, p); return; }
-    if (S.told.has('tamed') && !S.told.has('workshop')) { S.told.add('workshop'); yield* N('A REINDEER! HOW WONDERFUL! IT NEEDS A PLACE OF ITS OWN NEXT TO YOUR IGLOO.'); yield* N(fill('A CANDY CANE POST, TO BEGIN WITH: {cost}. LATER, A REAL STABLE!', { cost: bill(PLANS.hitch.cost) })); }
+    if (S.told.has('tamed') && !S.told.has('workshop')) { S.told.add('workshop'); yield* N('A REINDEER! HOW WONDERFUL! IT NEEDS A PLACE OF ITS OWN NEXT TO YOUR IGLOO.'); yield* N(fill('A CANDY CANE POST: {cost}. AND LATER, A STABLE FOR NEW FRIENDS!', { cost: bill(PLANS.hitch.cost) })); }
     const k = yield* N(some(['HELLO, NEIGHBOUR! WHAT CAN I DO FOR YOU?', 'WHAT A BEAUTIFUL DAY FOR BUILDING!', 'BRR, LOVELY WEATHER! HOW IS THE FARM?']), [{ s: 'BUILD SOMETHING', icon: 'igloo' }, { s: 'BUY 5 SEEDS', icon: 'seeds', price: 5 * SEED_COST }, { s: 'BUY 1 SEED', icon: 'seeds', price: SEED_COST }, 'THE BOAT', 'GOODBYE!']);
     if (k === 0) { yield* workshop(S, p, N); return; }
     if (k < 3) {
@@ -237,21 +241,22 @@ function* site(S, p) {
 }
 /** Everything else he can build. Wood and stones may also lie in the chest at home, or in a reindeer's bag. */
 function* workshop(S, p, N) {
-  const list = Object.keys(PLANS).filter((k) => PLANS[k].cost && !(k === 'stable' && S.barn)), i = yield* N('WITH PLEASURE! WHAT SHALL IT BE?', [...list.map((k) => ({ s: PLANS[k].name, icon: k, bill: k === 'hitch' && S.posts[p.own] ? null : PLANS[k].cost })), 'NOTHING TODAY']), key = list[i], plan = PLANS[key];
+  const list = Object.keys(PLANS).filter((k) => PLANS[k].cost), up = (k) => standing(S, p, k), MOVE = { stable: 'MOVE THE STABLE', hitch: 'MOVE YOUR POST' };
+  const i = yield* N('WITH PLEASURE! WHAT SHALL IT BE?', [...list.map((k) => (up(k) ? { s: MOVE[k], icon: k } : { s: PLANS[k].name, icon: k, bill: PLANS[k].cost })), 'NOTHING TODAY']), key = list[i], plan = PLANS[key];
   if (!key) return;
-  const less = lacks(S, p, plan);
+  const moving = !!up(key), less = moving ? [] : lacks(S, p, plan);
+  if (moving) yield* N('MOVE IT? NO TROUBLE AT ALL! WHERE TO?');
   if (less.length) { S.sound('deny'); if (key === 'stable') S.told.add('barnplan'); yield* N(fill('I STILL NEED: {list}. THE AXE IS FOR TREES, THE PICKAXE FOR STONES!', { list: bill(Object.fromEntries(less)) })); return; }
-  if (key === 'hitch' && S.posts[p.own] && (yield* N('SHALL WE MOVE YOUR POST? THAT IS NO TROUBLE.', ['YES, MOVE IT', 'NO, LEAVE IT']))) return;
   p.plot = plotFor(S, p, key);
   while (p.plot && !p.plot.done) yield;
   const { x: X, y: Y, done } = p.plot; p.plot = null;
-  if (done === 'no') { yield* N('NO HURRY! COME BACK WHEN YOU KNOW WHERE.'); return; }
-  if (key !== 'hitch' || !S.posts[p.own]) spend(S, p, plan);
+  if (done === 'no') { yield* N(moving ? 'THEN IT STAYS WHERE IT IS!' : 'NO HURRY! COME BACK WHEN YOU KNOW WHERE.'); return; }
+  if (!moving) { if (lacks(S, p, plan).length) { S.sound('deny'); yield* N('HM, SOME OF IT IS GONE. LET US TRY AGAIN!'); return; } spend(S, p, plan); }
   const t = build(S, p, key, X, Y); p.look2 = [(X + plan.w / 2) * T, (Y + plan.d - 1) * T];
   while (t.grow > 0) yield;
   S.save(); yield* wait(40); p.look2 = null;
-  for (const d of key === 'stable' ? S.herd.filter((q) => q.owner !== null) : key === 'hitch' ? herdOf(S, p) : []) if (d.mode !== 'ride' && d.mode !== 'follow') sendHome(S, p, d);
-  yield* N(plan.done ?? 'DONE! IT LOOKS LOVELY THERE. THE AXE TAKES IT AWAY AGAIN.');
+  if (key === 'hitch') for (const d of herdOf(S, p)) if (d.mode !== 'ride' && d.mode !== 'follow') sendHome(S, p, d);
+  yield* N(moving ? 'THERE! IT LOOKS EVEN BETTER HERE.' : plan.done ?? 'DONE! IT LOOKS LOVELY THERE. THE AXE TAKES IT AWAY AGAIN.');
 }
 
 // --- Reindeer ------------------------------------------------------------------------------------------------------
@@ -265,15 +270,35 @@ export function* christen(S, p, d, first) {
 }
 export const NAME_DONE = 30; // the key that says READY
 const TREATS = ['holly', 'cane'];
+const DAILY = 0.5, MOST = 5; // hearts: half a one for being stroked, half a one for a treat, both once a day
 /** The green button next to a friend. */
 export function* petting(S, p, d) {
-  const N = (str, choices) => say(S, p, null, str, choices), R = S.region(p), treat = TREATS.find((id) => count(p.bag, id) > 0), follow = d.mode === 'follow', opts = [['RIDE', 'ride'], follow ? ['WAIT HERE', 'wait'] : ['FOLLOW ME', 'follow'], ['ITS BAG', 'bag'], ...(treat && d.fed !== S.day ? [['A TREAT', 'treat']] : []), ['ITS NAME', 'name'], ...(d.mode !== 'home' && homeOf(S, d) ? [['GO HOME', 'home']] : []), ['GOODBYE!', 'end']];
-  const love = (n) => { d.love = Math.min(5, d.love + n); for (let i = 0; i < 5; i++) R.hearts.push({ x: d.x + (Math.random() - 0.5) * 26, y: d.y - 40 - Math.random() * 12, t: -i * 5, c: '#ff6888' }); S.sound('heal'); };
+  const N = (str, choices) => say(S, p, null, fill(str, { name: called(d) }), choices), R = S.region(p), hearts = (n, c = '#ff6888') => { for (let i = 0; i < n; i++) R.hearts.push({ x: d.x + (Math.random() - 0.5) * 26, y: d.y - 40 - Math.random() * 12, t: -i * 5, c }); };
+  const love = () => { p.pal.love = d.love; d.love = Math.min(MOST, d.love + DAILY); hearts(6); S.sound('heal'); S.save(); };
+  p.pal = { d, love: d.love }; // its hearts, for everybody to see while they talk
   if (d.mode === 'stay') d.n = 400;
-  if (d.petted !== S.day) { d.petted = S.day; love(1); } else S.sound('snort');
-  const i = yield* N(fill(d.love > 4 ? '{name} LOVES YOU! NOBODY RUNS FASTER.' : some(['{name} NUDGES YOU WITH A WARM NOSE.', '{name} IS HAPPY TO SEE YOU!', '{name} WAGS ITS LITTLE TAIL.']), { name: called(d) }), opts.map((o) => o[0])), what = opts[i][1];
-  if (what === 'ride') S.mount(p, d); else if (what === 'follow') { d.mode = 'follow'; p.trail.length = 0; S.sound('bells'); } else if (what === 'wait') { d.mode = 'stay'; d.n = 300; S.sound('snort'); } else if (what === 'home') sendHome(S, p, d); else if (what === 'name') yield* christen(S, p, d); else if (what === 'bag') { d.bag ??= Array(BAG).fill(null); p.ui = openBox(p, d.bag, fill('BAG OF {name}', { name: called(d) })); while (p.ui) yield; } else if (what === 'treat') { take(p.bag, treat); d.fed = S.day; love(1); S.sound('candy'); yield* N(fill('CRUNCH, CRUNCH! {name} IS DELIGHTED.', { name: called(d) })); }
-  S.save();
+  S.sound('snort');
+  let str = d.love >= MOST ? '{name} LOVES YOU! NOBODY RUNS FASTER.' : some(['{name} NUDGES YOU WITH A WARM NOSE.', '{name} IS HAPPY TO SEE YOU!', '{name} WAGS ITS LITTLE TAIL.']);
+  for (;;) {
+    const opts = [['RIDE', 'ride'], d.mode === 'follow' ? ['WAIT HERE', 'wait'] : ['FOLLOW ME', 'follow'], ['STROKE IT', 'stroke', d.petted !== S.day], ['A TREAT', 'treat', d.fed !== S.day], ['ITS BAG', 'bag'], ['ITS NAME', 'name'], ['ITS LOOK', 'look'], ...(d.mode !== 'home' && homeOf(S, d) ? [['GO HOME', 'home']] : []), ['GOODBYE!', 'end']];
+    const i = yield* N(str, opts.map(([s, , heart]) => (heart && d.love < MOST ? { s, heart } : s))), what = opts[i][1];
+    p.pal.love = d.love;
+    if (what === 'stroke') {
+      if (d.petted !== S.day) { d.petted = S.day; love(); str = '{name} CLOSES ITS EYES. THAT FEELS GOOD!'; } else { hearts(2); S.sound('snort'); str = '{name} WOULD LIKE THIS ALL DAY LONG! TOMORROW IT GIVES YOU A HEART AGAIN.'; }
+      continue;
+    }
+    if (what === 'treat') {
+      const have = TREATS.filter((id) => count(p.bag, id) > 0);
+      if (d.fed === S.day) { str = '{name} HAS HAD ITS TREAT FOR TODAY. MORE TOMORROW!'; continue; }
+      if (!have.length) { S.sound('deny'); str = '{name} LOVES HOLLY AND CANDY CANES. BRING IT SOME!'; continue; }
+      const k = have.length > 1 ? yield* N('WHAT WOULD {name} LIKE?', [...have.map((id) => ({ s: ITEMS[id].name, icon: id })), 'NOTHING TODAY']) : 0; if (!have[k]) continue;
+      take(p.bag, have[k]); d.fed = S.day; love(); S.sound('candy'); str = 'CRUNCH, CRUNCH! {name} IS DELIGHTED.'; continue;
+    }
+    if (what === 'ride') S.mount(p, d); else if (what === 'follow') { d.mode = 'follow'; p.trail.length = 0; S.sound('bells'); } else if (what === 'wait') { d.mode = 'stay'; d.n = 300; S.sound('snort'); } else if (what === 'home') sendHome(S, p, d);
+    else if (what === 'name') yield* christen(S, p, d); else if (what === 'look') { p.ui = { looks: true, d, coat: d.coat, nose: noseOf(d), row: 0, t: 0 }; while (p.ui) yield; } else if (what === 'bag') { d.bag ??= Array(BAG).fill(null); p.ui = openBox(p, d.bag, fill('BAG OF {name}', { name: called(d) })); while (p.ui) yield; }
+    break;
+  }
+  p.pal = null; S.save();
 }
 Object.assign(TALKS, {
   /** The post: whoever is nearby comes and stays; whoever is far away comes flying. */

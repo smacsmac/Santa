@@ -10,15 +10,17 @@ import { View, FAR, near, HOR } from '../voyage/view.js';
 import { Sea } from '../voyage/sea.js';
 import { chart, BOSS, SECTIONS } from '../voyage/course.js';
 import { partner, next, owned } from '../stage/heroes.js';
+import { roles, aboard, ashore } from '../voyage/roles.js';
 import { place, over } from '../voyage/items.js';
 import { raider, duck, chaser, galleon, lane2 } from '../voyage/pirates.js';
 import { Gunner } from '../voyage/gunner.js';
 import { Boat, RUSH } from '../voyage/boat.js';
-import { stamp } from '../voyage/stamp.js';
+import { comer, glide } from '../voyage/stamp.js';
 import { TALE } from '../voyage/tale.js';
 import { drawVoyageHud, drawVoyageThumbs, drawTally } from '../voyage/hud.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const GAUZE = 480; // from one sheet of mist to the next
 const BULBS = [[-39, 6, 0xf04048], [-46, -14, 0xf8d040], [-44, -34, 0x48b860], [-32, -52, 0x48a0e8], [39, 6, 0x48b860], [46, -14, 0x48a0e8], [44, -34, 0xf04048], [32, -52, 0xf8d040], [0, 12, 0xf8d040], [-22, 11, 0x48a0e8], [22, 11, 0xf04048]];
 
 export class Voyage {
@@ -29,7 +31,8 @@ export class Voyage {
     if (!again || !this.heroes) {
       const heroes = [...party.heroes];
       if (heroes.length < 2) heroes.push(partner(heroes[0]));
-      Object.assign(this, { heroes, players: party.players, hard: !!party.hard, sweets: 0, time: 0, tally: { pirate: 0, gift: 0 }, told: new Set() });
+      this.enroll(party, heroes);
+      Object.assign(this, { players: party.players, hard: !!party.hard, sweets: 0, time: 0, tally: { pirate: 0, gift: 0 }, told: new Set() });
       if (resume) { Object.assign(this, { sweets: resume.sweets, time: resume.time, tally: { ...resume.tally } }); at = resume.v ? resume.at : [0, 1, 1, 2, 3][resume.at] ?? 0; for (const k of ['lanes', 'jump', 'low', 'cocoa', 'fly']) this.told.add(k); }
     }
     this.pending = { at, again: again || !!resume };
@@ -37,6 +40,8 @@ export class Voyage {
     this.ready = this.paused = false;
     this.game.levelArt.need();
   }
+  /** Everybody to their place: from here on, heroes[0] steers and heroes[1] defends the boat. */
+  enroll(party, heroes) { Object.assign(this, roles(party)); this.heroes = aboard(heroes, this.who); }
   leave() { this.game.sound.hush(); const { input } = this.game; if (input) input.playing = input.armed = input.aiming = false; }
   load({ at, again }) {
     this.route ??= {}; this.sea ??= new Sea(); this.view ??= new View();
@@ -78,23 +83,23 @@ export class Voyage {
     input.playing = input.aiming = !this.paused && !this.script && !this.lost;
     input.armed = true;
     input.choosy = owned().length > 1;
-    for (const i of [0, 1]) if (!this.paused && input.hit('swap', i) && !(i && this.solo)) this.trade(i);
+    for (const i of [0, 1]) if (!this.paused && input.hit('swap', this.seat[i]) && !(i && this.solo)) this.trade(i);
     if (this.paused) { this.menu(input); return; }
     this.next = input.hit('ok') || input.hit('jump') || input.pointer.tapped;
     if (this.lost) { this.losing(); return; }
     if (input.hit('start') && !game.next) { if (this.script) { this.skip(); return; } this.paused = true; this.choice = 0; game.sound.play('move'); game.sound.hush(); return; }
     // Player two may take the launcher, or leave it to the computer, at any moment
-    const c2 = input.ctl(1), busy = input.busy(1) || c2.x || c2.y || input.aims.length;
-    if (this.solo && input.busy(1) && !this.script) { this.solo = false; this.idle = 0; this.sound('confirm'); this.pop('PLAYER 2!'); this.tell('gun', true); }
+    const [helm, gun] = this.seat, c2 = input.ctl(gun), busy = input.busy(gun) || c2.x || c2.y || input.aims.length;
+    if (this.solo && input.busy(gun) && !this.script) { this.solo = false; this.idle = 0; this.sound('confirm'); this.pop('PLAYER 2!'); this.tell('gun', true); }
     this.idle = busy ? 0 : this.idle + 1;
     if (!this.solo && this.players < 2 && this.idle > 1500) this.solo = true;
-    this.step(this.script ? {} : this.taps(input.ctl(0), 0), this.solo || this.script ? null : this.taps(c2, 1), input);
+    this.step(this.script ? {} : this.taps(input.ctl(helm), 0), this.solo || this.script ? null : this.taps(c2, 1), input);
   }
   /** Lanes are changed by pressing, not by holding. */
-  taps(c, seat) {
-    const { input } = this.game, thumb = seat ? null : input.touch.stick, swipe = this.swipe(thumb), up = thumb ? c.y < -0.95 && Math.abs(c.x) < 0.6 : c.y < -0.6, up0 = this.held[seat];
-    this.held[seat] = up;
-    return { ...c, left: input.hit('left', seat) || swipe < 0, right: input.hit('right', seat) || swipe > 0, jump: c.jump || up, press: c.press || (up && !up0), fire: c.slash || c.roll || (seat === 1 && c.press) };
+  taps(c, role) {
+    const { input } = this.game, seat = this.seat[role], thumb = input.seatOf('touch') === seat ? input.touch.stick : null, swipe = this.swipe(thumb), up = thumb ? c.y < -0.95 && Math.abs(c.x) < 0.6 : c.y < -0.6, up0 = this.held[role];
+    this.held[role] = up;
+    return { ...c, left: input.hit('left', seat) || swipe < 0, right: input.hit('right', seat) || swipe > 0, jump: c.jump || up, press: c.press || (up && !up0), fire: c.slash || c.roll || (role === 1 && c.press) };
   }
   /** One lane for each swipe, however long; a pause or a turn starts the next one. */
   swipe(s) {
@@ -217,14 +222,14 @@ export class Voyage {
     if (this.choice === 0) this.paused = false; else if (this.choice === 1) this.retry(); else this.game.go('title', { menu: true });
   }
   /** Somebody on board would rather be somebody else. */
-  trade(seat) {
+  trade(role) {
     if (this.script || this.lost || this.t < (this.swapped ?? 0)) return;
-    const { heroes } = this, looks = next(heroes[seat], { look: heroes[1 - seat], ai: seat === 0 && this.solo });
+    const { heroes } = this, looks = next(heroes[role], { look: heroes[1 - role], ai: role === 0 && this.solo });
     if (!looks) { this.sound('deny'); return; }
     this.swapped = this.t + 20;
-    heroes[seat] = looks[0]; heroes[1 - seat] = looks[1];
-    const { party } = this.game, [x, y] = this.berth(seat);
-    if (party) party.heroes = heroes.slice(0, party.heroes.length);
+    heroes[role] = looks[0]; heroes[1 - role] = looks[1];
+    const { party } = this.game, [x, y] = this.berth(role);
+    if (party) party.heroes = ashore(heroes, this.who, party.heroes.length);
     this.sound('pop'); this.sound('star');
     for (let i = 0; i < 22; i++) { const a = i * 0.57; this.fx.add({ kind: 'spark', x: x + Math.cos(a) * 26, y: y - 56 + Math.sin(a) * 34, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2, r: 1.8, life: 30 }); }
   }
@@ -283,16 +288,23 @@ export class Voyage {
   tell(key, again = false) {
     if (this.told.has(key) && !again) return;
     this.told.add(key);
-    const { input } = this.game, i = input.device === 'touch' ? 2 : input.device === 'pad' ? 1 : 0, L = input.label(1), touch = i === 2 && L === 'NUMPAD';
+    const { i, L, touch } = this.tools();
     const TEXT = {
-      lanes: ['ARROWS: CHANGE LANE', 'LEFT / RIGHT: CHANGE LANE', 'LEFT THUMB: CHANGE LANE'], jump: ['SPACE: JUMP! HOLD IT TO GO HIGHER', 'A: JUMP! HOLD IT TO GO HIGHER', 'RED BUTTON: JUMP! HOLD IT TO GO HIGHER'],
+      lanes: ['ARROWS: CHANGE LANE', 'LEFT / RIGHT: CHANGE LANE', 'LEFT THUMB: CHANGE LANE', '4 OR 6: CHANGE LANE'], jump: ['SPACE: JUMP! HOLD IT TO GO HIGHER', 'A: JUMP! HOLD IT TO GO HIGHER', 'RED BUTTON: JUMP! HOLD IT TO GO HIGHER', '0: JUMP! HOLD IT TO GO HIGHER'],
       low: 'DO NOT JUMP: STAY LOW!', cocoa: 'HOT COCOA: FULL SPEED, SMASH EVERYTHING!', fly: 'TAKE THE RAMP!', giant: 'NEXT PIRATE GETS A GIANT SNOWBALL!', ports: 'HIT THE CANNONS WHEN THEY OPEN!',
       pirates: this.solo || touch ? ['PIRATES! X: SNOWBALL STRAIGHT AHEAD', 'PIRATES! X: SNOWBALL STRAIGHT AHEAD', 'PIRATES! TOUCH THEM TO THROW A SNOWBALL'] : this.hard ? (L === 'NUMPAD' ? 'PLAYER 2: 8 4 5 6 TO AIM, 0 TO FIRE!' : 'PLAYER 2: AIM, THEN FIRE!') : L === 'NUMPAD' ? 'PLAYER 2: 4 OR 6 FOR THE LANE, 0 TO FIRE!' : 'PLAYER 2: CHOOSE A LANE AND FIRE!',
     };
     TEXT.gun = TEXT.pirates;
     const s = TEXT[key];
-    if (s) { if (key === 'ports' || key === 'giant') this.hints = []; this.hints.push({ text: tr(Array.isArray(s) ? s[i] : s), life: 230, t: 0 }); }
+    if (s) { if (key === 'ports' || key === 'giant') this.hints = []; this.hints.push({ text: this.named(tr(Array.isArray(s) ? s[i] : s)), life: 230, t: 0 }); }
   }
+  /** i: which buttons whoever steers has in hand (keys, gamepad, screen, numbers); L: those of the other one. */
+  tools() {
+    const { input } = this.game, [helm, gun] = this.seat, i = this.players > 1 ? { KEYBOARD: 0, GAMEPAD: 1, TOUCH: 2, NUMPAD: 3 }[input.label(helm)] : { keys: 0, pad: 1, touch: 2 }[input.device], L = input.label(gun);
+    return { i, L, touch: L === 'TOUCH' || (i === 2 && L === 'NUMPAD') };
+  }
+  /** Advice for the one who defends the boat, who may well be player one. */
+  named(str) { return this.who[1] ? str : str.replace('PLAYER 2', 'PLAYER 1').replace('JOUEUR 2', 'JOUEUR 1'); }
   bit3(x, h, z, o) { if (this.bits3.length < 420) this.bits3.push({ x, h, z, t: 0, vx: 0, vh: 0, vz: 0, r: 3, life: 30, color: '#ffffff', ...o }); }
   burst(x, h, z, n, color = '#ffffff') { for (let i = 0; i < n; i++) this.bit3(x + (Math.random() - 0.5) * 40, h + (Math.random() - 0.5) * 30, z - 6, { vx: (Math.random() - 0.5) * 8, vh: Math.random() * 4.4, vz: this.speed * 0.8 + (Math.random() - 0.5) * 3, r: 5 + Math.random() * 6, color, life: 40 }); }
   spot(g, x, y, w, a) { spot(g, x, y, Math.max(6, Math.round(w / 3) * 3), a); }
@@ -319,9 +331,10 @@ export class Voyage {
     for (let at = first; at - this.far < 1900; at += 130) row.push({ z: at - this.far, buoy: at });
     for (const list of [this.shores, this.items, this.foes, this.coals, this.gates, this.fish]) for (const q of list) if (q.z !== undefined && q.z > -300) row.push(q);
     row.push({ z: boat.z || 0, boat: true });
-    if (this.air.mist > 0.02) for (const z of [420, 800, 1300, 1900]) row.push({ z, veil: true });
+    // The mist stands still on the water like everything else: thin far away, thin close by
+    if (this.air.mist > 0.02) for (let z = GAUZE - (this.far % GAUZE); z < FAR; z += GAUZE) { const w = Math.min(1, (z - 240) / GAUZE, (FAR - z) / GAUZE); if (w > 0) row.push({ z, veil: w }); }
     row.sort((a, b) => b.z - a.z);
-    for (const q of row) if (q.veil) this.sea.veil(g, view, q.z, this.air.mist * 0.42); else if (q.boat) { this.drawBits(g, true); this.drawBoat(g); } else if (q.buoy !== undefined) this.drawBuoys(g, q); else if (q.kind && q.at !== undefined) this.drawShore(g, q); else if (q.n) this.drawGate(g, q); else if (q.side) this.drawFish(g, q); else q.draw(g, this);
+    for (const q of row) if (q.veil) this.sea.veil(g, view, q.z, (1 - 0.5 ** q.veil) * this.air.mist); else if (q.boat) { this.drawBits(g, true); this.drawBoat(g); } else if (q.buoy !== undefined) this.drawBuoys(g, q); else if (q.kind && q.at !== undefined) this.drawShore(g, q); else if (q.n) this.drawGate(g, q); else if (q.side) this.drawFish(g, q); else q.draw(g, this);
     this.drawBits(g, false);
     if (boat.boost > 0 && !this.game.calm) this.drawRush(g);
     if (this.air.storm > 0.02) this.drawRain(g);
@@ -364,8 +377,8 @@ export class Voyage {
     }
     g.globalAlpha = 1;
   }
-  drawBuoys(g, q) { for (const [x, i] of [[-156, 0], [-52, 1], [52, 1], [156, 0]]) { const [X, Y, s] = this.view.at(x, Math.sin(this.t * 0.06 + q.buoy + x) * 1.6, q.z); if (s > 0.15) stamp(g, this.art.buoy[i], X, Y + 6 * s, s * 0.8); } }
-  drawShore(g, q) { if (q.kind === 'arch') { const [X, Y, s] = this.view.at(0, 0, q.z); if (s > 0.1) stamp(g, this.art.arch, X, Y + 14 * s, s * 1.12); return; } const img = this.art.shore[q.kind], [X, Y, s] = this.view.at(q.x, q.kind === 'whale' ? Math.sin(this.t * 0.03 + q.at) * 5 : 0, q.z); stamp(g, img, X, Y + 18 * s, s * 1.15); if (q.kind === 'tower' && this.k > 0.4) glow(g, X, Y - 210 * s, Math.max(10, Math.round(s * 10) * 8), 0xffe080, 0.7 * (0.6 + 0.4 * Math.sin(this.t * 0.05))); }
+  drawBuoys(g, q) { for (const [x, i] of [[-156, 0], [-52, 1], [52, 1], [156, 0]]) { const [X, Y, s] = this.view.at(x, Math.sin(this.t * 0.06 + q.buoy + x) * 1.6, q.z); if (s > 0.15) comer(g, this.art.buoy[i], X, Y + 6 * s, s * 0.8); } }
+  drawShore(g, q) { if (q.kind === 'arch') { const [X, Y, s] = this.view.at(0, 0, q.z); if (s > 0.1) glide(g, this.art.arch, X, Y + 14 * s, s * 1.12); return; } const img = this.art.shore[q.kind], [X, Y, s] = this.view.at(q.x, q.kind === 'whale' ? Math.sin(this.t * 0.03 + q.at) * 5 : 0, q.z); glide(g, img, X, Y + 18 * s, s * 1.15); if (q.kind === 'tower' && this.k > 0.4) glow(g, X, Y - 210 * s, Math.max(10, Math.round(s * 10) * 8), 0xffe080, 0.7 * (0.6 + 0.4 * Math.sin(this.t * 0.05))); }
   /** Rain on the wind, and a flash far away. */
   drawRain(g) {
     const { t } = this, a = this.air.storm;
@@ -381,7 +394,7 @@ export class Voyage {
     for (let i = 0; y < H; i++) { x += Math.sin(this.boltX * 7 + i * 2.3) * 13; y += 11 + (i % 3) * 4; g.lineTo(Math.round(x), Math.min(H, y)); }
     g.stroke();
   }
-  drawGate(g, q) { const [X, Y, s] = this.view.at(0, 0, q.z); if (s > 0.1) stamp(g, this.art.gate[q.z < 260 ? 1 : 0], X, Y + 14 * s, s); }
+  drawGate(g, q) { const [X, Y, s] = this.view.at(0, 0, q.z); if (s > 0.1) glide(g, this.art.gate[q.z < 260 ? 1 : 0], X, Y + 14 * s, s); }
   drawFish(g, q) { if (q.t < 0) return; const u = (q.t % 65) / 65, [X, Y, s] = this.view.at(q.x, Math.sin(u * Math.PI) * 58 - 6, q.z), a = Math.cos(u * Math.PI) * -0.7; if (u < 0.1 || u > 0.9) this.bit3(q.x, 2, q.z, { vx: (Math.random() - 0.5) * 3, vh: 2, r: 3, life: 18, still: true }); g.save(); g.translate(Math.round(X), Math.round(Y)); g.rotate(a * 0.9); const w = 108 * s * 0.8; g.drawImage(this.art.dolphin[0], -w / 2, -w * 0.29, w, w * 0.574); g.restore(); }
   /** Streaks past the ears at full speed. */
   drawRush(g) {

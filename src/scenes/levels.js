@@ -38,7 +38,7 @@ export class Levels {
     this.fx.update();
     if (t % 3 === 0) this.fx.add({ kind: 'spark', x: Math.random() * 640, y: 364, vx: (Math.random() - 0.5) * 0.8, vy: -1.2 - Math.random() * 1.8, r: 1, life: 60 + Math.random() * 60 });
     this.pan += (SHIFT[this.cursor] - this.pan) * 0.16;
-    if (this.picked) { if (++this.picked > 40) { const l = LEVELS[this.cursor]; const resume = this.menu && this.row === 0 ? saved()[l.saved] : null; game.go(resume?.v && resume.at >= FIRST ? 'deck' : l.go, resume ? { resume } : {}); } return; }
+    if (this.picked) { if (++this.picked > 40) { const l = LEVELS[this.cursor]; const resume = this.menu && this.row === 0 ? saved()[l.saved] : null; const to = resume?.v && resume.at >= FIRST ? 'deck' : l.go, params = resume ? { resume } : {}; if (l.go === 'voyage' && game.party?.players > 1) game.go('crew', { to, params }); else game.go(to, params); } return; }
     if (t < 12) return;
     const over = LEVELS.findIndex((_, i) => p.x > this.x(i) && p.x < this.x(i) + CARD.w && p.y > CARD.y && p.y < CARD.y + CARD.h);
     if (input.hit('back') || (p.tapped && p.y > 334 && p.x < 130)) { sound.play('move'); if (this.menu) this.menu = false; else game.go('select'); return; }

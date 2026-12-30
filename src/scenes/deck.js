@@ -31,7 +31,8 @@ export class Deck extends Voyage {
       const heroes = [...party.heroes];
       if (heroes.length < 2) heroes.push(partner(heroes[0]));
       const from = resume ?? { sweets: 0, time: 0, tally: {} };
-      Object.assign(this, { heroes, players: party.players, hard: !!party.hard, sweets: from.sweets, time: from.time, tally: { pirate: 0, gift: 0, back: 0, hop: 0, ...from.tally }, told: new Set() });
+      this.enroll(party, heroes);
+      Object.assign(this, { players: party.players, hard: !!party.hard, sweets: from.sweets, time: from.time, tally: { pirate: 0, gift: 0, back: 0, hop: 0, ...from.tally }, told: new Set() });
       if (resume && !flip) at = clamp(resume.at - FIRST, 0, 3);
     }
     this.pending = { at, again: again || !!resume, flip };
@@ -79,16 +80,16 @@ export class Deck extends Voyage {
     super.update(input);
     if (this.ready) { input.armed = false; input.aiming = false; }
   }
-  taps(c, seat) {
-    const { input } = this.game, was = this.held[seat] ?? {}, up = c.y < -0.6, down = c.y > 0.6;
-    this.held[seat] = { up, down };
+  taps(c, role) {
+    const { input } = this.game, seat = this.seat[role], was = this.held[role] ?? {}, up = c.y < -0.6, down = c.y > 0.6;
+    this.held[role] = { up, down };
     // On a touch screen the whole left side is the sabre
     const s = input.touch.stick, tap = !!s && this.thumb !== s;
-    if (seat === 0) this.thumb = s;
+    if (role === 0) this.thumb = s;
     const hop = tap && this.players > 1 && Math.hypot(s.x0 - HOP_PAD.x, s.y0 - HOP_PAD.y) < HOP_PAD.r + 10, press = c.press || (up && !was.up);
     // The second player jumps with the jump button, or up; every other button is the sabre
-    const any = seat === 1 && !press && input.busy(1) && !['swap', 'start', 'jump', 'up', 'down'].some((a) => input.hit(a, 1));
-    return { ...c, jump: c.jump || up, press, down, dive: c.roll || (down && !was.down), fire: seat ? any : c.slash || (tap && !hop), hop: seat ? press : hop, help: seat === 0 && tap };
+    const any = role === 1 && !press && input.busy(seat) && !['swap', 'start', 'jump', 'up', 'down'].some((a) => input.hit(a, seat));
+    return { ...c, jump: c.jump || up, press, down, dive: c.roll || (down && !was.down), fire: role ? any : c.slash || (tap && !hop), hop: role ? press : hop, help: role === 0 && tap };
   }
   step(one, two) {
     this.t++;
@@ -183,7 +184,7 @@ export class Deck extends Voyage {
   // --- Rules ------------------------------------------------------------------------------------------
   /** Words above the crew. */
   pop(str) { this.say(str, BX, this.boat.h + 158); }
-  berth(seat) { const [x, y] = this.boat.at(this); return [x + (seat ? -68 : 24), y]; }
+  berth(role) { const [x, y] = this.boat.at(this); return [x + (role ? -68 : 24), y]; }
   hurt() { const was = this.boat.hearts; super.hurt(); if (this.boat.hearts < was) this.guard.combo = 0; }
   losing() {
     const n = ++this.lost, b = this.boat;
@@ -207,14 +208,14 @@ export class Deck extends Voyage {
   tell(key, again = false) {
     if (this.told.has(key) && !again) return;
     this.told.add(key);
-    const { input } = this.game, i = input.device === 'touch' ? 2 : input.device === 'pad' ? 1 : 0, L = input.label(1), touch = i === 2 && L === 'NUMPAD';
+    const { i, L, touch } = this.tools();
     const back = this.solo ? ['X: SEND THE SNOWBALLS BACK!', 'X: SEND THE SNOWBALLS BACK!', 'TOUCH THE LEFT SIDE: SEND THEM BACK!'] : touch ? 'PLAYER 2: GREEN BUTTON SENDS THEM BACK!' : { NUMPAD: 'PLAYER 2: ENTER OR + SENDS THEM BACK!', GAMEPAD: 'PLAYER 2: X SENDS THEM BACK!', KEYBOARD: 'PLAYER 2: X SENDS THEM BACK!' }[L];
     const hop = this.solo ? 'URCHINS CANNOT BE HIT: JUMP OVER THEM!' : touch ? 'URCHINS! PLAYER 2: PURPLE BUTTON TO JUMP' : { NUMPAD: 'URCHINS! PLAYER 2: 0 TO JUMP', GAMEPAD: 'URCHINS! PLAYER 2: A TO JUMP', KEYBOARD: 'URCHINS! PLAYER 2: SPACE TO JUMP' }[L];
     const s = {
-      jump: ['SPACE: JUMP! HOLD IT TO GO HIGHER', 'A: JUMP! HOLD IT TO GO HIGHER', 'RED BUTTON: JUMP! HOLD IT TO GO HIGHER'], dive: ['DOWN ARROW: DIVE UNDER THE ICE!', 'DOWN: DIVE UNDER THE ICE!', 'BLUE BUTTON: DIVE UNDER THE ICE!'],
+      jump: ['SPACE: JUMP! HOLD IT TO GO HIGHER', 'A: JUMP! HOLD IT TO GO HIGHER', 'RED BUTTON: JUMP! HOLD IT TO GO HIGHER', '0: JUMP! HOLD IT TO GO HIGHER'], dive: ['DOWN ARROW: DIVE UNDER THE ICE!', 'DOWN: DIVE UNDER THE ICE!', 'BLUE BUTTON: DIVE UNDER THE ICE!', '5: DIVE UNDER THE ICE!'],
       guard: back, gun: back, hop, lock: 'SEND THE BALLS BACK TO BREAK THE LOCK!', cocoa: 'HOT COCOA: FULL SPEED, SMASH EVERYTHING!',
     }[key];
-    if (s) { if (key === 'lock') this.hints = []; this.hints[key === 'hop' ? 'unshift' : 'push']({ text: tr(Array.isArray(s) ? s[i] : s), life: 230, t: 0 }); }
+    if (s) { if (key === 'lock') this.hints = []; this.hints[key === 'hop' ? 'unshift' : 'push']({ text: this.named(tr(Array.isArray(s) ? s[i] : s)), life: 230, t: 0 }); }
   }
   bit(x, h, o) { if (this.bits.length < 340) this.bits.push({ x, h, t: 0, vx: 0, vh: 0, r: 3, life: 30, color: '#ffffff', ...o }); }
   fizz(x, h, r = 2 + Math.random() * 3) { if (h < -4 && this.bubbles.length < 90) this.bubbles.push({ x, h, r, t: 0 }); }

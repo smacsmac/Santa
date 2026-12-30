@@ -13,7 +13,7 @@ export const welcome = (farm, i) => owned().includes(base(FOLK[i])) || !!farm?.p
 export const nameOf = (i) => HEROES[FOLK[i]].name;
 
 // --- Colours: every flag, ribbon, rug and saddle comes in red and is dyed for the others ------------------------
-const DYE = [null,
+export const DYE = [null,
   ramp([0x101c50, 0x24409c, 0x3c70d8, 0x6ca4f4, 0xacd4fc, 0xe8f8ff], 9), ramp([0x0c2c28, 0x14603c, 0x28984c, 0x58c868, 0xa4ec94, 0xe4fcd0], 9),
   ramp([0x3c1048, 0x8c2878, 0xd850a8, 0xf488c8, 0xfcc0e4, 0xfff0fa], 9), ramp([0x4c2808, 0x946010, 0xd89c20, 0xf8c83c, 0xfce88c, 0xfffcdc], 9), ramp([0x24144c, 0x4c2c94, 0x7c4cd4, 0xa880f0, 0xd4b8fc, 0xf4ecff], 9)];
 /** One colour for signs and maps. */
@@ -23,12 +23,15 @@ const pots = new WeakMap();
 export function dyed(img, i) {
   if (!DYE[i]) return img;
   let all = pots.get(img); if (!all) pots.set(img, all = []);
-  if (all[i]) return all[i];
-  const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }), g = c.getContext('2d'); g.drawImage(img, 0, 0);
-  const q = g.getImageData(0, 0, c.width, c.height), d = q.data, to = new Map(CRIMSON.map((v, k) => [v, DYE[i][k]]));
+  return (all[i] ??= recolour(img, [[CRIMSON, DYE[i]]]));
+}
+/** pairs: from these colours, to those. */
+export function recolour(img, pairs) {
+  const to = new Map(pairs.flatMap(([a, b]) => a.map((v, k) => [v, b[k]]))), c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }), g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const q = g.getImageData(0, 0, c.width, c.height), d = q.data;
   for (let k = 0; k < d.length; k += 4) { const v = d[k + 3] && to.get((d[k] << 16) | (d[k + 1] << 8) | d[k + 2]); if (v) { d[k] = v >> 16; d[k + 1] = (v >> 8) & 255; d[k + 2] = v & 255; } }
   g.putImageData(q, 0, 0);
-  return (all[i] = c);
+  return c;
 }
 
 // --- Moving house -------------------------------------------------------------------------------------------------

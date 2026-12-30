@@ -54,8 +54,8 @@ function river(S, p, R) {
   // Then the reindeer
   const own = herdOf(S, p);
   if (!own.length) return R.name === 'river' ? tr('TAME A REINDEER IN THE MEADOW') : tr('NEW: WILD REINDEER BY THE RIVER!');
-  if (S.barn) return null;
   if (!S.posts[p.own]) { const n = have(S, p, 'wood'), need = PLANS.hitch.cost.wood; return n < need ? `${tr('A POST FOR YOUR REINDEER')}: ${tr('WOOD')} ${n}/${need}` : tr('ASK NOUGAT FOR A CANDY CANE POST'); }
+  if (S.barn) return null;
   const { wood, stone } = PLANS.stable.cost, a = have(S, p, 'wood'), b = have(S, p, 'stone');
   return a >= wood && b >= stone ? tr('ASK NOUGAT FOR A STABLE') : `${tr('A STABLE')}: ${tr('WOOD')} ${Math.min(a, wood)}/${wood}, ${tr('STONE')} ${Math.min(b, stone)}/${stone}`;
 }

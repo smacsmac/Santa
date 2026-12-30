@@ -100,7 +100,12 @@ export class Sea {
   /** A sheet of mist standing on the water at distance z: what is behind it fades. */
   veil(g, view, z, a) {
     const H = HOR + view.bob, y = H + LIFT * DEEP / (z + DEEP), top = H - 74;
-    for (let i = 0; i < 12; i++) { const u = i / 12; g.fillStyle = `rgba(226,244,252,${a * Math.sin(Math.PI * Math.min(1, u * 0.72 + 0.12))})`; const y0 = Math.round(top + (y - top) * u); g.fillRect(0, y0, 640, Math.round(top + (y - top) * (u + 1 / 12)) - y0); }
+    if (!this.haze) { // thickest a little above the water, and without an edge anywhere
+      const c = (this.haze = Object.assign(document.createElement('canvas'), { width: 2, height: 64 })), q = c.getContext('2d'), f = q.createLinearGradient(0, 0, 0, 64);
+      for (let i = 0; i <= 16; i++) { const u = i / 16, e = Math.sin(Math.PI * Math.min(1, u * 0.72 + 0.12)) * Math.min(1, u * 6) * Math.min(1, (1 - u) * 3.4); f.addColorStop(u, `rgba(226,244,252,${e})`); }
+      q.fillStyle = f; q.fillRect(0, 0, 2, 64);
+    }
+    g.globalAlpha = a; g.imageSmoothingEnabled = true; g.drawImage(this.haze, 0, 0, 2, 64, 0, top, 640, y - top); g.imageSmoothingEnabled = false; g.globalAlpha = 1;
   }
   water(view, far) {
     const { d, g, im } = this.sea, { tex, pal } = this;

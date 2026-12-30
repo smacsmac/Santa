@@ -1,6 +1,6 @@
 // What the boat meets on its way: things to dodge, to jump, to fly under, and to eat.
 import { laneX } from './view.js';
-import { stamp } from './stamp.js';
+import { comer as stamp } from './stamp.js';
 import { glow } from '../core/fx.js';
 
 // hi: how high the boat must be to clear it; lo: how low to pass beneath it; shot: a snowball breaks it

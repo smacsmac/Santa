@@ -31,8 +31,8 @@ export class Farmer {
   get held() { return this.bag[this.row * COLS + this.sel]; }
   get busy() { return !!(this.script || this.ui || this.plot || this.asleep || this.going); }
   tile() { return [Math.floor(this.x / T), Math.floor((this.y - 2) / T)]; }
-  /** The tile a tool would reach. */
-  target() { const [a, b] = FACE[this.dir]; return [Math.floor((this.x + a * 14) / T), Math.floor((this.y - 4 + b * (b > 0 ? 15 : 14)) / T)]; }
+  /** The tile a tool would reach: the one next to this one, always, wherever on it the feet are. */
+  target() { const [x, y] = this.tile(), [a, b] = FACE[this.dir]; return [x + a, y + b]; }
 
   update(S, c) {
     const R = S.region(this);
@@ -159,6 +159,7 @@ export class Farmer {
     } else if (q.id === 'snow') { take(this.bag, 'snow'); const [a, b] = FACE[this.dir]; R.balls.push({ x: this.x + a * 8, y: this.y - 2 + b * 6, z: 16, vx: a * 4.4, vy: b * 4.4, vz: 1, by: this }); this.act = { id: null, t: 10 }; S.sound('throw'); }
     else if (q.id === 'cane' && this.hearts < 5) { take(this.bag, 'cane'); this.hearts++; this.cheer = 50; S.sound('heal'); }
     else if (q.id === 'cane') S.hint(this, 'ALL YOUR HEARTS ARE FULL!');
+    else if (q.id === 'lantern') S.hint(this, 'HOLD IT AT NIGHT, AND IT SHINES LIKE A LAMP!');
     else if (MEALS[q.id]) {
       const m = MEALS[q.id]; take(this.bag, q.id);
       this.hearts = Math.min(5, this.hearts + m.hearts); this.fx[m.fx] = Math.max(this.fx[m.fx] ?? 0, m.hours * HOUR); if (m.fx === 'jet') this.fuel = TANK;

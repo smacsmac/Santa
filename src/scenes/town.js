@@ -17,13 +17,15 @@ import { FOLK, COLOUR, numberOf, nameOf as folkName, welcome, dyed, farms } from
 import { ITEMS, COLS, ROWS, stow, room, count } from '../town/items.js';
 import { openBag, openBox, panel, drawPanel } from '../town/panel.js';
 import { TALKS, TALE, drawBox, answer, christen, petting } from '../town/talk.js';
-import { newHerd, gather, packHerd, roomFor, roam, wildNear, friendNear, leapOn, hold, mount, whistle, tagAlong, herdSleeps, herdOf, getOff, drawDeer, drawHearts, drawSigns } from '../town/reindeer.js';
+import { newHerd, gather, packHerd, roomFor, roam, wildNear, friendNear, leapOn, hold, mount, whistle, tagAlong, herdSleeps, lodge, beam, herdOf, getOff, drawDeer, drawHearts, drawSigns } from '../town/reindeer.js';
 import { plotting, ghost, plotSign, raise } from '../town/build.js';
 import { DAWN, LATE, PACE, daylight, dark, sky } from '../town/clock.js';
 import { drawHud, drawClock, drawHint, drawShout, drawNight, drawZoom, slotAt, gripped, panelAt, PANEL, button } from '../town/hud.js';
 
 const DAYLIGHT = 0xffffff, PERSON = { y: 58 }, SEAT = [[-28, 16], [28, 16], [0, 26], [-34, -4]];
 const near = (v, w, d) => v + clamp(w - v, -d, d);
+/** Does this player hold a lantern fish? */
+const shines = (p) => p.held?.id === 'lantern' && !p.asleep;
 
 export class Town {
   constructor(game) { this.game = game; }
@@ -61,12 +63,14 @@ export class Town {
     if (n > 1) input.part(true); else input.join();
     this.team = this.party.heroes.slice(0, n).map((look, seat) => this.settler(seat, look));
     this.herd = gather(this.herd, this.chests, this.team);
+    for (const q of this.herd) if (q.owner !== null && q.place === 'stable' && (q.mode === 'home' || !this.team.some((p) => p.own === q.owner && p.place === 'stable'))) lodge(this, q); // home is the post now
     this.visit();
     this.ripe = d?.ripe ?? false;
     this.game.sound.hush();
     if (d) { this.dark = 1; this.script = this.wake(); } else { for (const p of this.team) p.hidden = true; this.script = TALE.arrive(this); this.script.next(); }
     this.tune();
     if (d && this.told.has('met') && !this.told.has('zoom')) { this.told.add('zoom'); for (const p of this.team) this.hint(p, this.how('zoom', p)); }
+    if (d && !this.told.has('looks')) for (const p of this.team) if (herdOf(this, p).length) { this.told.add('looks'); this.hint(p, 'NEW: ASK YOUR REINDEER ABOUT ITS LOOK, ITS COAT AND ITS NOSE!'); }
     if (d && this.told.has('met') && !this.told.has('river')) for (const p of this.team) this.hint(p, 'THE ROAD TO THE RIVER IS OPEN, NORTH OF THE FARM!');
   }
   /** Somebody takes up their life where they left it, or begins a new one. */
@@ -163,7 +167,7 @@ export class Town {
     if (p.hints[0] && !p.box && !p.ui && !p.plot && !this.shout && ++p.hints[0].t > p.hints[0].life) p.hints.shift();
     if (!input.typing) { const d = input.hit('further', seat) - input.hit('closer', seat); if (d) p.lens(this, d); else if (input.hit('zoom', seat)) p.lens(this, 1, true); }
     if (p.ui) {
-      const end = panel(this, p, { ...m, ok: m.a }, mouse, input.typing ? input.typed : []);
+      const end = panel(this, p, { ...m, ok: m.a }, mouse, input.typing ? input.typed : [], { key: input.down('act', seat), point: !!mouse?.down });
       if (end) { p.ui = null; this.sound('move'); if (end === 'quit') { this.save(); this.game.go('title', { menu: true }); } else this.save(); }
       p.tick++; return;
     }
@@ -208,7 +212,7 @@ export class Town {
   usable(p, R) {
     if (p.air) return null;
     const [x, y] = p.target(), [a, b] = p.tile(), ok = (t) => t && (KINDS[t.kind].use || (t.kind === 'crop' && t.stage > 3)) ? t : null;
-    return ok(R.thing(x, y)) ?? ok(R.thing(a, b)) ?? ok(R.thing(a + FACE[p.dir][0], b + FACE[p.dir][1]));
+    return ok(R.thing(x, y)) ?? ok(R.thing(a, b));
   }
   interact(p, R, t) {
     const k = t.kind;
@@ -387,14 +391,18 @@ export class Town {
       tame: { keys: 'HOLD TIGHT! SPACE, X, C OR V: PRESS THE ONE YOU SEE.', numpad: 'HOLD TIGHT! 0, ENTER, DOT OR PLUS: PRESS THE ONE YOU SEE.', pad: 'HOLD TIGHT! GREEN, BLUE, RED OR YELLOW: PRESS THE ONE YOU SEE.', touch: 'HOLD TIGHT! GREEN, BLUE, RED OR YELLOW: TOUCH THE ONE YOU SEE.' }[d],
       ride: { keys: 'SPACE: BIG LEAP - C: GET OFF, OR WHISTLE FOR IT', pad: 'GREEN: BIG LEAP - RED: GET OFF, OR WHISTLE FOR IT', numpad: '0: BIG LEAP - DOT: GET OFF, OR WHISTLE FOR IT', touch: 'GREEN: BIG LEAP - RED: GET OFF, OR WHISTLE FOR IT' }[d],
       zoom: { keys: 'B: SEE MORE OF THE FARM, OR LESS', pad: 'RIGHT STICK, UP OR DOWN: SEE MORE OF THE FARM, OR LESS', numpad: 'SLASH: SEE MORE OF THE FARM, OR LESS', touch: 'IN THE BAG: ZOOM, TO SEE MORE OF THE FARM' }[d],
+      look: { keys: 'ARROWS: CHOOSE - SPACE: READY', pad: 'STICK: CHOOSE - GREEN: READY', numpad: '8456: CHOOSE - 0: READY', touch: 'TAP WHAT YOU LIKE' }[d],
+      split: { keys: 'LEFT, RIGHT: 1 - UP, DOWN: 10', pad: 'LEFT, RIGHT: 1 - UP, DOWN: 10', numpad: '4 AND 6: 1 - 8 AND 5: 10', touch: 'SLIDE, OR TAP + AND -' }[d],
       name: { keys: 'TYPE A NAME, OR CHOOSE LETTERS', pad: 'GREEN: CHOOSE - RED: ERASE', numpad: '0: CHOOSE - DOT: ERASE', touch: 'TAP THE LETTERS' }[d],
     }[what];
   }
   helps(p, ui) {
     const d = this.device(p), n = this.team.length > 1;
-    if (d === 'touch') return tr('TAP A SQUARE, THEN ANOTHER ONE');
+    if (ui.hand?.from) return tr('NOW CHOOSE ANOTHER SQUARE'); // a part of something
+    if (d === 'touch') return tr(ui.hand ? 'TAP A SQUARE, THEN ANOTHER ONE' : 'TAP: TAKE - HOLD: DIVIDE');
+    const s = !ui.hand && ui.cur.zone !== 'foot' && (ui.cur.zone === 'box' ? ui.box : p.bag)[ui.cur.i], hold = s?.n > 1 && !ITEMS[s.id].tool && { keys: 'HOLD SPACE: DIVIDE', pad: 'HOLD GREEN: DIVIDE', numpad: 'HOLD 0: DIVIDE' }[d];
     const one = { keys: 'SPACE: TAKE OR PUT', pad: 'GREEN: TAKE OR PUT', numpad: '0: TAKE OR PUT' }[d], two = { keys: 'X: SEND OVER', pad: 'BLUE: SEND OVER', numpad: 'ENTER: SEND OVER' }[d], end = { keys: 'ESC: CLOSE', pad: 'RED: CLOSE', numpad: '.: CLOSE' }[d];
-    return (n ? (ui.box ? [two, end] : [one, end]) : ui.box ? [one, two, end] : [one, end]).map(tr).join(' - ');
+    return (n ? (hold ? [hold] : ui.box ? [two, end] : [one, end]) : hold ? [hold, ui.box ? two : one, end] : ui.box ? [one, two, end] : [one, end]).map(tr).join(' - ');
   }
 
   // --- The picture -----------------------------------------------------------------------------------------------------------
@@ -607,13 +615,17 @@ export class Town {
         const x = (t.x + t.w / 2) * T, y = (t.y + t.d) * T;
         if (t.kind === 'lamp') { on(x + 13, y - 18, 48, 0xffb060, k * 0.75); on(x + 13, y - 24, 14, 0xffe8b0, k * 0.7); } else if (t.kind === 'fire') { on(x, y - 8, 64, 0xff9848, k * f); on(x, y - 10, 24, 0xffe0a0, k * f); } else if (t.kind === 'igloo' && !t.grow) { on(x, y - 6, 34, 0xffa050, k * 0.75); on(x, y - 30, 40, 0x80c0ff, k * 0.3); } else if (t.kind === 'fir' && t.v === 3) on(x, y - 30, 34, 0xffb0a0, k * 0.8); else if (t.kind === 'boat') on(x + 60, y - 54, 30, 0xffc070, k); else if (t.kind === 'stove') { on(x, y - 8, 60, 0xffa050, k * f * 0.8); } else if (t.kind === 'sack') on(x, y - 16, 24, 0xffd080, k * 0.6); else if (t.kind === 'shop') { on(x - 40, y - 26, 34, 0xffc060, k); on(x + 40, y - 26, 34, 0xffc060, k); on(x, y - 8, 42, 0xffb060, k * 0.8); on(x, y - 70, 40, 0xc0d0ff, k * 0.35); } else if (t.kind === 'inn') { for (const d of [-57, 57]) on(x + d, y - 30, 50, 0xffc060, k); on(x, y - 14, 52, 0xffb060, k * 0.9); on(x, y - 118, 54, 0xffd890, k * 0.7); } else if (t.kind === 'bridge') { for (const d of [-70, -24, 24, 70]) on(x + d, y - 66, 26, 0xffc890, k * 0.7); } else if (t.kind === 'railing') { for (const d of [-70, -24, 24, 70]) on(x + d, y - 8, 26, 0xffc890, k * 0.7); } else if (t.kind === 'stable' && !t.grow) { on(x, y - 20, 50, 0xffb060, k); for (const e of [-41, 41]) on(x + e, y - 30, 34, 0xffc870, k); } else if (t.kind === 'hitch') on(x, y - 24, 24, 0xffb0a0, k * 0.5); else if (t.kind === 'oven') on(x, y - 14, 74, 0xffa050, k * f); else if (t.kind === 'table') on(x, y - 26, 30, 0xffd080, k * 0.8 * f); else if (t.kind === 'tank') on(x - 4, y - 30, 70, 0x90d8ff, k * 0.8); else if (t.kind === 'crop' && t.stage > 3) on(x, y - 14, 12, 0xff90b0, k * 0.6);
       }
-      for (const d of this.herd) if (d.place === R.name) { if (d.coat === 4) on(d.x + (d.dir === 'l' ? -22 : d.dir === 'r' ? 22 : 0), d.y - 26, 44, 0xff5058, k * 0.8); else on(d.x, d.y - 16, 26, 0xb0a8c0, k * 0.4); } // red noses are lamps
+      for (const d of this.herd) if (d.place === R.name) { const c = beam(this, d), y = d.y - (this.team.find((p) => p.ride === d || p.tame?.d === d)?.z ?? d.z ?? 0); if (c) on(d.x + (d.dir === 'l' ? -22 : d.dir === 'r' ? 22 : 0), y - 26, 46, c, k * 0.85); else on(d.x, y - 16, 26, 0xb0a8c0, k * 0.4); } // noses are lamps, except black ones
       if (R.name === 'stable') for (let i = 0; i < 4; i++) on(50 + i * 67, 60, 74, 0xffb868, k * 0.6);
       if (R.name === 'farm') on((SPOT.nougat[0] + 0.5) * T, SPOT.nougat[1] * T, 30, 0xffd890, k * 0.7);
-      for (const p of this.team) if (p.place === R.name && !p.hidden) { on(p.x, p.y - 12 - p.z, 34, 0xc8b8a0, k * 0.55); if (p.burn > 1) on(p.x, p.y - p.z, 30, 0xff9040, k); if (p.act?.id === 'saber') on(p.x + FACE[p.dir][0] * 14, p.y - 12 + FACE[p.dir][1] * 12, 26, tint(bladeOf(p.look, p.seat), this.t), k); }
+      for (const p of this.team) if (p.place === R.name && !p.hidden) { if (shines(p)) { const f = 0.94 + 0.06 * Math.sin(this.t * 0.07); on(p.x, p.y - 14 - p.z, 96, 0xffc070, k * 0.62 * f); on(p.x, p.y - 14 - p.z, 44, 0xffd890, k * 0.28 * f); } else on(p.x, p.y - 12 - p.z, 34, 0xc8b8a0, k * 0.55); if (p.burn > 1) on(p.x, p.y - p.z, 30, 0xff9040, k); if (p.act?.id === 'saber') on(p.x + FACE[p.dir][0] * 14, p.y - 12 + FACE[p.dir][1] * 12, 26, tint(bladeOf(p.look, p.seat), this.t), k); }
     }
     g.save(); g.globalCompositeOperation = 'multiply'; g.imageSmoothingEnabled = true; g.drawImage(L, 0, 0, Math.ceil(w), Math.ceil(h), 0, 0, Math.ceil(w) * 2, Math.ceil(h) * 2); g.restore();
     g.imageSmoothingEnabled = false;
     if (k > 0.2) for (const t of R.things) if (t.kind === 'lamp' || t.kind === 'fire') { const x = (t.x + 0.5) * T - cx + (t.kind === 'lamp' ? 13 : 0), y = (t.y + 1) * T - cy - (t.kind === 'lamp' ? 24 : 12); if (x > -40 && x < v.w + 40 && y > -40 && y < v.h + 40) glow(g, x, y, 22, 0xffb060, 0.5 * k); }
+    if (k > 0) for (const p of this.team) if (p.place === R.name && !p.hidden && !p.going && shines(p)) { // the lantern fish swims along, as if the night were water
+      const s = p.dir === 'l' ? 1 : -1, x = p.x - cx + s * 17 + Math.sin(this.t * 0.03) * 3, y = p.y - cy - p.z - (p.ride ? 58 : 38) + Math.sin(this.t * 0.06) * 3, a = Math.min(1, k * 2);
+      glow(g, p.x - cx, p.y - cy - p.z - 14, 70, 0xffb850, 0.16 * k); glow(g, x, y, 24, 0xffe078, 0.6 * k); g.globalAlpha = a; g.save(); g.translate(Math.round(x), Math.round(y)); if (s < 0) g.scale(-1, 1); g.drawImage(this.art.icons.lantern, -10, -10); g.restore(); g.globalAlpha = 1;
+    }
   }
 }

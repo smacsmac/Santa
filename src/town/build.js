@@ -11,7 +11,7 @@ import { herdOf } from './reindeer.js';
 export const PLANS = {
   igloo: { w: 3, d: 3, need: [[1, 3]], ask: 'WHERE SHALL THE IGLOO GO?', grow: 260 },
   hitch: { name: 'CANDY CANE POST', w: 1, d: 1, need: [[1, 0]], ask: 'WHERE SHALL THE POST GO?', grow: 110, cost: { wood: 8 }, done: 'THERE! NOW YOUR REINDEER HAS A PLACE OF ITS OWN. TELL IT TO GO HOME AND IT WAITS HERE.' },
-  stable: { name: 'STABLE', w: 6, d: 4, need: [[2, 4], [3, 4]], ask: 'WHERE SHALL THE STABLE GO?', grow: 380, cost: { wood: 50, stone: 30 }, done: 'WHAT A STABLE! SIX STALLS! YOU CAN EVEN RIDE STRAIGHT IN AND OUT.' },
+  stable: { name: 'STABLE', w: 6, d: 4, need: [[2, 4], [3, 4]], ask: 'WHERE SHALL THE STABLE GO?', grow: 380, cost: { wood: 50, stone: 30 }, done: 'WHAT A STABLE! SIX STALLS, FOR FRIENDS YOU WILL MEET LATER. YOUR OWN REINDEER KEEPS ITS POST!' },
   lamp: { name: 'LANTERN', w: 1, d: 1, grow: 60, cost: { wood: 3, stone: 1 } },
   tree: { name: 'CHRISTMAS TREE', w: 1, d: 1, grow: 60, cost: { wood: 4, holly: 2 }, kind: 'fir', v: 3 },
   bench: { name: 'BENCH', w: 2, d: 1, grow: 60, cost: { wood: 6 } },
@@ -25,22 +25,25 @@ export function spend(S, p, plan) { for (const [id, n] of Object.entries(plan.co
 /** 50 WOOD, 30 STONE */
 export const bill = (cost) => Object.entries(cost).map(([id, n]) => `${n} ${tr({ wood: 'WOOD', stone: 'STONE', holly: 'HOLLY', snow: 'SNOW' }[id])}`).join(', ');
 
+/** There is one stable, and one post for everybody: whoever asks again wants it moved, and that is free. Returns what is standing there now. */
+export const standing = (S, p, key) => (key === 'stable' && S.barn ? S.regions.farm.things.find((t) => t.kind === 'stable') : key === 'hitch' && S.posts[p.own] ? S.regions.farm.things.find((t) => t.kind === 'hitch' && t.seat === p.own) : null) ?? null;
+
 /** Where to begin looking. */
 export function plotFor(S, p, key) {
   const R = S.regions.farm, plan = PLANS[key], h = S.homes[p.own], [x, y] = h && key === 'hitch' ? [h.x + 4, h.y + 2] : [p.tile()[0] + (key === 'igloo' || key === 'stable' ? 6 : 2), p.tile()[1] - (key === 'igloo' ? 6 : key === 'stable' ? 7 : 2)];
-  return { key, plan, x: clamp(x, 3, R.w - 3 - plan.w), y: clamp(y, 4, R.h - 5 - plan.d), t: 0 };
+  return { key, plan, old: standing(S, p, key), x: clamp(x, 3, R.w - 3 - plan.w), y: clamp(y, 4, R.h - 5 - plan.d), t: 0 };
 }
 const doorstep = (R, x, y) => { const t = R.thing(x, y - 1), k = t && KINDS[t.kind]; return !!(k?.door !== undefined && y === t.y + t.d && [k.door].flat().includes(x - t.x)); };
-/** Why not here? null when all is well. */
-export function objection(S, p, X, Y, plan) {
+/** Why not here? null when all is well. old: what is about to go. */
+export function objection(S, p, X, Y, plan, old = null) {
   const R = S.regions.farm, { w, d } = plan, tiles = [];
   for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) tiles.push([X + i, Y + j, true]);
   for (const [i, j] of plan.need ?? []) tiles.push([X + i, Y + j, false]);
   for (const [x, y, wall] of tiles) {
-    const g = R.at(x, y), t = R.thing(x, y);
+    const g = R.at(x, y), t = R.thing(x, y) === old ? null : R.thing(x, y);
     if (wall ? ![SNOW, EARTH, SOIL].includes(g) : [SEA, BANK].includes(g) || g > 8) return 'NOT THERE!';
     if (t && !(BARE.has(t.kind) && t.v !== 3)) return 'THERE IS SOMETHING IN THE WAY!';
-    if (wall && doorstep(R, x, y)) return 'THAT IS IN FRONT OF A DOOR!';
+    if (wall && doorstep(R, x, y) && R.thing(x, y - 1) !== old) return 'THAT IS IN FRONT OF A DOOR!';
     if (wall && S.team.some((q) => q !== p && q.place === 'farm' && Math.floor(q.x / T) === x && Math.floor((q.y - 2) / T) === y)) return 'SOMEBODY IS STANDING THERE!';
   }
   return null;
@@ -54,12 +57,13 @@ export function plotting(S, p, m, mouse) {
     const z = S.scale(p), x = Math.floor(((mouse.x - p.view.x) / z + p.cam[0]) / T), y = Math.floor((mouse.y / z + p.cam[1]) / T);
     if (x >= plot.x - (w < 2) && x < plot.x + w + (w < 2) && y >= plot.y - (d < 2) && y < plot.y + d + (d < 2)) yes = true; else put(x - Math.floor(w / 2), y - Math.floor(d / 2));
   }
-  plot.why = objection(S, p, plot.x, plot.y, plot.plan);
+  plot.why = objection(S, p, plot.x, plot.y, plot.plan, plot.old);
   if (m.no && plot.t > 8) { plot.done = 'no'; S.sound('deny'); }
   if (yes) { if (plot.why) { S.sound('deny'); S.hint(p, plot.why); } else { plot.done = 'yes'; S.sound('confirm'); } }
 }
 export function build(S, p, key, X, Y) {
-  const R = S.regions.farm, plan = PLANS[key], { w, d } = plan;
+  const R = S.regions.farm, plan = PLANS[key], { w, d } = plan, old = standing(S, p, key), grow = old ? Math.min(plan.grow, 200) : plan.grow;
+  if (old) { for (let j = 0; j < old.d; j++) for (let i = 0; i < old.w; i++) S.bitsAt(R, old.x + i, old.y + j, 4, '#ffffff'); R.drop(old); }
   for (let j = 0; j <= d; j++) for (let i = 0; i <= w; i++) {
     const wall = i < w && j < d; if (!wall && !(plan.need ?? []).some(([a, b]) => a === i && b === j)) continue;
     const t = R.thing(X + i, Y + j); if (t) { if (t.kind === 'fir') S.fell(R, t, i < w / 2 ? -1 : 1, 2); else R.drop(t); S.bitsAt(R, X + i, Y + j, 5, '#ffffff'); }
@@ -67,9 +71,9 @@ export function build(S, p, key, X, Y) {
   }
   if (key === 'igloo') S.homes[p.own] = { x: X, y: Y };
   if (key === 'stable') S.barn = { x: X, y: Y };
-  if (key === 'hitch') { for (const t of R.things.filter((q) => q.kind === 'hitch' && q.seat === p.own)) R.drop(t); S.posts[p.own] = { x: X, y: Y }; }
+  if (key === 'hitch') S.posts[p.own] = { x: X, y: Y };
   S.sound('crack');
-  return R.put(plan.kind ?? key, X, Y, { seat: p.own, v: plan.v ?? 0, grow: plan.grow, total: plan.grow });
+  return R.put(plan.kind ?? key, X, Y, { seat: p.own, v: plan.v ?? 0, grow, total: grow });
 }
 export function ghost(g, S, p, top) {
   const { plot } = p, { w, d, need = [] } = plot.plan, X = plot.x * T, Y = plot.y * T, ok = !plot.why, pic = S.pic({ kind: plot.plan.kind ?? plot.key, v: plot.plan.v ?? 0, seat: p.own });

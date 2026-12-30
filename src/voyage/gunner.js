@@ -116,6 +116,6 @@ export class Gunner {
       for (const a of [-1, 1]) for (const b of [-1, 1]) { g.fillRect(x + a * r - (a > 0 ? 7 : 0) - o, y + b * r - (b > 0 ? 2 : 0) - o, 7 + o * 2, 2 + o * 2); g.fillRect(x + a * r - (a > 0 ? 2 : 0) - o, y + b * r - (b > 0 ? 7 : 0) - o, 2 + o * 2, 7 + o * 2); }
       if (seen) g.fillRect(x - 1 - o, y - 1 - o, 3 + o * 2, 3 + o * 2);
     }
-    if (S.gunner && S.players > 1) drawText(g, '2P', x + r + 9, y - r - 4, { style: 'gold' });
+    if (S.gunner && S.players > 1) drawText(g, `${S.who[1] + 1}P`, x + r + 9, y - r - 4, { style: 'gold' });
   }
 }

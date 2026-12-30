@@ -3,8 +3,10 @@ import { drawText } from '../core/font.js';
 import { tr } from '../core/lang.js';
 import { ITEMS, COLS, ROWS, FULL, drawItem, nameOf, stow } from './items.js';
 import { FISH } from './fishing.js';
-import { DEER } from '../art/reindeer.js';
-import { NAME_LENGTH, suggest, suit } from './reindeer.js';
+import { css } from '../core/pix.js';
+import { glow } from '../core/fx.js';
+import { DEER, COATS, NOSES } from '../art/reindeer.js';
+import { NAME_LENGTH, suggest, suit, beam, NOSE } from './reindeer.js';
 import { ZOOMS } from './farmer.js';
 
 const CELL = 26, WIDE = COLS * CELL;
@@ -22,7 +24,7 @@ export function square(g, x, y, size, on, hot = false) {
   g.fillStyle = hot ? '#4c4088' : '#2c2454'; g.fillRect(x + (on ? 2 : 1), y + (on ? 2 : 1), size - (on ? 4 : 2), size - (on ? 4 : 2));
 }
 
-/** ui: { box, list, cur: { zone, i }, hand, title } */
+/** ui: { box, list, cur: { zone, i }, hand, title }. grip: a stack just picked up, while the button is still down; split: how much of it shall be taken away. */
 export const openBag = (p) => ({ box: null, title: 'BAG', cur: { zone: 'bag', i: p.row * COLS + p.sel }, hand: null, t: 0 });
 export const openBox = (p, box, title, sells = false) => ({ box, title, sells, cur: { zone: 'box', i: 0 }, hand: null, t: 0 });
 const foot = (S) => ['RESUME', 'ZOOM', ...(S.team.length > 1 && S.game.input.seats.size > 1 ? ['SWAP GAMEPADS'] : []), 'SAVE AND QUIT'];
@@ -42,8 +44,50 @@ function under(S, p, w, px, py) {
   }
   return null;
 }
-/** Returns 'close' or 'quit' when it is time to go. */
-export function panel(S, p, c, pointer, typed = []) {
+// --- A part of a stack ------------------------------------------------------------------------------------------------
+const HOLD = 24, SPLIT = { w: 284, h: 136 };
+/** Everything there is to touch: [x, y, w, h, what it does]. */
+function knobs(w) {
+  const x = Math.round((w - SPLIT.w) / 2), y = 116;
+  return { x, y, bar: [x + 26, y + 67, SPLIT.w - 52, 10], keys: [[-10, 26], [-1, 66], [1, 188], [10, 228]].map(([n, a]) => [x + a, y + 35, 30, 22, n]), ok: [x + 82, y + 88, 120, 22] };
+}
+const inside = ([x, y, w, h], X, Y, r = 0) => X >= x - r && X < x + w + r && Y >= y - r && Y < y + h + r;
+/** How many? They end up in the hand, ready to be put down somewhere else. */
+function dividing(S, p, c, pointer, down) {
+  const { ui } = p, q = ui.split, K = knobs(p.view.w), most = q.all - 1, was = q.n, set = (n) => { q.n = Math.max(1, Math.min(most, n)); }, X = pointer ? pointer.x - p.view.x : -99, Y = pointer?.y ?? -99, press = down.point && !q.held, tap = pointer?.tapped && !q.deaf;
+  q.t++; q.held = down.point; if (!down.point) q.deaf = false; // the finger that opened this has to go first
+  set(q.n + c.dx - c.dy * 10);
+  if (tap) for (const k of K.keys) if (inside(k, X, Y, 2)) set(q.n + k[4]);
+  if (press && inside(K.bar, X, Y, 9)) q.slide = true;
+  if (q.slide ? down.point : tap && inside(K.bar, X, Y, 9)) set(1 + Math.round(((X - K.bar[0]) / K.bar[2]) * (most - 1)));
+  if (q.n !== was) S.sound('move'); else if (c.dx || c.dy) S.sound('deny');
+  if (tap && q.slide) { q.slide = false; return null; }
+  if (!down.point) q.slide = false;
+  if (q.t < 6) return null;
+  if (c.no || c.menu || (tap && !inside([K.x, K.y, SPLIT.w, SPLIT.h], X, Y, 4))) { ui.split = null; S.sound('move'); return null; }
+  if (!c.ok && !(tap && inside(K.ok, X, Y, 2))) return null;
+  const list = listOf(p, q.zone), s = list[q.i];
+  s.n -= q.n; ui.hand = { id: s.id, n: q.n, from: { zone: q.zone, i: q.i } }; ui.split = null; S.sound('pop'); S.sound('star');
+  return null;
+}
+function drawSplit(g, S, p) {
+  const { ui } = p, q = ui.split, w = p.view.w, K = knobs(w), { x, y } = K, W = SPLIT.w, id = listOf(p, q.zone)[q.i].id, rest = q.all - q.n, mid = Math.round(w / 2), { price } = ITEMS[id];
+  g.fillStyle = 'rgba(8,4,26,0.5)'; g.fillRect(0, 0, w, 360); frame(g, x, y, W, SPLIT.h, '#fff6e4');
+  drawText(g, tr('HOW MANY SHALL WE TAKE?'), mid, y + 7, { style: 'red' });
+  drawText(g, tr(nameOf(id, p.look)) + (price ? ` - ${price * q.n} ${tr('COINS')}` : ''), mid, y + 21, { style: 'ink' });
+  for (const [a, b, m, h, n] of K.keys) { const on = Math.abs(n) === 1; g.fillStyle = '#c89048'; g.fillRect(a, b, m, h); g.fillStyle = on ? '#ffe0a8' : '#ffeccc'; g.fillRect(a + 1, b + 1, m - 2, h - 2); drawText(g, on ? (n < 0 ? '-' : '+') : `${n < 0 ? '-' : '+'}10`, a + m / 2 + 1, b + 7, { style: 'ink' }); }
+  // What goes, what stays
+  square(g, mid - 32, y + 33, 26, true); drawItem(g, S, id, mid - 29, y + 36, p, q.n); square(g, mid + 6, y + 33, 26, false); g.globalAlpha = 0.75; drawItem(g, S, id, mid + 9, y + 36, p, rest); g.globalAlpha = 1;
+  const [a, b, m, h] = K.bar, k = Math.round((m - 2) * (q.all > 2 ? (q.n - 1) / (q.all - 2) : 0.5)); g.fillStyle = '#c89048'; g.fillRect(a, b, m, h); g.fillStyle = '#ffeccc'; g.fillRect(a + 1, b + 1, m - 2, h - 2); for (let i = 0; i < k; i++) { g.fillStyle = (i + b) % 10 < 5 ? '#e84058' : '#fff8f0'; g.fillRect(a + 1 + i, b + 1, 1, h - 2); }
+  g.fillStyle = '#8c1838'; g.fillRect(a + k - 3, b - 4, 8, h + 8); g.fillStyle = '#ffd048'; g.fillRect(a + k - 2, b - 3, 6, h + 6);
+  const [i, j, u, v] = K.ok; g.fillStyle = '#4c9438'; g.fillRect(i, j, u, v); g.fillStyle = '#c8f0b0'; g.fillRect(i + 1, j + 1, u - 2, v - 2); drawText(g, tr('TAKE'), i + u / 2, j + 7, { style: 'ink' });
+  drawText(g, tr(S.how('split', p)), mid, y + SPLIT.h - 18, { style: 'ink' });
+}
+
+/** Returns 'close' or 'quit' when it is time to go. down: { key, point }: is the green button still down, or a finger? */
+export function panel(S, p, c, pointer, typed = [], down = {}) {
+  if (p.ui.looks) return looking(S, p, c, pointer);
+  if (p.ui.split) return dividing(S, p, c, pointer, down);
   if (p.ui.naming) return naming(S, p, c, pointer, typed);
   if (p.ui.album) return ++p.ui.t > 12 && (c.ok || c.x || c.no || c.menu || pointer?.tapped) ? 'close' : null;
   const { ui } = p, { cur } = ui, w = p.view.w, z = zones(ui), before = `${cur.zone}${cur.i}`;
@@ -58,10 +102,19 @@ export function panel(S, p, c, pointer, typed = []) {
     }
   }
   if (`${ui.cur.zone}${ui.cur.i}` !== before) S.sound('move');
-  const put = () => { if (ui.hand) { stow(p.bag, ui.hand.id, ui.hand.n); ui.hand = null; } };
+  const put = () => { // back where it came from, or wherever there is room
+    if (!ui.hand) return;
+    const { id, n, from } = ui.hand, s = from && listOf(p, from.zone)[from.i]; if (s?.id === id && s.n + n <= FULL) s.n += n; else stow(p.bag, id, n); ui.hand = null;
+  };
+  if (ui.grip) { // the button stays down: not all of it, then
+    const { zone, i, point } = ui.grip, list = listOf(p, zone); // buttons act at once, fingers when they are lifted
+    if (!(point ? down.point && on : down.key && ui.hand && !list[i]) || ui.cur.zone !== zone || ui.cur.i !== i) ui.grip = null; else if (++ui.grip.t >= HOLD) { if (!point) list[i] = ui.hand; const { n } = list[i]; ui.split = { zone, i, all: n, n: Math.floor(n / 2), t: 0, held: point, deaf: point }; ui.hand = ui.grip = null; S.sound('confirm'); return null; }
+  }
   if (ui.t > 6 && (c.menu || c.no)) { if (ui.hand && c.no) { put(); S.sound('move'); return null; } put(); return 'close'; }
   if (ui.t < 5) return null;
-  const q = ui.cur;
+  const q = ui.cur, parts = (s) => s?.n > 1 && !ITEMS[s.id].tool;
+  if (down.point && !ui.press && on && !ui.hand && on.zone !== 'foot' && parts(listOf(p, on.zone)[on.i])) { ui.cur = { ...on }; ui.grip = { ...on, t: 0, point: true }; }
+  ui.press = down.point;
   if (c.ok || (tap && on)) {
     if (q.zone === 'foot') {
       const what = foot(S)[q.i];
@@ -71,7 +124,7 @@ export function panel(S, p, c, pointer, typed = []) {
       return what === 'SAVE AND QUIT' ? 'quit' : 'close';
     }
     const list = listOf(p, q.zone), s = list[q.i];
-    if (ui.hand && s?.id === ui.hand.id && !ITEMS[s.id].tool) { const k = Math.min(ui.hand.n, FULL - s.n); s.n += k; ui.hand.n -= k; if (!ui.hand.n) ui.hand = null; } else { if (ui.sells && q.zone === 'box' && ui.hand && !ITEMS[ui.hand.id].price) { S.sound('deny'); S.hint(p, 'TOOLS STAY IN YOUR BAG!'); return null; } list[q.i] = ui.hand; ui.hand = s ?? null; }
+    if (ui.hand && s?.id === ui.hand.id && !ITEMS[s.id].tool) { const k = Math.min(ui.hand.n, FULL - s.n); s.n += k; ui.hand.n -= k; if (!ui.hand.n) ui.hand = null; } else { if (ui.sells && q.zone === 'box' && ui.hand && !ITEMS[ui.hand.id].price) { S.sound('deny'); S.hint(p, 'TOOLS STAY IN YOUR BAG!'); return null; } ui.grip = !ui.hand && parts(s) ? { zone: q.zone, i: q.i, t: 0 } : null; list[q.i] = ui.hand && { id: ui.hand.id, n: ui.hand.n }; ui.hand = s ?? null; }
     if (s || list[q.i]) S.sound('pop');
   } else if (c.x && q.zone !== 'foot') { // blue: straight across to the other side, or one at a time when alone
     const list = listOf(p, q.zone), s = list[q.i];
@@ -135,7 +188,60 @@ export function drawNaming(g, S, p) {
   KEYS.forEach((k, i) => { const [a, b, m, h] = at[i], hot = i === ui.cur; g.fillStyle = '#d8b880'; g.fillRect(a, b + 1, m, h); g.fillStyle = hot ? '#d83048' : '#c89048'; g.fillRect(a, b, m, h); g.fillStyle = hot ? '#ffe0a8' : i === DONE - 1 ? '#c8f0b0' : '#ffeccc'; g.fillRect(a + (hot ? 2 : 1), b + (hot ? 2 : 1), m - (hot ? 4 : 2), h - (hot ? 4 : 2)); drawText(g, k === ' ' ? tr('BLANK') : k.length > 1 ? tr(k) : k, a + m / 2 + 1, b + Math.round(h / 2) - 4, { style: hot ? 'red' : 'ink' }); });
   drawText(g, tr(S.how('name', p)), w / 2, y + 258, { style: 'white' });
 }
+// --- The looks of a reindeer ------------------------------------------------------------------------------------------
+const VIEWS = ['d', 'f', 's', 'b', 'u', 'b', 's', 'f'], COAT_NAMES = ['BROWN', 'WHITE', 'CHOCOLATE', 'SILVER', 'GINGER'];
+/** Two rows of squares and a button. */
+function swatches(w) {
+  const row = (n, y, s) => Array.from({ length: n }, (_, i) => [Math.round(w / 2 - (n * s) / 2) + i * s, y, s - 4, 24]);
+  return [row(COATS.length, 206, 40), row(NOSES.length, 250, 29), [[Math.round(w / 2) - 60, 284, 120, 24]]];
+}
+/** ui: { looks, d, coat, nose, row } */
+function looking(S, p, c, pointer) {
+  const { ui } = p, all = swatches(p.view.w), was = `${ui.coat}/${ui.nose}`, tap = pointer?.tapped, X = pointer ? pointer.x - p.view.x : -99, wear = (row, i) => { if (row === 0) ui.coat = i; else if (row === 1) ui.nose = i; };
+  ui.t++;
+  if (c.dy) { ui.row = Math.max(0, Math.min(2, ui.row + c.dy)); S.sound('move'); }
+  if (c.dx && ui.row < 2) { const n = all[ui.row].length; wear(ui.row, ((ui.row ? ui.nose : ui.coat) + c.dx + n) % n); }
+  let done = c.menu;
+  if (tap) all.forEach((list, row) => list.forEach((r, i) => { if (inside(r, X, pointer.y, 2)) { ui.row = row; wear(row, i); if (row > 1) done = true; } }));
+  if (was !== `${ui.coat}/${ui.nose}`) { S.sound('pop'); ui.puff = 14; }
+  if (ui.puff > 0) ui.puff--;
+  if (ui.t < 8) return null;
+  if (c.no) { S.sound('move'); return 'close'; } // as it was
+  if (c.ok) { if (ui.row > 1) done = true; else { ui.row++; S.sound('move'); } }
+  if (!done) return null;
+  const { d, coat, nose } = ui, R = S.region(p); Object.assign(d, { coat, nose });
+  for (let i = 0; i < 3; i++) R.bits.push(...S.puff(d.x, d.y - 14 - i * 6, 6, ['#ffffff', '#ffe070', css(beam(S, d) ?? 0xffb0d0)][i], 26)); S.sound('star'); S.sound('bells'); S.sound('confirm');
+  return 'close';
+}
+function drawLooks(g, S, p) {
+  const { ui } = p, w = p.view.w, big = w > 400, W = big ? 330 : 290, x = Math.round((w - W) / 2), y = 36, mid = Math.round(w / 2), t = ui.t, d = { ...ui.d, coat: ui.coat, nose: ui.nose }, set = suit(S, d), light = beam(S, d), all = swatches(w);
+  g.fillStyle = 'rgba(8,4,26,0.5)'; g.fillRect(0, 0, w, 360); frame(g, x, y, W, 284, '#fff6e4');
+  drawText(g, tr('HOW SHALL IT LOOK?'), mid, y + 7, { style: 'red' });
+  // Night, so that the nose shows what it can do
+  const [a, b, m, h] = [x + 10, y + 21, W - 20, 132]; g.save(); g.beginPath(); g.rect(a, b, m, h); g.clip();
+  for (let i = 0; i < h; i += 4) { const k = i / h; g.fillStyle = `rgb(${Math.round(22 + k * 40)},${Math.round(24 + k * 48)},${Math.round(64 + k * 70)})`; g.fillRect(a, b + i, m, 4); }
+  g.fillStyle = '#ffffff'; for (let i = 0; i < 26; i++) { g.globalAlpha = 0.35 + 0.4 * Math.abs(Math.sin(t * 0.03 + i)); g.fillRect(a + ((i * 73) % m), b + ((i * 37) % 70), 1, 1); } g.globalAlpha = 1;
+  g.fillStyle = '#8898d0'; g.beginPath(); g.ellipse(mid, b + h + 26, m * 0.7, 52, 0, 0, 7); g.fill(); g.fillStyle = '#a4b4e4'; g.beginPath(); g.ellipse(mid, b + h + 30, m * 0.62, 50, 0, 0, 7); g.fill();
+  const turn = Math.floor(t / 70) % 12, view = turn < 4 ? 'd' : VIEWS[turn - 4], flip = turn - 4 > 4, img = set[view], fx = mid, fy = b + h - 14; // most of the time it looks at whoever is choosing
+  g.fillStyle = 'rgba(16,16,56,0.35)'; g.beginPath(); g.ellipse(fx, fy - 2, 34, 8, 0, 0, 7); g.fill();
+  if (light) glow(g, fx, fy - 40, 92, light, 0.34);
+  g.save(); g.translate(fx, fy); g.scale(flip ? -2 : 2, 2); g.drawImage((view !== 'u' && view !== 'b' && t % 170 < 8 && img.blink) || img.stand, -DEER.cx, -DEER.foot); g.restore();
+  if (light && NOSE[view]) { const [u, v] = NOSE[view]; glow(g, fx + (flip ? -2 : 2) * u, fy - 2 * v, 30, light, 0.75 + 0.15 * Math.sin(S.t * 0.09)); }
+  if (ui.puff) for (let i = 0; i < 14; i++) { const k = 14 - ui.puff, q = i * 0.45, r = 20 + k * 4; g.fillStyle = ['#ffffff', '#ffe070', '#ffb0d0'][i % 3]; g.globalAlpha = ui.puff / 14; g.fillRect(Math.round(fx + Math.cos(q) * r * 1.2), Math.round(fy - 56 + Math.sin(q) * r), 3, 3); } g.globalAlpha = 1;
+  g.restore(); g.fillStyle = '#c89048'; for (const [i, j, k, l] of [[a - 1, b - 1, m + 2, 1], [a - 1, b + h, m + 2, 1], [a - 1, b, 1, h], [a + m, b, 1, h]]) g.fillRect(i, j, k, l);
+  drawText(g, `${tr('ITS COAT')}: ${tr(COAT_NAMES[ui.coat])}`, mid, 194, { style: ui.row === 0 ? 'red' : 'ink' }); drawText(g, `${tr('ITS NOSE')}: ${tr(NOSES[ui.nose].name)}`, mid, 238, { style: ui.row === 1 ? 'red' : 'ink' });
+  const cell = ([i, j, k, l], on, hot, fill) => { g.fillStyle = on ? (hot && S.t % 24 < 17 ? '#d83048' : '#8c5c28') : '#dcc090'; const o = on ? 2 : 1; g.fillRect(i - o, j - o, k + o * 2, l + o * 2); fill(i, j, k, l); };
+  all[0].forEach((r, i) => cell(r, i === ui.coat, ui.row === 0, (X, Y, k, l) => { const c = COATS[i]; g.fillStyle = css(c[5]); g.fillRect(X, Y, k, l); g.fillStyle = css(c[7]); g.fillRect(X, Y, k, 5); g.fillStyle = css(c[3]); g.fillRect(X, Y + l - 5, k, 5); }));
+  all[1].forEach((r, i) => cell(r, i === ui.nose, ui.row === 1, (X, Y, k, l) => {
+    g.fillStyle = '#2c3468'; g.fillRect(X, Y, k, l); const n = NOSES[i], cx = X + k / 2, cy = Y + l / 2;
+    if (!n.dye && i) { NOSES.filter((q) => q.dye).forEach((q, j) => { g.fillStyle = css(q.dye[5]); g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, 8, (j / 7) * 6.283, ((j + 1) / 7) * 6.283); g.fill(); }); return; }
+    const R = i ? 7 : 5; g.fillStyle = css(n.dye ? n.dye[3] : 0x140c1e); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.fillStyle = css(n.dye ? n.dye[5] : 0x383048); g.beginPath(); g.arc(cx - 0.5, cy - 0.5, R - 1.5, 0, 7); g.fill(); g.fillStyle = css(n.dye ? n.dye[8] : 0x8c84a0); g.fillRect(cx - 3, cy - 4, 3, 2);
+  }));
+  const [i, j, k, l] = all[2][0], hot = ui.row > 1; g.fillStyle = hot ? '#d83048' : '#4c9438'; g.fillRect(i, j, k, l); g.fillStyle = hot ? '#ffe0a8' : '#c8f0b0'; g.fillRect(i + (hot ? 2 : 1), j + (hot ? 2 : 1), k - (hot ? 4 : 2), l - (hot ? 4 : 2)); drawText(g, tr('READY'), i + k / 2 + 1, j + 8, { style: hot ? 'red' : 'ink' });
+  drawText(g, tr(S.how('look', p)), mid, y + 291, { style: 'white' });
+}
 export function drawPanel(g, S, p) {
+  if (p.ui.looks) { drawLooks(g, S, p); return; }
   if (p.ui.naming) { drawNaming(g, S, p); return; }
   if (p.ui.album) { drawAlbum(g, S, p); return; }
   const { ui } = p, w = p.view.w, L = layout(S, p, w), { top, bottom } = L;
@@ -149,7 +255,8 @@ export function drawPanel(g, S, p) {
   if (s) { const { price } = ITEMS[s.id], label = tr(nameOf(s.id, p.look)); drawText(g, price ? `${label} - ${price * s.n} ${tr('COINS')}` : label, w / 2, y, { style: 'gold' }); } else if (ui.sells) drawText(g, tr('SOLD TONIGHT WHILE YOU SLEEP'), w / 2, y, { style: 'gold' });
   if (!ui.box) foot(S).forEach((f, i) => { const on = ui.cur.zone === 'foot' && ui.cur.i === i, Y = L.foot + 4 + i * 22, zoom = f === 'ZOOM'; drawText(g, tr(f), w / 2 - (zoom ? 28 : 0), Y, { style: on ? (S.t % 22 < 14 ? 'gold' : 'white') : 'steel' }); if (zoom) { steps(g, w / 2 + 2, Y, p.zoom, on); if (on) for (const s of [-1, 1]) { g.fillStyle = '#ffd048'; for (let k = 0; k < 4; k++) g.fillRect(w / 2 + (s < 0 ? -56 - k : 56 + k) - 8, Y + k, 1, 8 - k * 2); } } });
   const help = S.helps(p, ui);
-  drawText(g, help, w / 2, bottom + 10, { style: 'dim' });
-  if (ui.hand) { const Z = ui.cur.zone === 'foot' ? [w / 2 - 130, L.foot + i0(ui) * 22 - 6] : [L.x + (ui.cur.i % COLS) * CELL + 9, L[ui.cur.zone] + Math.floor(ui.cur.i / COLS) * CELL - 7]; drawItem(g, S, ui.hand.id, ...Z, p, ui.hand.n); }
+  drawText(g, help, w / 2, bottom + 10, { style: 'white' });
+  if (ui.hand || ui.grip) { const Z = ui.cur.zone === 'foot' ? [w / 2 - 130, L.foot + i0(ui) * 22 - 6] : [L.x + (ui.cur.i % COLS) * CELL + 9, L[ui.cur.zone] + Math.floor(ui.cur.i / COLS) * CELL - 7]; if (ui.hand) drawItem(g, S, ui.hand.id, ...Z, p, ui.hand.n); if (ui.grip?.t > 6) { const [X, Y] = Z, k = Math.min(1, (ui.grip.t - 6) / (HOLD - 6)); g.fillStyle = '#140c1e'; g.fillRect(X - 1, Y + 23, 22, 5); g.fillStyle = '#58e060'; g.fillRect(X, Y + 24, Math.round(20 * k), 3); } }
+  if (ui.split) drawSplit(g, S, p);
 }
 const i0 = (ui) => ui.cur.i;

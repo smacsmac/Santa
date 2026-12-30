@@ -11,13 +11,21 @@ import { things as bank, hall, garland, mat, rodIcon, GINGER, YELLOW, BRICK } fr
 export const DEER = { w: 64, h: 66, cx: 32, foot: 61 };
 const COAT = ramp([0x3c2014, 0x6c3c20, 0xa06434, 0xc88c50, 0xe4b478, 0xf8dcac], 9), PALE = ramp([0x786878, 0xb0a0a4, 0xe0d4cc, 0xf8f0e6, 0xfffdf8], 8), HORN = ramp([0x4c3020, 0x8c6440, 0xc8a070, 0xecd4a4, 0xfff4d4], 7), HOOF = ramp([0x140c14, 0x2c2028, 0x4c3c44, 0x7c6c74], 5);
 /** Five coats; the first is the one it is painted in. */
-const COATS = [COAT, ramp([0x5c5878, 0x948eac, 0xc8c4d4, 0xe8e4ec, 0xf8f6fa, 0xffffff], 9), ramp([0x1c1018, 0x382020, 0x583428, 0x7c4c38, 0xa06c50, 0xc89878], 9), ramp([0x283048, 0x485474, 0x74809c, 0xa0acc0, 0xc8d4e0, 0xecf4f8], 9), ramp([0x5c2008, 0x9c4010, 0xd46c20, 0xf49840, 0xfcc478, 0xffe8b8], 9)];
+export const COATS = [COAT, ramp([0x5c5878, 0x948eac, 0xc8c4d4, 0xe8e4ec, 0xf8f6fa, 0xffffff], 9), ramp([0x1c1018, 0x382020, 0x583428, 0x7c4c38, 0xa06c50, 0xc89878], 9), ramp([0x283048, 0x485474, 0x74809c, 0xa0acc0, 0xc8d4e0, 0xecf4f8], 9), ramp([0x5c2008, 0x9c4010, 0xd46c20, 0xf49840, 0xfcc478, 0xffe8b8], 9)];
 export const COAT_COUNT = COATS.length;
+/** A nose is painted in colours that nothing else has, so that it can be given others; see suit() in town/reindeer.js. */
+export const SNOUT = ramp([0x3f0e2e, 0x7f1a3a, 0xba2a46, 0xe24452, 0xf66a6e, 0xfdb2a6], 9);
+/** The noses there are: colours from dark to light, and the light they give at night. The first one is small and black, the last one is all of the others in turn. */
+export const NOSES = [
+  { name: 'BLACK', dot: 0x2c2838 }, { name: 'RED', dot: 0xff4050, dye: ramp([0x3c0c2c, 0x7c1838, 0xb82844, 0xe04250, 0xf4686c, 0xffb0a4], 9) }, { name: 'ORANGE', dot: 0xff9030, dye: ramp([0x4c1808, 0x98400c, 0xd86c14, 0xf89434, 0xfcc070, 0xffeac0], 9) },
+  { name: 'YELLOW', dot: 0xffd840, dye: ramp([0x4c3008, 0x946c10, 0xd8a820, 0xf8d43c, 0xfcf08c, 0xfffce0], 9) }, { name: 'GREEN', dot: 0x50e868, dye: ramp([0x0c3020, 0x14683c, 0x28a050, 0x54d070, 0xa0f098, 0xe4fcd4], 9) }, { name: 'BLUE', dot: 0x50a8ff, dye: ramp([0x101c50, 0x24409c, 0x3474dc, 0x60a8f8, 0xa8d8fc, 0xe8f8ff], 9) },
+  { name: 'PURPLE', dot: 0xa868ff, dye: ramp([0x24144c, 0x4c2c94, 0x7c4cd4, 0xa880f0, 0xd4b8fc, 0xf4ecff], 9) }, { name: 'PINK', dot: 0xff70c8, dye: ramp([0x3c1048, 0x8c2878, 0xd850a8, 0xf488c8, 0xfcc0e4, 0xfff0fa], 9) }, { name: 'RAINBOW', dot: 0xffffff },
+];
 const LEGS = { stand: [0, 0, 0, 0], a: [6, 3, -4, -7], b: [-5, -2, 5, 2] }; // how far each hoof is from its place: far front, near front, far back, near back
 
 /** dir: d, u, s, and f and b half way between them, as in walkers.js. pose: stand, a, b, graze or blink. only: 'head' leaves everything else out. */
 function deer(dir, pose, { tame = false, nose = false, only = null } = {}) {
-  const d = stand(DEER.w, DEER.h, DEER.cx, DEER.foot), step = LEGS[pose] ?? LEGS.stand, run = pose === 'a' || pose === 'b', b = pose === 'a' ? -2 : 0, shut = pose === 'blink', snout = nose ? CRIMSON : BLACK;
+  const d = stand(DEER.w, DEER.h, DEER.cx, DEER.foot), step = LEGS[pose] ?? LEGS.stand, run = pose === 'a' || pose === 'b', b = pose === 'a' ? -2 : 0, shut = pose === 'blink', snout = nose ? SNOUT : BLACK;
   // Antlers in one piece: a beam and its tines, joined before anything is painted
   const antler = (x, y, s, k = 1) => { const m = d.q.M(); for (const [pts, r] of [[[[0, 0], [2.4, -4.4], [6, -8.6], [6.2, -15.6]], 1.25], [[[2.2, -4], [6.6, -3.8], [8.6, -6.4]], 0.95], [[[5.8, -8.4], [10.6, -9.6], [12, -13.4]], 1]]) m.or(d.q.M().stroke(d.q.path(pts.map(([a, b]) => d.at([x + s * a * k, y + b * k ** 0.5]))), r)); d.q.S(m, HORN, { R: 2, bias: s < 0 ? 0.04 : -0.04 }); };
   const bell = (x, y) => { d.blob(x, y, 1.9, 1.9, GOLD, { R: 2 }); d.dot(x, y + 0.8, 1, 1, 0x7c4410); };
@@ -108,13 +116,12 @@ function deer(dir, pose, { tame = false, nose = false, only = null } = {}) {
   d.blob(0, -13.6 + b, 5, 5, PALE, { R: 4, w: 0 }); d.form([[-2.6, -18 + b], [0, -22 + b], [2.6, -18 + b], [0, -11.6 + b, 1]], PALE, { R: 2, bias: 0.08 });
   return d.p;
 }
-const dye = (p, ...pairs) => { const m = new Map(); for (const [a, b] of pairs) a.forEach((c, i) => m.set(c, b[i])); return p.clone().map((c) => m.get(c) ?? c); };
 const POSES = { f: ['stand', 'blink', 'a', 'b'], b: ['stand', 'a', 'b'], d: ['stand', 'blink', 'a', 'b', 'graze'], u: ['stand', 'a', 'b'], s: ['stand', 'blink', 'a', 'b', 'graze'] };
-function herd(opts, dress) {
+function herd(opts) {
   const set = {};
   for (const [dir, list] of Object.entries(POSES)) set[dir] = Object.fromEntries(list.map((k) => [k, deer(dir, k, opts)]));
   for (const [name, dir] of [['head', 'd'], ['headf', 'f']]) set[name] = Object.fromEntries(['stand', 'a', 'b'].map((k) => [k, deer(dir, k, { ...opts, only: 'head' })])); // drawn once more, over whoever sits behind it
-  return dress.map((pairs) => Object.fromEntries(Object.entries(set).map(([dir, v]) => [dir, Object.fromEntries(Object.entries(v).map(([k, p]) => [k, (pairs.length ? dye(p, ...pairs) : p).canvas()]))])));
+  return Object.fromEntries(Object.entries(set).map(([dir, v]) => [dir, Object.fromEntries(Object.entries(v).map(([k, p]) => [k, p.canvas()]))]));
 }
 
 // --- Where they live -----------------------------------------------------------------------------------------
@@ -193,13 +200,8 @@ function mini({ p }, size, part = 1) {
 
 export const reindeerSteps = [
   (a) => {
-    a.deer = COATS.map(() => ({})); // a.deer[coat].wild, .red and .blue; the last coat has a nose that shines
-    const last = COATS.length - 1;
-    for (const nose of [false, true]) {
-      const coats = COATS.map((_, i) => i).filter((i) => nose === (i === last)), own = (i) => (i ? [[COAT, COATS[i]]] : []);
-      herd({ nose }, coats.map(own)).forEach((set, k) => { a.deer[coats[k]].wild = set; });
-      herd({ nose, tame: true }, coats.flatMap((i) => [own(i), [...own(i), [CRIMSON.filter((c) => !nose || c), nose ? CRIMSON : ROYAL]]])).forEach((set, k) => { a.deer[coats[k >> 1]][k % 2 ? 'blue' : 'red'] = set; });
-    }
+    // Brown, with a red saddle: everything else is a matter of dye. bright: with a nose that shines
+    a.deer = Object.fromEntries([['plain', false], ['bright', true]].map(([name, nose]) => [name, { wild: herd({ nose }), tame: herd({ nose, tame: true }) }]));
   },
   (a) => {
     a.town.hitch = [still(hitch(CRIMSON)), still(hitch(ROYAL))]; a.town.stable = still(barn()); a.town.bale = still(bale()); a.town.trough = still(trough());

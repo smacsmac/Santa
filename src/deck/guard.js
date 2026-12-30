@@ -90,7 +90,7 @@ export class Guard {
     if (boat.sore > 6) name = 'hurt'; else if (this.swing) { name = this.stroke % 2 ? 'cut' : 'lift'; i = age < 3 ? 0 : age < 5 ? 1 : age < 8 ? 2 : 3; } else if (this.up) name = this.vu > 0 ? 'rise' : 'fall'; else if (this.puffed) { name = 'crouch'; i = 0; } else if (boat.cheer) name = 'cheer';
     y -= Math.round(this.up);
     const list = set[name], n = i % list.length, hand = set.hands[name]?.[n];
-    this.x = x; this.y = y; this.saber = bladeOf(look, 1);
+    this.x = x; this.y = y; this.saber = bladeOf(look, S.who[1]);
     if (knight && this.tired && !this.swing && this.tired % 8 < 3) glow(g, x - 16, y - 34, 26, 0xa0c0ff, 0.4);
     sprite(g, list[n], x - (this.clang ? -2 : 0), y, true, SANTA.cx, SANTA.foot);
     if (hand && name !== 'cheer') drawSaber(g, S, this, x - (hand[0] - SANTA.cx), y + hand[1] - SANTA.foot, hand[2], age);

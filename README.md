@@ -16,11 +16,11 @@ Un jeu d'action de Noël dans l'esprit du SNES, en 640×360 (2,5 fois la résolu
 | Coup de sabre ou d'épée | X (ou L) | Entrée ou + | X ou RT | Bouton vert |
 | Lever le bouclier (Robin) | Bas | 5 | Bas | Pouce vers le bas |
 | Changer de héros | Tab (ou E, Retour arrière) | 9 ou 7 | Back ou LB | Bouton violet |
-| En bateau : changer de voie, sauter | Flèches, Espace | | Croix ou stick, A | Glisser le pouce, bouton rouge |
-| De côté : sauter, plonger | Espace, Bas | | A, Bas ou B | Boutons rouge et bleu |
+| En bateau : changer de voie, sauter | Flèches, Espace | 4 et 6, 0 | Croix ou stick, A | Glisser le pouce, bouton rouge |
+| De côté : sauter, plonger | Espace, Bas | 0, 5 | A, Bas ou B | Boutons rouge et bleu |
 | De côté, à l'arrière : renvoyer les boules | X | Entrée ou + | X ou RT | Bouton vert, à gauche |
-| De côté, à l'arrière : sauter les oursins | (seul : le bateau saute) | 0 ou 8 | A ou Y | Bouton violet, à gauche |
-| En bateau : viser, tirer | X (droit devant) ou un clic | 4 et 6 (et 8 et 5 en difficile), 0 | Croix ou stick, A | Toucher le pirate |
+| De côté, à l'arrière : sauter les oursins | Espace (seul : le bateau saute) | 0 ou 8 | A ou Y | Bouton violet, à gauche |
+| En bateau : viser, tirer | Seul : X (droit devant) ou un clic ; à deux : flèches, Espace | 4 et 6 (et 8 et 5 en difficile), 0 | Croix ou stick, A | Toucher le pirate |
 | Valider | Entrée ou Espace | 0 | A ou Start | Toucher |
 | Pause, ou passer une cinématique | Entrée ou Échap | | Start | En haut à droite |
 | Couper le son / plein écran | M / F | | | |
@@ -41,6 +41,7 @@ Dans **Christmas Town** (niveau 2), les boutons servent à la vie de tous les jo
 | Voir la ferme de plus loin ou de plus près | B (ou - et =) | / | Stick droit, haut ou bas (ou appuyer dessus) | Dans le sac : Zoom |
 | Ouvrir le sac (et quitter) | Entrée, I ou Échap | * | Start | En haut à droite |
 | Dans le sac ou le coffre : prendre et poser / envoyer de l'autre côté / fermer | Espace / X / Échap | 0 / Entrée / . | A / X / B | Toucher une case, puis une autre |
+| Prendre une partie d'une pile | Garder Espace, puis choisir le nombre | Garder 0 | Garder A | Garder le doigt sur la case |
 | Changer de héros | Tab | - | Back | Bouton violet |
 
 À deux : deux manettes, une manette et le clavier, ou le clavier et le pavé numérique.
@@ -85,13 +86,13 @@ Environ cinq minutes, en deux moitiés.
 
 ![Le bateau](preview-boat.png)
 
-On voit le bateau de derrière, d'en haut. Le jetpack sert de moteur. Le joueur 1 tient la barre, le joueur 2 le lance-neige. Trois étapes, trois ambiances : les îles en bonbon au soleil, la passe de glace dans la brume, puis la tempête des pirates, avec pluie et éclairs.
+On voit le bateau de derrière, d'en haut. Le jetpack sert de moteur. L'un tient la barre, l'autre le lance-neige : à deux, un écran demande d'abord « Qui fait quoi ? », et chacun met son icône dans une case. On ne part que si les deux cases sont prises. Le choix vaut pour les deux moitiés du voyage. Trois étapes, trois ambiances : les îles en bonbon au soleil, la passe de glace dans la brume, puis la tempête des pirates, avec pluie et éclairs.
 
 - **Trois voies.** On passe de l'une à l'autre pour ramasser les bonbons et éviter les obstacles. Icebergs et tentacules : on change de voie. Cannes, glaçons et oursins : on saute, d'autant plus haut qu'on garde appuyé. Guirlandes et mouettes : on reste en bas.
 - **Chocolat chaud** : à fond pendant quatre secondes, le bateau casse tout et attire les bonbons. **Tremplin** : un grand saut.
 - **Manchots pirates** : des barques qui lancent du charbon (un cercle rouge montre où il tombe), des canards gonflables qui foncent droit devant (on peut leur sauter dessus), des poursuivants qui arrivent par derrière.
 - **Lance-neige** : en *Standard*, gauche et droite choisissent la voie et la boule trouve sa cible ; en *Difficile*, le viseur est libre. Les boules cassent aussi la glace, les oursins et les tentacules, et ouvrent les cadeaux accrochés aux ballons.
-- **Boule géante** : les bonbons ramassés par le joueur 1 remplissent la jauge du joueur 2. Pleine, elle balaie tous les pirates.
+- **Boule géante** : les bonbons ramassés par celui qui conduit remplissent la jauge du lance-neige. Pleine, elle balaie tous les pirates.
 - **Le Capitaine Glaçon** ferme la marche : il faut viser ses canons quand ils s'ouvrent.
 - **Seul**, on conduit et l'autre héros tire tout seul. Un deuxième joueur peut prendre le lance-neige à tout moment.
 
@@ -101,9 +102,9 @@ On voit le bateau de derrière, d'en haut. Le jetpack sert de moteur. Le joueur 
 
 Le bateau s'envole, la vue pivote, et on continue de gauche à droite, du crépuscule à la nuit étoilée.
 
-- **Joueur 1** : il saute par-dessus la glace et les oursins, et **plonge** sous les icebergs. Tant qu'on garde le bouton appuyé, le jetpack fait planer le bateau. En plongée, une bulle de verre se referme sur le bateau, qui devient sous-marin. Au fond, il y a des coffres. En *Standard*, une flèche montre s'il faut sauter ou plonger.
-- **Joueur 2** : debout à l'arrière, face aux pirates, il **renvoie les boules de neige** au sabre. En *Standard*, on a de la marge ; en *Difficile*, il faut attendre que la boule soit proche. Au tout dernier moment, c'est « PARFAIT ! » et la boule repart deux fois plus fort.
-- **Les oursins** ne se frappent pas : il faut sauter par-dessus. Le joueur 2 saute sur place, ou le joueur 1 fait sauter ou plonger tout le bateau.
+- **Celui qui conduit** saute par-dessus la glace et les oursins, et **plonge** sous les icebergs. Tant qu'on garde le bouton appuyé, le jetpack fait planer le bateau. En plongée, une bulle de verre se referme sur le bateau, qui devient sous-marin. Au fond, il y a des coffres. En *Standard*, une flèche montre s'il faut sauter ou plonger.
+- **Celui qui défend**, debout à l'arrière, face aux pirates, **renvoie les boules de neige** au sabre. En *Standard*, on a de la marge ; en *Difficile*, il faut attendre que la boule soit proche. Au tout dernier moment, c'est « PARFAIT ! » et la boule repart deux fois plus fort.
+- **Les oursins** ne se frappent pas : il faut sauter par-dessus. Celui qui défend saute sur place, ou celui qui conduit fait sauter ou plonger tout le bateau.
 - **Frapper dans le vide** plusieurs fois de suite essouffle : mieux vaut viser que d'appuyer sans arrêt.
 - **Avec Robin à l'arrière**, le bouclier arrête une boule manquée, puis il lui faut un instant pour revenir.
 - **La baleine** lance le bateau vers une guirlande de bonbons. Le **chocolat chaud** permet de tout casser.
@@ -133,7 +134,7 @@ Une île vue de dessus, à explorer et à cultiver, dans l'esprit de Stardew Val
 - **Nougat**, l'ours bâtisseur, attend à la ferme. Avec 20 neiges ramassées à la pelle, il construit un igloo où l'on veut (3 × 3 cases ; les arbres qui gênent disparaissent). Chaque héros a le sien.
 - **Dans l'igloo**, bien plus grand à l'intérieur : un lit pour dormir jusqu'au lendemain et un coffre avec la hache, la pioche, la houe et 10 graines.
 - **Les sucres d'orge** poussent même en hiver, sans arrosage : préparer la terre avec la houe, semer, dormir trois nuits, récolter.
-- **La hotte** rouge, à côté de Nougat : ce qu'on y met est vendu pendant la nuit. Nougat revend des graines à 20 pièces.
+- **La hotte** rouge, à côté de Nougat : ce qu'on y met est vendu pendant la nuit. Pour n'en vendre qu'une partie, on garde le bouton vert appuyé sur la pile, on choisit combien, et on pose cette part dans une autre case. Nougat revend des graines à 20 pièces.
 - **Les journées** : 10 minutes passent en 7 secondes, de 6 h à 2 h du matin. La nuit tombe vers 18 h. L'heure s'arrête quand on parle ou qu'on range son sac.
 - **Le sabre laser** se choisit dans la barre, comme les autres outils. Il coupe aussi les arbres, les bûches et les pierres, mais donne à peu près deux fois moins de bois ou de pierre que la hache et la pioche. Le jetpack passe par-dessus les arbres, et on peut lancer une boule de neige à l'autre joueur.
 - **Chez les marchands**, chaque plat, chaque canne et chaque construction a son image et son prix. Un prix en rouge pâle : il manque encore quelque chose.
@@ -147,7 +148,7 @@ Au nord de la ferme : une cascade, un pont, un ponton, et deux maisons où l'on 
 ![La rivière](preview-river.png)
 
 - **Le magasin de pêche** : Moustache, le morse, offre une première canne et achète tous les poissons. Il vend des appâts (ça mord deux fois plus vite) et trois meilleures cannes : sucre d'orge (300 pièces), glace (1000) et dorée (3000). Avec chacune, ça mord plus vite, le sucre d'orge est plus long, et les poissons sont plus gros et plus rares. L'aquarium se remplit avec chaque nouvelle sorte.
-- **La pêche** : dans la rivière, et dans la mer depuis la plage, qui a maintenant son ponton. On lance avec le bouton bleu ; si on le garde appuyé, une barre se remplit et la ligne part plus loin, là où les poissons sont un peu plus gros et plus rares. On attend le « ! », on appuie sur le bouton vert, puis on le garde appuyé pour faire monter le sucre d'orge et tenir le poisson dedans jusqu'à allumer les cinq étoiles. Parfois, un cadeau flotte dans la barre. Il y a dix sortes de poissons, chacun avec sa taille et son record, et 500 pièces pour qui les trouve toutes.
+- **La pêche** : dans la rivière, et dans la mer depuis la plage, qui a maintenant son ponton. On lance avec le bouton bleu ; si on le garde appuyé, une barre se remplit et la ligne part plus loin, là où les poissons sont un peu plus gros et plus rares. On attend le « ! », on appuie sur le bouton vert, puis on le garde appuyé pour faire monter le sucre d'orge et tenir le poisson dedans jusqu'à allumer les cinq étoiles. Parfois, un cadeau flotte dans la barre. Il y a dix sortes de poissons, chacun avec sa taille et son record, et 500 pièces pour qui les trouve toutes. La nuit, le poisson-lanterne éclaire celui qui l'a choisi dans sa barre.
 - **Le restaurant « Au Pudding d'or »** : Cannelle, en pain d'épices, paie trois fois le prix pour le poisson du jour (trois par jour). Ses plats ont un effet pendant quelques heures du jeu, affiché à côté des cœurs :
 
 | Plat | Prix | Effet |
@@ -167,10 +168,15 @@ La sole flocon, un poisson de la rivière, rend discret elle aussi quand on la m
 - **Deux rennes sauvages**, un par joueur, vivent dans le pré, au sud du restaurant ; l'un des deux a le nez rouge. D'autres viendront plus tard. Ils se sauvent dès qu'on approche, plus vite que quelqu'un à pied. On les rattrape avec le jetpack, ou on s'approche sans bruit grâce à la meringue ou à la sole.
 - **Le dressage** : on saute sur son dos avec le bouton vert, et le renne se cabre. Il faut appuyer sur le bouton qui apparaît au-dessus de la tête : vert, bleu, jaune ou rouge, dans un ordre différent à chaque fois. Cinq fois en *Standard*, où se tromper de bouton fait seulement perdre un peu de temps ; sept fois et plus vite en *Difficile*. Après trois ratés, on tombe dans la neige et on recommence.
 - **À dos de renne**, on va presque deux fois plus vite, et le bouton vert fait un grand bond au-dessus des arbres. On passe d'une région à l'autre sans descendre.
-- **Le bouton vert à côté de lui** ouvre son menu : monter, le faire suivre ou attendre, son sac (30 cases de plus), une friandise, son nom, rentrer chez lui. Les caresses et les friandises remplissent ses cinq cœurs, et il court un peu plus vite.
+- **Le bouton vert à côté de lui** ouvre son menu : monter, le faire suivre ou attendre, le caresser, une friandise, son sac (30 cases de plus), son nom, son apparence, rentrer chez lui.
+- **Ses cinq cœurs** : une caresse et une friandise (du houx ou un sucre d'orge) par jour, un demi-cœur chacune. Plus il a de cœurs, plus il court vite.
+- **Son apparence** : cinq pelages, et neuf couleurs de nez, du noir à l'arc-en-ciel. La nuit, sa lueur a la couleur de son nez.
+
+![L'apparence des rennes](preview-looks.png)
+
 - **Le bouton rouge** le siffle : il arrive de n'importe où.
 - **Le dressage à la souris** : on clique sur la bonne touche, en bas de l'écran.
-- **Nougat construit** un poteau en sucre d'orge près de l'igloo (8 bois, un par héros), puis une écurie de six places (50 bois et 30 pierres), où l'on entre et d'où l'on sort à dos de renne. Pour l'instant, c'est un renne par héros, avec ou sans écurie. Il fait aussi des lanternes, des bancs, des sapins décorés et des bonshommes de neige.
+- **Nougat construit** un poteau en sucre d'orge près de l'igloo (8 bois) : chaque héros a le sien, et son renne y dort. Il construit aussi une écurie de six places (50 bois et 30 pierres), pour les rennes qui viendront plus tard ; on y entre et on en sort à dos de renne. Le poteau et l'écurie se déplacent gratuitement, autant de fois qu'on veut : il suffit de demander à Nougat. Il fait aussi des lanternes, des bancs, des sapins décorés et des bonshommes de neige.
 
 Les barrières rouges et blanches marquent les chemins vers la suite : le nord de la plage, la forêt, les mines et la ville avec son château.
 
@@ -188,6 +194,7 @@ Les barrières rouges et blanches marquent les chemins vers la suite : le nord d
 - [x] Christmas Town, troisième partie : les rennes, l'écurie, les plats à effets et les quatre cannes
 - [x] Images dans les menus des marchands, lancer long, sabre pour couper, marche en diagonale, dressage à quatre boutons
 - [x] Jusqu'à quatre fermes, un igloo et un renne par héros, zoom pour chaque joueur, manettes attachées à leur joueur
+- [x] « Qui fait quoi ? » sur le bateau, apparence des rennes, demi-cœurs, écurie à déplacer, piles à partager, poisson-lanterne
 - [ ] Christmas Town, la suite : forêt, mines, ville et château
 
 ## Organisation du code
@@ -195,9 +202,9 @@ Les barrières rouges et blanches marquent les chemins vers la suite : le nord d
 Aucune installation ni compilation : du JavaScript simple. Tous les dessins et tous les sons sont générés par le code au démarrage.
 
 - `src/main.js` : démarrage, boucle de jeu, changement d'écran
-- `src/scenes/` : un fichier par écran, `backdrop.js` pour tout ce qui bouge dans le village et `pads.js` pour les manettes perdues ou en trop
+- `src/scenes/` : un fichier par écran, `backdrop.js` pour tout ce qui bouge dans le village et `pads.js` pour les manettes perdues ou en trop, `crew.js` pour « Qui fait quoi ? »
 - `src/stage/` : le niveau (`level.js` = plan des salles, `player.js` = mouvements des héros, `team.js` = le duo et le partenaire automatique, `saber.js` = sabres laser, `foes.js` = ennemis, `things.js` et `relics.js` = objets et pièges, `story.js` = cinématiques, `flight.js` = vol, `finale.js` = fin)
-- `src/voyage/` : le bateau (`course.js` = plan du parcours, `items.js` = obstacles et bonbons, `boat.js` = bateau et équipage, `gunner.js` = lance-neige, `pirates.js` = manchots pirates et Capitaine, `sea.js` = mer, ciel et coucher de soleil, `view.js` = perspective, `tale.js` = petites scènes)
+- `src/voyage/` : le bateau (`roles.js` = qui conduit et qui défend, `course.js` = plan du parcours, `items.js` = obstacles et bonbons, `boat.js` = bateau et équipage, `gunner.js` = lance-neige, `pirates.js` = manchots pirates et Capitaine, `sea.js` = mer, ciel et coucher de soleil, `view.js` = perspective, `tale.js` = petites scènes)
 - `src/deck/` : le bateau vu de côté (`course.js` = plan du parcours, `items.js` = obstacles et trésors, `boat.js` = saut et plongée, `guard.js` = renvoi des boules, `foes.js` = pirates, prison et Capitaine, `night.js` = ciel et mer, `tale.js` = petites scènes)
 - `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `folk.js` = les six habitants et ce qui est à chacun, `farmer.js` = mouvements et outils, `way.js` = les huit directions, `fishing.js` = pêche, poissons et canards, `reindeer.js` = rennes, `build.js` = constructions de Nougat, `items.js` = objets, plats et cannes, `panel.js` = sac, coffres, album des poissons et noms des rennes, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
 - `src/art/` : village, Santa, princesse, portraits, logo, villageois, prison, usine, île, temple. Les décors du niveau sont peints en arrière-plan (`worker.js`) pendant les menus

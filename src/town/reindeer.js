@@ -1,17 +1,19 @@
 // Reindeer: shy ones by the river, and the ones that have made friends with
 // somebody. S.herd is the list of all of them, wherever they are.
+import { mix } from '../core/pix.js';
 import { drawText } from '../core/font.js';
 import { tr, language } from '../core/lang.js';
 import { glow } from '../core/fx.js';
 import { plate, sprite, spot } from '../stage/draw.js';
-import { DEER, BARN, COAT_COUNT } from '../art/reindeer.js';
+import { CRIMSON } from '../art/chibi.js';
+import { DEER, COATS, COAT_COUNT, SNOUT, NOSES } from '../art/reindeer.js';
 import { WALKER } from '../art/walkers.js';
 import { T, SNOW, SEA, WATER, BANK, VOID, KINDS, BARE, MEADOW } from './world.js';
 import { stow } from './items.js';
 import { bang } from './fishing.js';
 import { viewOf, wayOf } from './way.js';
 import { button, PAINT } from './hud.js';
-import { dyed } from './folk.js';
+import { DYE, recolour } from './folk.js';
 
 export const NEEDED = 5, NAME_LENGTH = 10, BAG = 30;
 const TOP = 2.5, WIND = 190, SHY = 104, REACH = 27;
@@ -39,7 +41,7 @@ export function gather(herd, chests, team, more = false) {
   while (all.length < kept.length + need) all.push(wild(1 + Math.max(0, ...all.map((d) => d.id)), [...FIRST, 1, 2, 3].find((c) => !all.some((d) => d.coat === c)) ?? Math.floor(Math.random() * COAT_COUNT)));
   return all;
 }
-const KEPT = ['id', 'coat', 'owner', 'name', 'place', 'x', 'y', 'dir', 'mode', 'bag', 'love', 'fed', 'petted', 'rode'];
+const KEPT = ['id', 'coat', 'nose', 'owner', 'name', 'place', 'x', 'y', 'dir', 'mode', 'bag', 'love', 'fed', 'petted', 'rode'];
 export const packHerd = (herd) => herd.map((d) => Object.fromEntries(KEPT.map((k) => [k, k === 'x' || k === 'y' ? Math.round(d[k]) : k === 'mode' ? (d.owner === null ? 'graze' : ['follow', 'home'].includes(d.mode) ? d.mode : 'stay') : d[k]])));
 
 // --- Whose is it? -------------------------------------------------------------------------------------------
@@ -48,11 +50,9 @@ export const mine = (S, p, d) => d.owner !== null && d.owner === p.own;
 export const herdOf = (S, p) => S.herd.filter((d) => mine(S, p, d));
 /** One each, for now. */
 export const roomFor = (S, p) => !S.herd.some((d) => d.owner === p.own);
-const stallOf = (S, d) => S.herd.filter((q) => q.owner !== null).indexOf(d);
-/** Where it goes when told to go home. */
+/** Where it goes when told to go home: to the post of its owner, always. The stable is for friends who are yet to come. */
 export function homeOf(S, d) {
-  const i = stallOf(S, d), h = S.posts[d.owner] ?? null;
-  if (S.barn && i >= 0 && i < BARN.stalls) return { place: 'stable', x: BARN.x + i * BARN.step + BARN.step / 2 - 1, y: 99, dir: 'd', way: null };
+  const h = S.posts[d.owner] ?? null;
   return h ? { place: 'farm', x: (h.x + 0.5) * T + 27, y: (h.y + 1) * T + 1, dir: 'l', way: null } : null;
 }
 export const nameOf = (d) => d.name || tr('REINDEER');
@@ -123,9 +123,9 @@ function friend(S, R, d) {
   if (!p && (d.mode === 'follow' || (d.mode === 'come' && !d.to))) d.mode = 'stay'; // nobody to follow today
   if (d.mode === 'follow') {
     if (p.place !== R.name) return;
-    const line = S.herd.filter((q) => q.owner === d.owner && q.mode === 'follow' && q.place === R.name), k = line.indexOf(d), at = p.trail[p.trail.length - 5 - k * 5] ?? [p.x - 24 - k * 20, p.y], n = far(p, d), [x, y] = [at[0] - d.x, at[1] - d.y], m = Math.hypot(x, y);
+    const line = S.herd.filter((q) => q.owner === d.owner && q.mode === 'follow' && q.place === R.name), k = line.indexOf(d), at = p.trail[p.trail.length - 7 - k * 5] ?? [p.x - 36 - k * 20, p.y], n = far(p, d), [x, y] = [at[0] - d.x, at[1] - d.y], m = Math.hypot(x, y);
     if (n > 460) { d.x = at[0]; d.y = at[1]; return; }
-    if (n < 34 + k * 20 || m < 3) return;
+    if (n < 46 + k * 20 || m < 3) return; // a little room to turn round in
     const v = Math.min(m, clamp(m * 0.09, 1.2, 4.2)); go(S, R, d, (x / m) * v, (y / m) * v, true); return;
   }
   if (d.mode === 'come') { // called: straight on, over everything
@@ -207,7 +207,7 @@ function thrown(S, R, p, d) {
   S.sound('tumble'); S.hint(p, 'WHOA! SO CLOSE! CATCH IT AND TRY AGAIN.');
 }
 function tamed(S, R, p, d) {
-  Object.assign(d, { owner: p.own, mode: 'ride', bag: Array(BAG).fill(null), love: 1, petted: S.day }); p.tame = null; p.ride = d; p.z = 0;
+  Object.assign(d, { owner: p.own, mode: 'ride', bag: Array(BAG).fill(null), love: 1, fed: 0, petted: 0 }); p.tame = null; p.ride = d; p.z = 0;
   S.told.add('tamed'); S.sting('tamed'); heart(R, d, 12); p.cheer = 0; p.hints.length = 0;
   for (let i = 0; i < 4; i++) R.bits.push(...S.puff(d.x, d.y - 16, 6, ['#ffd848', '#ff90a8', '#a0e8ff', '#ffffff'][i], 34));
   p.script = S.christen(p, d, true);
@@ -253,11 +253,13 @@ export function tagAlong(S, p) {
   if (R.inside && R.name !== 'stable') return;
   for (const [i, d] of S.herd.filter((q) => mine(S, p, q) && q.mode === 'follow').entries()) if (d.place !== p.place) Object.assign(d, { place: p.place, x: p.x + (i % 2 ? 12 : -12), y: p.y + (R.inside ? -4 : 0), z: 0 });
 }
+/** At its post, or next to the igloo as long as there is none. */
+export function lodge(S, d) { const h = homeOf(S, d), ig = S.homes[d.owner]; if (h) Object.assign(d, h, { mode: 'home' }); else if (ig) Object.assign(d, { place: 'farm', x: (ig.x + 3) * T + 16, y: (ig.y + 3) * T - 2, dir: 'l', way: null, mode: 'stay' }); else d.mode = 'stay'; }
 /** Bed time: friends go home by themselves, and the wild ones are back in the meadow. */
 export function herdSleeps(S) {
   for (const p of S.team) p.ride = p.tame = null;
   for (const d of S.herd) {
-    if (d.owner !== null) { const h = homeOf(S, d), ig = S.homes[d.owner]; if (h) Object.assign(d, h, { mode: 'home' }); else if (ig) Object.assign(d, { place: 'farm', x: (ig.x + 3) * T + 16, y: (ig.y + 3) * T - 2, dir: 'l', way: null, mode: 'stay' }); else d.mode = 'stay'; } else { const [x, y] = spotIn(); Object.assign(d, { place: 'river', x, y, mode: 'graze' }); }
+    if (d.owner !== null) lodge(S, d); else { const [x, y] = spotIn(); Object.assign(d, { place: 'river', x, y, mode: 'graze' }); }
     Object.assign(d, { z: 0, wind: WIND, to: null, then: null });
   }
 }
@@ -265,17 +267,27 @@ export function herdSleeps(S) {
 export const pace = (d) => 2.95 + (d.love ?? 0) * 0.09;
 
 // --- The picture ---------------------------------------------------------------------------------------------------------
-const suits = new WeakMap(); // the red one, dyed for whoever is not one of the first two
+/** Which nose? Until somebody chooses one, only the ginger ones have a red nose. */
+export const noseOf = (d) => d.nose ?? (d.coat % COAT_COUNT === COAT_COUNT - 1 ? 1 : 0);
+const BRIGHT = NOSES.filter((n) => n.dye), TURN = 34; // how long a rainbow keeps each of its colours
+/** The colour of the light a nose gives, or null: black ones give none. */
+export function beam(S, d) {
+  const n = NOSES[noseOf(d)], i = Math.floor(S.t / TURN); if (n.dye) return n.dot;
+  return noseOf(d) ? mix(BRIGHT[i % BRIGHT.length].dot, BRIGHT[(i + 1) % BRIGHT.length].dot, (S.t % TURN) / TURN) : null;
+}
+const suits = new WeakMap();
+/** All pictures of one reindeer: its coat, its nose, and a saddle in the colour of its owner. Each is dyed when it is needed for the first time. */
 export function suit(S, d) {
-  const all = S.art.deer[d.coat % COAT_COUNT], i = d.owner;
-  if (i === null) return all.wild;
-  if (i < 2 || d.coat % COAT_COUNT === COAT_COUNT - 1) return i ? all.blue : all.red; // the colour of a red nose is not to be touched
-  let mine = suits.get(all); if (!mine) suits.set(all, mine = []);
-  return (mine[i] ??= Object.fromEntries(Object.entries(all.red).map(([dir, v]) => [dir, Object.fromEntries(Object.entries(v).map(([k, img]) => [k, dyed(img, i)]))])));
+  const n = noseOf(d), coat = d.coat % COAT_COUNT, nose = NOSES[n].dye ? n : n && NOSES.indexOf(BRIGHT[Math.floor(S.t / TURN + 0.5) % BRIGHT.length]), key = `${coat}/${nose}/${d.owner}`;
+  let all = suits.get(S.art.deer); if (!all) suits.set(S.art.deer, all = {});
+  if (all[key]) return all[key];
+  const from = S.art.deer[nose ? 'bright' : 'plain'][d.owner === null ? 'wild' : 'tame'], dyes = [...(coat ? [[COATS[0], COATS[coat]]] : []), ...(nose ? [[SNOUT, NOSES[nose].dye]] : []), ...(DYE[d.owner] ? [[CRIMSON, DYE[d.owner]]] : [])];
+  const lazy = (v) => { const o = {}; for (const k of Object.keys(v)) { let img = null; Object.defineProperty(o, k, { enumerable: true, get: () => (img ??= dyes.length ? recolour(v[k], dyes) : v[k]) }); } return o; };
+  return (all[key] = Object.fromEntries(Object.entries(from).map(([dir, v]) => [dir, lazy(v)])));
 }
 const poseOf = (d, dir, t) => (d.z > 0 ? 'a' : d.moving > 0 ? ['a', 'stand', 'b', 'stand'][Math.floor(d.step) % 4] : d.pose === 'graze' && dir !== 'u' ? 'graze' : dir !== 'u' && dir !== 'b' && (t + d.id * 47) % 200 < 8 ? 'blink' : 'stand');
-const NOSE = { d: [0, 17], s: [25, 31], f: [15, 25] };
-const shine = (g, S, d, x, y, dir, flip) => { if (d.coat === COAT_COUNT - 1 && S.time > 1060 && NOSE[dir]) glow(g, x + (flip ? -1 : 1) * NOSE[dir][0], y - NOSE[dir][1], 15, 0xff4050, 0.75 + 0.15 * Math.sin(S.t * 0.09)); };
+export const NOSE = { d: [0, 17], s: [25, 31], f: [15, 25] };
+const shine = (g, S, d, x, y, dir, flip) => { const c = NOSE[dir] && S.time > 1060 && beam(S, d); if (c) glow(g, x + (flip ? -1 : 1) * NOSE[dir][0], y - NOSE[dir][1], 15, c, 0.75 + 0.15 * Math.sin(S.t * 0.09)); };
 export function drawDeer(g, S, d) {
   const [dir, flip] = viewOf(d), set = suit(S, d)[dir], k = poseOf(d, dir, S.t), y = d.y - (d.z ?? 0), a = d.mode === 'away' ? clamp(d.n / 24, 0, 1) : 1;
   g.globalAlpha = a; spot(g, d.x, d.y - 1, d.z ? 24 : 30, d.z ? 0.24 : 0.34);
@@ -301,7 +313,8 @@ export function drawHearts(g, R) {
   g.globalAlpha = 1;
 }
 const HEART = ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'];
-const pip = (g, x, y, on, c = '#ff5878') => { for (const [o, col] of [[1, '#140c1e'], [0, on ? c : '#48407c']]) HEART.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === 'x') { g.fillStyle = col; g.fillRect(x + i - o, y + j - o, 1 + o * 2, 1 + o * 2); } })); };
+/** on: all of it, or 0.5 for the left half. */
+export const pip = (g, x, y, on, c = '#ff5878') => { for (const [o, col, w] of [[1, '#140c1e', 7], [0, '#48407c', 7], ...(on > 0 ? [[0, c, on < 1 ? 4 : 7]] : [])]) HEART.forEach((r, j) => [...r.slice(0, w)].forEach((ch, i) => { if (ch === 'x') { g.fillStyle = col; g.fillRect(x + i - o, y + j - o, 1 + o * 2, 1 + o * 2); } })); };
 /** Above the heads: buttons to press, names, how good friends they are. at: from a place in this region to the player's view. */
 export function drawSigns(g, S, p, R, at) {
   const { w } = p.view;
@@ -321,6 +334,6 @@ export function drawSigns(g, S, p, R, at) {
   const near = p.box || p.ride ? [] : S.herd.filter((d) => d.place === R.name && d.owner !== null && d.mode !== 'ride' && far(d, p) < 56).sort((a, b) => far(a, p) - far(b, p)).slice(0, 1);
   for (const d of near) {
     const s = nameOf(d), W = s.length * 8 + 10, [x, y0] = at(d.x, d.y - (d.z ?? 0) - 52), y = y0 - 22;
-    plate(g, x - W / 2, y, W, 14, 0.6); drawText(g, s, x, y + 3, { style: mine(S, p, d) ? 'gold' : 'white' }); if (mine(S, p, d)) for (let i = 0; i < 5; i++) pip(g, x - 21 + i * 9, y - 9, i < d.love);
+    plate(g, x - W / 2, y, W, 14, 0.6); drawText(g, s, x, y + 3, { style: mine(S, p, d) ? 'gold' : 'white' }); if (mine(S, p, d)) for (let i = 0; i < 5; i++) pip(g, x - 21 + i * 9, y - 9, Math.min(1, d.love - i));
   }
 }
