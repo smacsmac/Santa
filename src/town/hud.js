@@ -13,6 +13,7 @@ import { isRod } from './fishing.js';
 import { herdOf } from './reindeer.js';
 import { PLANS, have, onFarm } from './build.js';
 import { milked } from './dairy.js';
+import { themeOf } from './theme.js';
 
 const CELL = 26;
 export const barAt = (w) => ({ x: Math.round((w - COLS * CELL) / 2), y: 328 });
@@ -22,24 +23,25 @@ export const PANEL = { w: 162, h: 48 };
 export const panelAt = (S) => (S.team.length > 1 ? 320 - PANEL.w / 2 : 640 - PANEL.w - 8 - (S.game.input.device === 'touch' ? 38 : 0));
 
 export function drawClock(g, S) {
-  const x = panelAt(S), y = 7, { w, h } = PANEL;
-  frame(g, x, y, w, h, '#fff6e4');
+  const x = panelAt(S), y = 7, { w, h } = PANEL, C = themeOf(S.team[0]);
+  frame(g, x, y, w, h, C.fill);
   bauble(g, x + 21, y + 26, S.time);
   const L = x + 42;
-  drawText(g, `${tr(weekday(S.day))} ${date(S.day)}`, L, y + 5, { align: 'left', style: 'red' });
-  drawText(g, tr(season(S.day)), x + w - 5, y + 5, { align: 'right', style: 'ink' });
-  g.fillStyle = '#e8c890'; g.fillRect(L, y + 16, w - 47, 1);
-  drawText(g, hour(S.time), L, y + 20, { align: 'left', style: S.time > 1440 && S.t % 30 < 15 ? 'red' : 'ink' });
+  drawText(g, `${tr(weekday(S.day))} ${date(S.day)}`, L, y + 5, { align: 'left', style: C.head });
+  drawText(g, tr(season(S.day)), x + w - 5, y + 5, { align: 'right', style: C.text });
+  g.fillStyle = C.rule; g.fillRect(L, y + 16, w - 47, 1);
+  drawText(g, hour(S.time), L, y + 20, { align: 'left', style: S.time > 1440 && S.t % 30 < 15 ? C.low : C.text });
   // A snowflake for the season
-  const X = x + w - 12, Y = y + 24; g.fillStyle = '#4890d8'; g.fillRect(X, Y - 5, 1, 11); g.fillRect(X - 5, Y, 11, 1); for (const [i, j] of [[-3, -3], [3, 3], [3, -3], [-3, 3], [-2, -2], [2, 2], [2, -2], [-2, 2]]) g.fillRect(X + i, Y + j, 1, 1); g.fillRect(X - 1, Y - 4, 3, 1); g.fillRect(X - 1, Y + 4, 3, 1); g.fillRect(X - 4, Y - 1, 1, 3); g.fillRect(X + 4, Y - 1, 1, 3);
+  const X = x + w - 12, Y = y + 24; g.fillStyle = C.text === 'ink' ? '#4890d8' : '#a0d8ff'; g.fillRect(X, Y - 5, 1, 11); g.fillRect(X - 5, Y, 11, 1); for (const [i, j] of [[-3, -3], [3, 3], [3, -3], [-3, 3], [-2, -2], [2, 2], [2, -2], [-2, 2]]) g.fillRect(X + i, Y + j, 1, 1); g.fillRect(X - 1, Y - 4, 3, 1); g.fillRect(X - 1, Y + 4, 3, 1); g.fillRect(X - 4, Y - 1, 1, 3); g.fillRect(X + 4, Y - 1, 1, 3);
   g.drawImage(S.art.icons.coin, 0, 0, 20, 20, L - 2, y + 31, 16, 16);
-  drawText(g, String(Math.round(S.purse)), x + w - 5, y + 35, { align: 'right', style: 'ink' });
+  drawText(g, String(Math.round(S.purse)), x + w - 5, y + 35, { align: 'right', style: C.text });
 }
 export function goal(S, p) {
   const n = count(p.bag, 'snow'), R = S.region(p), has = (id) => count(p.bag, id) > 0;
   if (p.quest === 0) return R.name === 'beach' ? tr('FOLLOW THE PATH EAST') : tr('TALK TO NOUGAT');
   if (p.quest === 1) return n < SNOW_NEEDED ? `${tr('SNOW')} ${n}/${SNOW_NEEDED}` : tr('GO BACK TO NOUGAT');
   if (p.quest === 2) return tr('TALK TO NOUGAT');
+  if ((R.name === 'town' || R.name === 'castle') && !S.told.has('fox')) return tr(R.name === 'town' && !S.told.has('castle') ? 'GO AND SEE THE CASTLE' : 'SAY HELLO TO CLEMENTINE AT THE BAR');
   if (S.told.has('harvested') && !S.told.has('sold') && has('cane')) return tr('PUT YOUR CANES IN THE RED SACK');
   if (S.told.has('harvested') || (S.told.has('sown') && !S.ripe)) { const more = river(S, p, R); if (more || S.told.has('harvested')) return more; }
   if (!has('hoe') && !S.told.has('tilled')) return tr('OPEN THE CHEST IN YOUR IGLOO');
@@ -59,6 +61,12 @@ function river(S, p, R) {
   // What is still missing for something Nougat could build
   const build = (key, name, ask) => { const list = Object.entries(PLANS[key].cost).map(([id, n]) => [id, Math.min(n, have(S, p, id)), n]); return list.some(([, a, n]) => a < n) ? { s: tr(name), list } : tr(ask); };
   if (!S.posts[p.own]) return build('hitch', 'A POST FOR YOUR REINDEER', 'ASK NOUGAT FOR A CANDY CANE POST');
+  // The middle of town
+  if (S.told.has('forest') || S.told.has('town')) {
+    if (!S.told.has('town')) return tr(R.name === 'river' || R.name === 'forest' ? 'FOLLOW THE SIGNS TO THE TOWN CENTRE' : 'NEW: THE TOWN CENTRE, EAST OF THE RIVER!');
+    if (!S.told.has('castle')) return tr('GO AND SEE THE CASTLE');
+    if (!S.told.has('fox')) return tr('SAY HELLO TO CLEMENTINE AT THE BAR');
+  }
   // The forest, and cheese
   if (!S.told.has('forest')) return tr('NEW: A FOREST, EAST OF THE FARM!');
   if (!S.told.has('pistachio')) return tr(R.name === 'forest' ? 'TALK TO PISTACHIO AT THE OLD TREE' : 'SOMEBODY LIVES IN THE FOREST...');
@@ -125,11 +133,11 @@ export function drawHud(g, S, p) {
     for (const r of L) { const on = r.k === p.tame.key; g.globalAlpha = on ? 1 : 0.45; button(g, S, p, r.k, r.x, r.y - (on ? 2 : 0), !on); } g.globalAlpha = 1; return;
   }
   // The bar
-  const b = barAt(w), q = p.held;
-  frame(g, b.x - 1, b.y - 1, COLS * CELL + 2, CELL + 1, '#1c1438');
+  const b = barAt(w), q = p.held, C = themeOf(p).bag;
+  frame(g, b.x - 1, b.y - 1, COLS * CELL + 2, CELL + 1, C.fill);
   for (let i = 0; i < COLS; i++) {
     const s = p.bag[p.row * COLS + i], on = i === p.sel;
-    square(g, b.x + i * CELL + 1, b.y, CELL - 2, on);
+    square(g, b.x + i * CELL + 1, b.y, CELL - 2, on, false, C);
     if (s) drawItem(g, S, s.id, b.x + i * CELL + 3, b.y + 2 - (on && S.t % 40 < 20 && p.show ? 1 : 0), p, s.n);
   }
   for (let i = 0; i < ROWS; i++) { g.fillStyle = '#140c1e'; g.fillRect(b.x - 14, b.y + 1 + i * 8, 7, 7); g.fillStyle = i === p.row ? '#ffd048' : '#6c64a0'; g.fillRect(b.x - 13, b.y + 2 + i * 8, 5, 5); }
@@ -182,13 +190,13 @@ export function drawShout(g, S) {
 export function drawNight(g, S) {
   const n = S.card;
   if (!n) return;
-  const rows = n.sold.slice(0, 6), H = 118 + rows.length * 22, y = Math.round(180 - H / 2);
+  const rows = n.sold.slice(0, 6), H = 118 + rows.length * 22, y = Math.round(180 - H / 2), C = themeOf(S.team[0]);
   g.fillStyle = '#ffffff'; for (let i = 0; i < 70; i++) { const x = (i * 97) % 640, v = (i * 53) % 360; if ((S.t + i * 13) % 90 > 12) g.fillRect(x, v, i % 5 ? 1 : 2, i % 5 ? 1 : 2); }
-  frame(g, 180, y, 280, H, '#fff6e4');
-  drawText(g, `${tr(weekday(n.day))} ${date(n.day)} - ${tr('GOOD NIGHT!')}`, 320, y + 12, { style: 'red' });
-  if (!rows.length) drawText(g, tr('NOTHING SOLD TODAY'), 320, y + 42, { style: 'ink' });
-  rows.forEach((r, i) => { if (n.t < 20 + i * 16) return; const Y = y + 32 + i * 22; g.drawImage(S.art.icons[r.id], 198, Y); drawText(g, `${tr(ITEMS[r.id].name)} x${r.n}`.replace('x', '- '), 224, Y + 6, { align: 'left', style: 'ink' }); drawText(g, String(r.sum), 440, Y + 6, { align: 'right', style: 'ink' }); });
-  const b = y + H - 48; g.fillStyle = '#e8c890'; g.fillRect(196, b - 6, 248, 1);
-  drawText(g, tr('TOTAL'), 198, b + 4, { align: 'left', style: 'red' }); g.drawImage(S.art.icons.coin, 420, b - 2); drawText(g, String(Math.round(n.shown)), 414, b + 4, { align: 'right', style: 'red' });
-  if (n.t > 40 && S.t % 50 < 34) drawText(g, tr('CONTINUE'), 320, y + H - 18, { style: 'ink' });
+  frame(g, 180, y, 280, H, C.fill);
+  drawText(g, `${tr(weekday(n.day))} ${date(n.day)} - ${tr('GOOD NIGHT!')}`, 320, y + 12, { style: C.head });
+  if (!rows.length) drawText(g, tr('NOTHING SOLD TODAY'), 320, y + 42, { style: C.text });
+  rows.forEach((r, i) => { if (n.t < 20 + i * 16) return; const Y = y + 32 + i * 22; g.drawImage(S.art.icons[r.id], 198, Y); drawText(g, `${tr(ITEMS[r.id].name)} x${r.n}`.replace('x', '- '), 224, Y + 6, { align: 'left', style: C.text }); drawText(g, String(r.sum), 440, Y + 6, { align: 'right', style: C.text }); });
+  const b = y + H - 48; g.fillStyle = C.rule; g.fillRect(196, b - 6, 248, 1);
+  drawText(g, tr('TOTAL'), 198, b + 4, { align: 'left', style: C.head }); g.drawImage(S.art.icons.coin, 420, b - 2); drawText(g, String(Math.round(n.shown)), 414, b + 4, { align: 'right', style: C.head });
+  if (n.t > 40 && S.t % 50 < 34) drawText(g, tr('CONTINUE'), 320, y + H - 18, { style: C.text });
 }

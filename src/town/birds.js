@@ -23,7 +23,7 @@ export function flutter(S, R) {
       const high = Math.min(46, n * 0.6); b.z += Math.max(-1.6, Math.min(1.4, high - b.z)); if (b.gone) { b.z += 2.2; if (b.z > 230) b.out = true; } else if (n < 2 && b.z < 2) { b.z = 0; b.st = 'sit'; b.n = rand(60, 260); }
       continue;
     }
-    const near = S.team.some((p) => p.place === R.name && !p.hidden && !p.fx.sly && (p.moving || p.air) && Math.hypot(p.x - b.x, p.y - b.y) < 46);
+    const near = S.team.some((p) => p.place === R.name && !p.hidden && !p.fx.sly && !p.fx.tiny && (p.moving || p.air) && Math.hypot(p.x - b.x, p.y - b.y) < 46);
     if (near || most === 0 || list.length > most) { const at = most && perch(R, b.home); if (near) S.sound('chirp'); b.st = 'fly'; b.gone = !at; b.to = at || [b.x + b.dir * 300, b.y - 60]; b.z = 2; continue; }
     if (b.hop > 0) { b.hop--; b.x += b.dir * 0.7; b.z = Math.sin((b.hop / 9) * Math.PI) * 4; } else { b.z = 0; if (b.t % 34 === 0 && Math.random() < 0.6) { if (Math.random() < 0.4) b.dir *= -1; const a = Math.floor((b.x + b.dir * 7) / T), c = Math.floor(b.y / T); if (!R.solid(a, c)) b.hop = 9; } }
     if (--b.n < 0) { const at = perch(R, b.home); if (at) { b.st = 'fly'; b.to = at; b.z = 2; } b.n = 200; }

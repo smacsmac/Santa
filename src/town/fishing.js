@@ -10,6 +10,7 @@ import { FACE } from './farmer.js';
 import { ITEMS, RODS, stow, take, room, count } from './items.js';
 import { frame } from './panel.js';
 import { button } from './hud.js';
+import { themeOf } from './theme.js';
 
 /** wild: how much it struggles; w: how common it is; cm: how long; sea, night: where and when. */
 export const FISH = {
@@ -223,7 +224,7 @@ export function drawReel(g, S, p) {
   }
   if (l.st !== 'reel') return;
   const H = 128, x = Math.round(clamp(px + (p.dir === 'r' ? -74 : 34), 8, w - 52)), y = Math.round(clamp(py - 104, 56, 292 - H)), at = (v) => y + H - 5 - (v / 100) * (H - 10);
-  frame(g, x, y, 42, H, '#1c1438');
+  frame(g, x, y, 42, H, themeOf(p).bag.fill);
   for (let i = 0; i < H - 8; i += 4) { g.fillStyle = ['#2c5ca8', '#3470bc', '#3c80cc', '#4894dc'][Math.min(3, Math.floor((1 - i / H) * 4))]; g.fillRect(x + 4, y + 4 + i, 22, 4); }
   for (let i = 0; i < 5; i++) { const v = (S.t * (0.4 + i * 0.13) + i * 37) % (H - 14); g.fillStyle = 'rgba(200,240,255,0.5)'; g.fillRect(x + 7 + ((i * 7) % 17), Math.round(y + H - 8 - v), 2, 2); }
   // A length of candy cane

@@ -8,6 +8,9 @@ import { glow } from '../core/fx.js';
 import { DEER, COATS, NOSES } from '../art/reindeer.js';
 import { NAME_LENGTH, suggest, suit, beam, NOSE } from './reindeer.js';
 import { ZOOMS } from './farmer.js';
+import { THEMES, themeOf } from './theme.js';
+import { drawMap, mapping } from './map.js';
+import { TRAILS, sample, swatch } from './trail.js';
 
 const CELL = 26, WIDE = COLS * CELL;
 /** Red and white frame, like everything else in this town. */
@@ -19,20 +22,34 @@ export function frame(g, x, y, w, h, fill = '#1c1438') {
   for (let i = 3; i < h; i += 10) { g.fillRect(x - 2, y + i, 2, Math.min(5, h - i)); g.fillRect(x + w, y + i, 2, Math.min(5, h - i)); }
   g.fillStyle = fill; g.fillRect(x, y, w, h);
 }
-export function square(g, x, y, size, on, hot = false) {
-  g.fillStyle = on ? '#ffd048' : '#5c5490'; g.fillRect(x, y, size, size);
-  g.fillStyle = hot ? '#4c4088' : '#2c2454'; g.fillRect(x + (on ? 2 : 1), y + (on ? 2 : 1), size - (on ? 4 : 2), size - (on ? 4 : 2));
+export function square(g, x, y, size, on, hot = false, C = THEMES[0].bag) {
+  g.fillStyle = on ? '#ffd048' : C.line; g.fillRect(x, y, size, size);
+  g.fillStyle = hot ? C.hot : C.cell; g.fillRect(x + (on ? 2 : 1), y + (on ? 2 : 1), size - (on ? 4 : 2), size - (on ? 4 : 2));
 }
 
 /** ui: { box, list, cur: { zone, i }, hand, title }. grip: a stack just picked up, while the button is still down; split: how much of it shall be taken away. */
-export const openBag = (p) => ({ box: null, title: 'BAG', cur: { zone: 'bag', i: p.row * COLS + p.sel }, hand: null, t: 0 });
+export const openBag = (p) => ({ box: null, title: 'BAG', tabs: true, tab: 0, cur: { zone: 'bag', i: p.row * COLS + p.sel }, hand: null, t: 0 });
 export const openBox = (p, box, title, sells = false) => ({ box, title, sells, cur: { zone: 'box', i: 0 }, hand: null, t: 0 });
-const foot = (S) => ['RESUME', 'ZOOM', ...(S.team.length > 1 && S.game.input.seats.size > 1 ? ['SWAP GAMEPADS'] : []), 'SAVE AND QUIT'];
+const foot = (S) => ['RESUME', 'ZOOM', 'THEME', ...(S.team.length > 1 && S.game.input.seats.size > 1 ? ['SWAP GAMEPADS'] : []), 'SAVE AND QUIT'];
 /** Which of the steps of the zoom: a full square for the one chosen. */
 export function steps(g, x, y, at, on = false) { for (let i = 0; i < ZOOMS.length; i++) { const r = 8 - i; g.fillStyle = '#140c1e'; g.fillRect(x + i * 12, y + i - 1, r + 1, r + 1); g.fillStyle = i === at ? '#ffd048' : on ? '#a89cd8' : '#6c64a0'; g.fillRect(x + i * 12, y + i - 1, r, r); } }
+/** The colours to choose from. */
+function pots(g, x, y, at) { THEMES.forEach((c, i) => { const X = x + i * 13; g.fillStyle = i === at ? '#ffd048' : '#140c1e'; g.fillRect(X - 1, y - 2, 11, 11); g.fillStyle = '#140c1e'; g.fillRect(X, y - 1, 9, 9); g.fillStyle = c.dot; g.fillRect(X + 1, y, 7, 7); }); }
+/** Another colour for boxes and clock: everybody has their own. */
+function paint(S, p, d) { p.theme = ((p.theme ?? 0) + d + THEMES.length) % THEMES.length; S.sound('pop'); }
+/** Where the menu begins: with two players, the clock hangs over it. */
+export const topOf = (w) => (w < 400 ? 84 : 50);
+/** The two pages of this menu: names on top of the frame, one next to the other. */
+const TABS = ['BAG', 'WORLD MAP'], tabAt = (w) => { const all = TABS.map((s) => tr(s).length * 8 + 22), sum = all[0] + all[1] + 6; let x = Math.round((w - sum) / 2); return all.map((m) => { const r = [x, topOf(w) - 26, m, 20]; x += m + 6; return r; }); };
+function drawTabs(g, S, p) {
+  const w = p.view.w, C = themeOf(p).bag, all = tabAt(w), d = S.device(p), [l, r] = { keys: ['Q', 'E'], numpad: ['7', '9'], pad: ['LT', 'RT'] }[d] ?? ['', ''];
+  all.forEach(([x, y, m, h], i) => { const on = p.ui.tab === i; g.fillStyle = '#0a0618'; g.fillRect(x - 1, y - 1, m + 2, h + 2); g.fillStyle = on ? '#ffd048' : C.line; g.fillRect(x, y, m, h); g.fillStyle = on ? C.hot : C.fill; g.fillRect(x + 1, y + 1, m - 2, h - 2); drawText(g, tr(TABS[i]), x + m / 2 + 1, y + 7, { style: on ? 'gold' : 'steel' }); });
+  const key = (s, x) => { if (!s) return; const m = s.length * 8 + 8, y = topOf(w) - 25; g.fillStyle = '#140c1e'; g.fillRect(x - m / 2 - 1, y, m + 2, 18); g.fillStyle = '#8c84b0'; g.fillRect(x - m / 2, y + 1, m, 16); g.fillStyle = '#e8e4f8'; g.fillRect(x - m / 2, y + 1, m, 13); drawText(g, s, x + 1, y + 4, { style: 'ink' }); };
+  key(l, all[0][0] - 20); key(r, all[1][0] + all[1][2] + 20);
+}
 const zones = (ui) => (ui.box ? ['box', 'bag'] : ['bag', 'foot']);
 const listOf = (p, zone) => (zone === 'box' ? p.ui.box : p.bag);
-const layout = (S, p, w) => { const x = Math.round((w - WIDE) / 2), y = p.ui.box ? 0 : (foot(S).length - 2) * 13; return { x, bag: p.ui.box ? 206 : 112 - y, box: 88, foot: 238 - y, top: p.ui.box ? 58 : 82 - y, bottom: p.ui.box ? 310 : 282 + (foot(S).length - 2) * 22 - y }; };
+const layout = (S, p, w) => { const x = Math.round((w - WIDE) / 2); return p.ui.box ? { x, bag: 206, box: 88, foot: 0, top: 58, bottom: 310 } : { x, bag: topOf(w) + 12, foot: topOf(w) + 138, top: topOf(w), bottom: topOf(w) + 182 + (foot(S).length - 2) * 22 }; };
 
 /** Which square is under a pointer? */
 function under(S, p, w, px, py) {
@@ -71,17 +88,17 @@ function dividing(S, p, c, pointer, down) {
   return null;
 }
 function drawSplit(g, S, p) {
-  const { ui } = p, q = ui.split, w = p.view.w, K = knobs(w), { x, y } = K, W = SPLIT.w, id = listOf(p, q.zone)[q.i].id, rest = q.all - q.n, mid = Math.round(w / 2), { price } = ITEMS[id];
-  g.fillStyle = 'rgba(8,4,26,0.5)'; g.fillRect(0, 0, w, 360); frame(g, x, y, W, SPLIT.h, '#fff6e4');
-  drawText(g, tr('HOW MANY SHALL WE TAKE?'), mid, y + 7, { style: 'red' });
-  drawText(g, tr(nameOf(id, p.look)) + (price ? ` - ${price * q.n} ${tr('COINS')}` : ''), mid, y + 21, { style: 'ink' });
-  for (const [a, b, m, h, n] of K.keys) { const on = Math.abs(n) === 1; g.fillStyle = '#c89048'; g.fillRect(a, b, m, h); g.fillStyle = on ? '#ffe0a8' : '#ffeccc'; g.fillRect(a + 1, b + 1, m - 2, h - 2); drawText(g, on ? (n < 0 ? '-' : '+') : `${n < 0 ? '-' : '+'}10`, a + m / 2 + 1, b + 7, { style: 'ink' }); }
+  const { ui } = p, q = ui.split, w = p.view.w, K = knobs(w), { x, y } = K, W = SPLIT.w, C = themeOf(p), id = listOf(p, q.zone)[q.i].id, rest = q.all - q.n, mid = Math.round(w / 2), { price } = ITEMS[id];
+  g.fillStyle = 'rgba(8,4,26,0.5)'; g.fillRect(0, 0, w, 360); frame(g, x, y, W, SPLIT.h, C.fill);
+  drawText(g, tr('HOW MANY SHALL WE TAKE?'), mid, y + 7, { style: C.head });
+  drawText(g, tr(nameOf(id, p.look)) + (price ? ` - ${price * q.n} ${tr('COINS')}` : ''), mid, y + 21, { style: C.text });
+  for (const [a, b, m, h, n] of K.keys) { const on = Math.abs(n) === 1; g.fillStyle = C.line; g.fillRect(a, b, m, h); g.fillStyle = on ? C.hot : C.cell; g.fillRect(a + 1, b + 1, m - 2, h - 2); drawText(g, on ? (n < 0 ? '-' : '+') : `${n < 0 ? '-' : '+'}10`, a + m / 2 + 1, b + 7, { style: C.text }); }
   // What goes, what stays
   square(g, mid - 32, y + 33, 26, true); drawItem(g, S, id, mid - 29, y + 36, p, q.n); square(g, mid + 6, y + 33, 26, false); g.globalAlpha = 0.75; drawItem(g, S, id, mid + 9, y + 36, p, rest); g.globalAlpha = 1;
-  const [a, b, m, h] = K.bar, k = Math.round((m - 2) * (q.all > 2 ? (q.n - 1) / (q.all - 2) : 0.5)); g.fillStyle = '#c89048'; g.fillRect(a, b, m, h); g.fillStyle = '#ffeccc'; g.fillRect(a + 1, b + 1, m - 2, h - 2); for (let i = 0; i < k; i++) { g.fillStyle = (i + b) % 10 < 5 ? '#e84058' : '#fff8f0'; g.fillRect(a + 1 + i, b + 1, 1, h - 2); }
+  const [a, b, m, h] = K.bar, k = Math.round((m - 2) * (q.all > 2 ? (q.n - 1) / (q.all - 2) : 0.5)); g.fillStyle = C.line; g.fillRect(a, b, m, h); g.fillStyle = C.cell; g.fillRect(a + 1, b + 1, m - 2, h - 2); for (let i = 0; i < k; i++) { g.fillStyle = (i + b) % 10 < 5 ? '#e84058' : '#fff8f0'; g.fillRect(a + 1 + i, b + 1, 1, h - 2); }
   g.fillStyle = '#8c1838'; g.fillRect(a + k - 3, b - 4, 8, h + 8); g.fillStyle = '#ffd048'; g.fillRect(a + k - 2, b - 3, 6, h + 6);
-  const [i, j, u, v] = K.ok; g.fillStyle = '#4c9438'; g.fillRect(i, j, u, v); g.fillStyle = '#c8f0b0'; g.fillRect(i + 1, j + 1, u - 2, v - 2); drawText(g, tr('TAKE'), i + u / 2, j + 7, { style: 'ink' });
-  drawText(g, tr(S.how('split', p)), mid, y + SPLIT.h - 18, { style: 'ink' });
+  const [i, j, u, v] = K.ok; g.fillStyle = C.yes[0]; g.fillRect(i, j, u, v); g.fillStyle = C.yes[1]; g.fillRect(i + 1, j + 1, u - 2, v - 2); drawText(g, tr('TAKE'), i + u / 2, j + 7, { style: C.text });
+  drawText(g, tr(S.how('split', p)), mid, y + SPLIT.h - 18, { style: C.text });
 }
 
 /** Returns 'close' or 'quit' when it is time to go. down: { key, point }: is the green button still down, or a finger? */
@@ -89,6 +106,11 @@ export function panel(S, p, c, pointer, typed = [], down = {}) {
   if (p.ui.looks) return looking(S, p, c, pointer);
   if (p.ui.split) return dividing(S, p, c, pointer, down);
   if (p.ui.naming) return naming(S, p, c, pointer, typed);
+  if (p.ui.tabs) {
+    const d = (down.turn ?? 0), i = pointer?.tapped ? tabAt(p.view.w).findIndex((r) => inside(r, pointer.x - p.view.x, pointer.y, 3)) : -1, to = i >= 0 ? i : p.ui.tab + d;
+    if (i >= 0 || d) { if (to !== p.ui.tab && to >= 0 && to < TABS.length && !p.ui.hand && !p.ui.grip) { p.ui.tab = to; p.ui.t = Math.min(p.ui.t, 6); S.sound('swish'); } else if (d) S.sound('deny'); return null; }
+    if (p.ui.tab) return mapping(S, p, c, pointer);
+  }
   if (p.ui.album) return ++p.ui.t > 12 && (c.ok || c.x || c.no || c.menu || pointer?.tapped) ? 'close' : null;
   const { ui } = p, { cur } = ui, w = p.view.w, z = zones(ui), before = `${cur.zone}${cur.i}`;
   ui.t++;
@@ -96,7 +118,7 @@ export function panel(S, p, c, pointer, typed = [], down = {}) {
   if (on && (pointer.moved || tap)) ui.cur = { ...on };
   if (c.dx || c.dy) {
     const q = ui.cur;
-    if (q.zone === 'foot') { if (c.dy < 0 && q.i === 0) ui.cur = { zone: 'bag', i: 2 * COLS + 4 }; else if (c.dy) q.i = Math.max(0, Math.min(foot(S).length - 1, q.i + c.dy)); else if (foot(S)[q.i] === 'ZOOM') p.lens(S, c.dx); } else {
+    if (q.zone === 'foot') { if (c.dy < 0 && q.i === 0) ui.cur = { zone: 'bag', i: 2 * COLS + 4 }; else if (c.dy) q.i = Math.max(0, Math.min(foot(S).length - 1, q.i + c.dy)); else if (foot(S)[q.i] === 'ZOOM') p.lens(S, c.dx); else if (foot(S)[q.i] === 'THEME') paint(S, p, c.dx); } else {
       const col = (q.i % COLS + c.dx + COLS) % COLS, row = Math.floor(q.i / COLS) + c.dy, k = z.indexOf(q.zone);
       if (row < 0 && k > 0) ui.cur = { zone: z[k - 1], i: (ROWS - 1) * COLS + col }; else if (row >= ROWS && k < z.length - 1) ui.cur = z[k + 1] === 'foot' ? { zone: 'foot', i: 0 } : { zone: z[k + 1], i: col }; else q.i = Math.max(0, Math.min(ROWS - 1, row)) * COLS + col;
     }
@@ -119,6 +141,7 @@ export function panel(S, p, c, pointer, typed = [], down = {}) {
     if (q.zone === 'foot') {
       const what = foot(S)[q.i];
       if (what === 'ZOOM') { p.lens(S, 1, true); return null; }
+      if (what === 'THEME') { const i = tap ? Math.floor((pointer.x - p.view.x - w / 2 - 1) / 13) : -1; paint(S, p, i >= 0 && i < THEMES.length ? i - (p.theme ?? 0) : 1); return null; }
       put(); S.sound('confirm');
       if (what === 'SWAP GAMEPADS') { S.game.input.exchange(); for (const o of S.team) if (o !== p) o.ui = null; }
       return what === 'SAVE AND QUIT' ? 'quit' : 'close';
@@ -139,14 +162,14 @@ export function panel(S, p, c, pointer, typed = [], down = {}) {
 }
 /** The book next to the tank: who has been caught, and how often. */
 function drawAlbum(g, S, p) {
-  const w = p.view.w, ids = Object.keys(FISH), n = ids.filter((id) => S.fish[id]).length, narrow = w < 400, W = narrow ? 296 : 420, x = Math.round((w - W) / 2), y = narrow ? 62 : 74, col = narrow ? 1 : 2, high = narrow ? 21 : 34, H = 40 + Math.ceil(ids.length / col) * high;
+  const w = p.view.w, ids = Object.keys(FISH), n = ids.filter((id) => S.fish[id]).length, narrow = w < 400, W = narrow ? 296 : 420, x = Math.round((w - W) / 2), y = narrow ? 62 : 74, col = narrow ? 1 : 2, high = narrow ? 21 : 34, H = 40 + Math.ceil(ids.length / col) * high, C = themeOf(p);
   g.fillStyle = 'rgba(8,4,26,0.55)'; g.fillRect(0, 0, w, 360);
-  frame(g, x, y, W, H, '#fff6e4');
-  drawText(g, `${tr('THE FISH OF CHRISTMAS TOWN')} ${n}/${ids.length}`, w / 2, y + 10, { style: 'red' });
+  frame(g, x, y, W, H, C.fill);
+  drawText(g, `${tr('THE FISH OF CHRISTMAS TOWN')} ${n}/${ids.length}`, w / 2, y + 10, { style: C.head });
   ids.forEach((id, i) => {
     const X = x + 12 + (i % col) * 202, Y = y + 30 + Math.floor(i / col) * high, k = S.fish[id];
-    g.fillStyle = '#b8dcf4'; g.fillRect(X, Y, 20 + 4, 20); g.fillStyle = '#d8eefc'; g.fillRect(X, Y + 12, 24, 8); g.drawImage(k ? S.art.icons[id] : S.art.shadow[id], X + 2, Y); if (k > 1 && !narrow) drawText(g, String(k), X + 25, Y + 13, { align: 'right', style: 'white' });
-    if (narrow) { drawText(g, k ? tr(ITEMS[id].name) : '? ? ?', X + 30, Y + 6, { align: 'left', style: 'ink' }); drawText(g, k ? `${S.sizes[id] ? `${S.sizes[id]} CM` : k}` : tr(WHERE(id)), x + W - 10, Y + 6, { align: 'right', style: k ? 'red' : 'ink' }); } else { drawText(g, k ? tr(ITEMS[id].name) : '? ? ?', X + 30, Y + 1, { align: 'left', style: 'ink' }); drawText(g, k ? `${ITEMS[id].price} ${tr('COINS')} - ${S.sizes[id] ? `${tr('BEST')}: ${S.sizes[id]} CM` : `${tr('CAUGHT')}: ${k}`}` : tr(WHERE(id)), X + 30, Y + 13, { align: 'left', style: k ? 'red' : 'ink' }); }
+    g.fillStyle = C.sky; g.fillRect(X, Y, 20 + 4, 20); g.fillStyle = C.snow; g.fillRect(X, Y + 12, 24, 8); g.drawImage(k ? S.art.icons[id] : S.art.shadow[id], X + 2, Y); if (k > 1 && !narrow) drawText(g, String(k), X + 25, Y + 13, { align: 'right', style: 'white' });
+    if (narrow) { drawText(g, k ? tr(ITEMS[id].name) : '? ? ?', X + 30, Y + 6, { align: 'left', style: C.text }); drawText(g, k ? `${S.sizes[id] ? `${S.sizes[id]} CM` : k}` : tr(WHERE(id)), x + W - 10, Y + 6, { align: 'right', style: k ? C.head : C.text }); } else { drawText(g, k ? tr(ITEMS[id].name) : '? ? ?', X + 30, Y + 1, { align: 'left', style: C.text }); drawText(g, k ? `${ITEMS[id].price} ${tr('COINS')} - ${S.sizes[id] ? `${tr('BEST')}: ${S.sizes[id]} CM` : `${tr('CAUGHT')}: ${k}`}` : tr(WHERE(id)), X + 30, Y + 13, { align: 'left', style: k ? C.head : C.text }); }
   });
 }
 const WHERE = (id) => (FISH[id].night ? 'IN THE EVENING' : FISH[id].sea ? 'IN THE SEA' : FISH[id].both ? 'EVERYWHERE' : 'IN THE RIVER');
@@ -178,82 +201,86 @@ export function naming(S, p, c, pointer, typed) {
   return null;
 }
 export function drawNaming(g, S, p) {
-  const { ui } = p, w = p.view.w, big = w > 400, at = keyAt(w), W = big ? 292 : 268, x = Math.round((w - W) / 2), y = 60, t = S.t;
-  g.fillStyle = 'rgba(8,4,26,0.5)'; g.fillRect(0, 0, w, 360); frame(g, x, y, W, 250, '#fff6e4');
-  drawText(g, tr(ui.ask ?? 'WHAT IS ITS NAME?'), w / 2, y + 9, { style: 'red' });
-  g.fillStyle = '#b8dcf4'; g.fillRect(x + 12, y + 26, 70, 76); g.fillStyle = '#eef6fe'; g.fillRect(x + 12, y + 80, 70, 22);
+  const { ui } = p, w = p.view.w, big = w > 400, at = keyAt(w), W = big ? 292 : 268, x = Math.round((w - W) / 2), y = 60, t = S.t, C = themeOf(p);
+  g.fillStyle = 'rgba(8,4,26,0.5)'; g.fillRect(0, 0, w, 360); frame(g, x, y, W, 250, C.fill);
+  drawText(g, tr(ui.ask ?? 'WHAT IS ITS NAME?'), w / 2, y + 9, { style: C.head });
+  g.fillStyle = C.sky; g.fillRect(x + 12, y + 26, 70, 76); g.fillStyle = C.snow; g.fillRect(x + 12, y + 80, 70, 22);
   if (ui.d.coat === undefined) g.drawImage(S.art.model.igloo, x + 17, y + 38, 60, 60); else { const set = suit(S, ui.d); g.drawImage(t % 170 < 8 ? set.d.blink : set.d.stand, x + 47 - DEER.cx, y + 97 - DEER.foot); }
   // One square per letter
-  const n = ui.max ?? NAME_LENGTH, s = n > 10 ? 16 : 17, X = x + (n > 10 ? 90 : 92), Y = y + 54; for (let i = 0; i < n; i++) { g.fillStyle = '#c89048'; g.fillRect(X + i * s, Y + 16, s - 3, 2); const ch = ui.str[i]; if (ch) drawText(g, ch, X + i * s + 8, Y + 2, { style: 'ink' }); else if (i === ui.str.length && t % 40 < 24) { g.fillStyle = '#d83048'; g.fillRect(X + i * s + 3, Y + 1, 2, 12); } }
-  KEYS.forEach((k, i) => { const [a, b, m, h] = at[i], hot = i === ui.cur; g.fillStyle = '#d8b880'; g.fillRect(a, b + 1, m, h); g.fillStyle = hot ? '#d83048' : '#c89048'; g.fillRect(a, b, m, h); g.fillStyle = hot ? '#ffe0a8' : i === DONE - 1 ? '#c8f0b0' : '#ffeccc'; g.fillRect(a + (hot ? 2 : 1), b + (hot ? 2 : 1), m - (hot ? 4 : 2), h - (hot ? 4 : 2)); drawText(g, k === ' ' ? tr('BLANK') : k.length > 1 ? tr(k) : k, a + m / 2 + 1, b + Math.round(h / 2) - 4, { style: hot ? 'red' : 'ink' }); });
+  const n = ui.max ?? NAME_LENGTH, s = n > 10 ? 16 : 17, X = x + (n > 10 ? 90 : 92), Y = y + 54; for (let i = 0; i < n; i++) { g.fillStyle = C.edge; g.fillRect(X + i * s, Y + 16, s - 3, 2); const ch = ui.str[i]; if (ch) drawText(g, ch, X + i * s + 8, Y + 2, { style: C.text }); else if (i === ui.str.length && t % 40 < 24) { g.fillStyle = C.arrow; g.fillRect(X + i * s + 3, Y + 1, 2, 12); } }
+  KEYS.forEach((k, i) => { const [a, b, m, h] = at[i], hot = i === ui.cur; g.fillStyle = C.rule; g.fillRect(a, b + 1, m, h); g.fillStyle = hot ? C.arrow : C.line; g.fillRect(a, b, m, h); g.fillStyle = hot ? C.hot : i === DONE - 1 ? C.yes[1] : C.cell; g.fillRect(a + (hot ? 2 : 1), b + (hot ? 2 : 1), m - (hot ? 4 : 2), h - (hot ? 4 : 2)); drawText(g, k === ' ' ? tr('BLANK') : k.length > 1 ? tr(k) : k, a + m / 2 + 1, b + Math.round(h / 2) - 4, { style: hot ? C.on : C.text }); });
   drawText(g, tr(S.how('name', p)), w / 2, y + 258, { style: 'white' });
 }
 // --- The looks of a reindeer ------------------------------------------------------------------------------------------
 const VIEWS = ['d', 'f', 's', 'b', 'u', 'b', 's', 'f'], COAT_NAMES = ['BROWN', 'WHITE', 'CHOCOLATE', 'SILVER', 'GINGER'];
-/** Two rows of squares and a button. */
+/** Three rows of squares and a button. */
 function swatches(w) {
-  const row = (n, y, s) => Array.from({ length: n }, (_, i) => [Math.round(w / 2 - (n * s) / 2) + i * s, y, s - 4, 24]);
-  return [row(COATS.length, 206, 40), row(NOSES.length, 250, 29), [[Math.round(w / 2) - 60, 284, 120, 24]]];
+  const row = (n, y, s) => Array.from({ length: n }, (_, i) => [Math.round(w / 2 - (n * s) / 2) + i * s, y, s - 4, 22]);
+  return [row(COATS.length, 178, 40), row(NOSES.length, 217, 29), row(TRAILS.length, 256, 40), [[Math.round(w / 2) - 60, 287, 120, 24]]];
 }
-/** ui: { looks, d, coat, nose, row } */
+/** ui: { looks, d, coat, nose, trail, row } */
 function looking(S, p, c, pointer) {
-  const { ui } = p, all = swatches(p.view.w), was = `${ui.coat}/${ui.nose}`, tap = pointer?.tapped, X = pointer ? pointer.x - p.view.x : -99, wear = (row, i) => { if (row === 0) ui.coat = i; else if (row === 1) ui.nose = i; };
+  const { ui } = p, all = swatches(p.view.w), PART = ['coat', 'nose', 'trail'], worn = () => PART.map((k) => ui[k]).join('/'), was = worn(), tap = pointer?.tapped, X = pointer ? pointer.x - p.view.x : -99, wear = (row, i) => { if (PART[row]) ui[PART[row]] = i; };
   ui.t++;
-  if (c.dy) { ui.row = Math.max(0, Math.min(2, ui.row + c.dy)); S.sound('move'); }
-  if (c.dx && ui.row < 2) { const n = all[ui.row].length; wear(ui.row, ((ui.row ? ui.nose : ui.coat) + c.dx + n) % n); }
+  if (c.dy) { ui.row = Math.max(0, Math.min(3, ui.row + c.dy)); S.sound('move'); }
+  if (c.dx && ui.row < 3) { const n = all[ui.row].length; wear(ui.row, (ui[PART[ui.row]] + c.dx + n) % n); }
   let done = c.menu;
-  if (tap) all.forEach((list, row) => list.forEach((r, i) => { if (inside(r, X, pointer.y, 2)) { ui.row = row; wear(row, i); if (row > 1) done = true; } }));
-  if (was !== `${ui.coat}/${ui.nose}`) { S.sound('pop'); ui.puff = 14; }
+  if (tap) all.forEach((list, row) => list.forEach((r, i) => { if (inside(r, X, pointer.y, 2)) { ui.row = row; wear(row, i); if (row > 2) done = true; } }));
+  if (was !== worn()) { S.sound('pop'); if (ui.row < 2) ui.puff = 14; }
   if (ui.puff > 0) ui.puff--;
   if (ui.t < 8) return null;
   if (c.no) { S.sound('move'); return 'close'; } // as it was
-  if (c.ok) { if (ui.row > 1) done = true; else { ui.row++; S.sound('move'); } }
+  if (c.ok) { if (ui.row > 2) done = true; else { ui.row++; S.sound('move'); } }
   if (!done) return null;
-  const { d, coat, nose } = ui, R = S.region(p); Object.assign(d, { coat, nose });
+  const { d, coat, nose, trail } = ui, R = S.region(p); Object.assign(d, { coat, nose, trail });
   for (let i = 0; i < 3; i++) R.bits.push(...S.puff(d.x, d.y - 14 - i * 6, 6, ['#ffffff', '#ffe070', css(beam(S, d) ?? 0xffb0d0)][i], 26)); S.sound('star'); S.sound('bells'); S.sound('confirm');
   return 'close';
 }
 function drawLooks(g, S, p) {
-  const { ui } = p, w = p.view.w, big = w > 400, W = big ? 330 : 290, x = Math.round((w - W) / 2), y = 36, mid = Math.round(w / 2), t = ui.t, d = { ...ui.d, coat: ui.coat, nose: ui.nose }, set = suit(S, d), light = beam(S, d), all = swatches(w);
-  g.fillStyle = 'rgba(8,4,26,0.5)'; g.fillRect(0, 0, w, 360); frame(g, x, y, W, 284, '#fff6e4');
-  drawText(g, tr('HOW SHALL IT LOOK?'), mid, y + 7, { style: 'red' });
+  const { ui } = p, w = p.view.w, big = w > 400, W = big ? 330 : 290, x = Math.round((w - W) / 2), y = 14, mid = Math.round(w / 2), t = ui.t, C = themeOf(p), leap = ui.row === 2, d = { ...ui.d, coat: ui.coat, nose: ui.nose }, set = suit(S, d), light = beam(S, d), all = swatches(w);
+  g.fillStyle = 'rgba(8,4,26,0.5)'; g.fillRect(0, 0, w, 360); frame(g, x, y, W, 303, C.fill);
+  drawText(g, tr('HOW SHALL IT LOOK?'), mid, y + 7, { style: C.head });
   // Night, so that the nose shows what it can do
-  const [a, b, m, h] = [x + 10, y + 21, W - 20, 132]; g.save(); g.beginPath(); g.rect(a, b, m, h); g.clip();
+  const [a, b, m, h] = [x + 10, y + 21, W - 20, 126]; g.save(); g.beginPath(); g.rect(a, b, m, h); g.clip();
   for (let i = 0; i < h; i += 4) { const k = i / h; g.fillStyle = `rgb(${Math.round(22 + k * 40)},${Math.round(24 + k * 48)},${Math.round(64 + k * 70)})`; g.fillRect(a, b + i, m, 4); }
   g.fillStyle = '#ffffff'; for (let i = 0; i < 26; i++) { g.globalAlpha = 0.35 + 0.4 * Math.abs(Math.sin(t * 0.03 + i)); g.fillRect(a + ((i * 73) % m), b + ((i * 37) % 70), 1, 1); } g.globalAlpha = 1;
   g.fillStyle = '#8898d0'; g.beginPath(); g.ellipse(mid, b + h + 26, m * 0.7, 52, 0, 0, 7); g.fill(); g.fillStyle = '#a4b4e4'; g.beginPath(); g.ellipse(mid, b + h + 30, m * 0.62, 50, 0, 0, 7); g.fill();
-  const turn = Math.floor(t / 70) % 12, view = turn < 4 ? 'd' : VIEWS[turn - 4], flip = turn - 4 > 4, img = set[view], fx = mid, fy = b + h - 14; // most of the time it looks at whoever is choosing
-  g.fillStyle = 'rgba(16,16,56,0.35)'; g.beginPath(); g.ellipse(fx, fy - 2, 34, 8, 0, 0, 7); g.fill();
+  const turn = Math.floor(t / 70) % 12, view = leap ? 's' : turn < 4 ? 'd' : VIEWS[turn - 4], flip = !leap && turn - 4 > 4, img = set[view], fx = leap ? mid + 44 : mid, up = leap ? 7 + Math.sin(t * 0.06) * 5 : 0, fy = b + h - 10 - Math.round(up); // most of the time it looks at whoever is choosing
+  g.fillStyle = 'rgba(16,16,56,0.35)'; g.beginPath(); g.ellipse(fx, b + h - 12, 34 - up * 0.6, 8 - up * 0.15, 0, 0, 7); g.fill();
+  if (leap && ui.trail) sample(g, ui.trail, fx, fy, t, 220);
   if (light) glow(g, fx, fy - 40, 92, light, 0.34);
-  g.save(); g.translate(fx, fy); g.scale(flip ? -2 : 2, 2); g.drawImage((view !== 'u' && view !== 'b' && t % 170 < 8 && img.blink) || img.stand, -DEER.cx, -DEER.foot); g.restore();
+  g.save(); g.translate(fx, fy); g.scale(flip ? -2 : 2, 2); g.drawImage(leap ? (t % 24 < 12 ? img.a : img.b) : (view !== 'u' && view !== 'b' && t % 170 < 8 && img.blink) || img.stand, -DEER.cx, -DEER.foot); g.restore();
   if (light && NOSE[view]) { const [u, v] = NOSE[view]; glow(g, fx + (flip ? -2 : 2) * u, fy - 2 * v, 30, light, 0.75 + 0.15 * Math.sin(S.t * 0.09)); }
   if (ui.puff) for (let i = 0; i < 14; i++) { const k = 14 - ui.puff, q = i * 0.45, r = 20 + k * 4; g.fillStyle = ['#ffffff', '#ffe070', '#ffb0d0'][i % 3]; g.globalAlpha = ui.puff / 14; g.fillRect(Math.round(fx + Math.cos(q) * r * 1.2), Math.round(fy - 56 + Math.sin(q) * r), 3, 3); } g.globalAlpha = 1;
-  g.restore(); g.fillStyle = '#c89048'; for (const [i, j, k, l] of [[a - 1, b - 1, m + 2, 1], [a - 1, b + h, m + 2, 1], [a - 1, b, 1, h], [a + m, b, 1, h]]) g.fillRect(i, j, k, l);
-  drawText(g, `${tr('ITS COAT')}: ${tr(COAT_NAMES[ui.coat])}`, mid, 194, { style: ui.row === 0 ? 'red' : 'ink' }); drawText(g, `${tr('ITS NOSE')}: ${tr(NOSES[ui.nose].name)}`, mid, 238, { style: ui.row === 1 ? 'red' : 'ink' });
-  const cell = ([i, j, k, l], on, hot, fill) => { g.fillStyle = on ? (hot && S.t % 24 < 17 ? '#d83048' : '#8c5c28') : '#dcc090'; const o = on ? 2 : 1; g.fillRect(i - o, j - o, k + o * 2, l + o * 2); fill(i, j, k, l); };
+  g.restore(); g.fillStyle = C.edge; for (const [i, j, k, l] of [[a - 1, b - 1, m + 2, 1], [a - 1, b + h, m + 2, 1], [a - 1, b, 1, h], [a + m, b, 1, h]]) g.fillRect(i, j, k, l);
+  drawText(g, `${tr('ITS COAT')}: ${tr(COAT_NAMES[ui.coat])}`, mid, 167, { style: ui.row === 0 ? C.on : C.text }); drawText(g, `${tr('ITS NOSE')}: ${tr(NOSES[ui.nose].name)}`, mid, 206, { style: ui.row === 1 ? C.on : C.text });
+  drawText(g, `${tr('WHEN IT LEAPS')}: ${tr(TRAILS[ui.trail])}`, mid, 245, { style: ui.row === 2 ? C.on : C.text });
+  const cell = ([i, j, k, l], on, hot, fill) => { g.fillStyle = on ? (hot && S.t % 24 < 17 ? C.arrow : C.text === 'ink' ? '#8c5c28' : '#c8b8f0') : C.line; const o = on ? 2 : 1; g.fillRect(i - o, j - o, k + o * 2, l + o * 2); fill(i, j, k, l); };
   all[0].forEach((r, i) => cell(r, i === ui.coat, ui.row === 0, (X, Y, k, l) => { const c = COATS[i]; g.fillStyle = css(c[5]); g.fillRect(X, Y, k, l); g.fillStyle = css(c[7]); g.fillRect(X, Y, k, 5); g.fillStyle = css(c[3]); g.fillRect(X, Y + l - 5, k, 5); }));
   all[1].forEach((r, i) => cell(r, i === ui.nose, ui.row === 1, (X, Y, k, l) => {
     g.fillStyle = '#2c3468'; g.fillRect(X, Y, k, l); const n = NOSES[i], cx = X + k / 2, cy = Y + l / 2;
     if (!n.dye && i) { NOSES.filter((q) => q.dye).forEach((q, j) => { g.fillStyle = css(q.dye[5]); g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, 8, (j / 7) * 6.283, ((j + 1) / 7) * 6.283); g.fill(); }); return; }
     const R = i ? 7 : 5; g.fillStyle = css(n.dye ? n.dye[3] : 0x140c1e); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.fillStyle = css(n.dye ? n.dye[5] : 0x383048); g.beginPath(); g.arc(cx - 0.5, cy - 0.5, R - 1.5, 0, 7); g.fill(); g.fillStyle = css(n.dye ? n.dye[8] : 0x8c84a0); g.fillRect(cx - 3, cy - 4, 3, 2);
   }));
-  const [i, j, k, l] = all[2][0], hot = ui.row > 1; g.fillStyle = hot ? '#d83048' : '#4c9438'; g.fillRect(i, j, k, l); g.fillStyle = hot ? '#ffe0a8' : '#c8f0b0'; g.fillRect(i + (hot ? 2 : 1), j + (hot ? 2 : 1), k - (hot ? 4 : 2), l - (hot ? 4 : 2)); drawText(g, tr('READY'), i + k / 2 + 1, j + 8, { style: hot ? 'red' : 'ink' });
-  drawText(g, tr(S.how('look', p)), mid, y + 291, { style: 'white' });
+  all[2].forEach((r, i) => cell(r, i === ui.trail, ui.row === 2, (X, Y, k, l) => swatch(g, i, X, Y, k, l)));
+  const [i, j, k, l] = all[3][0], hot = ui.row > 2; g.fillStyle = hot ? C.arrow : C.yes[0]; g.fillRect(i, j, k, l); g.fillStyle = hot ? C.hot : C.yes[1]; g.fillRect(i + (hot ? 2 : 1), j + (hot ? 2 : 1), k - (hot ? 4 : 2), l - (hot ? 4 : 2)); drawText(g, tr('READY'), i + k / 2 + 1, j + 8, { style: hot ? C.on : C.text });
+  drawText(g, tr(S.how('look', p)), mid, y + 313, { style: 'white' });
 }
 export function drawPanel(g, S, p) {
   if (p.ui.looks) { drawLooks(g, S, p); return; }
   if (p.ui.naming) { drawNaming(g, S, p); return; }
   if (p.ui.album) { drawAlbum(g, S, p); return; }
-  const { ui } = p, w = p.view.w, L = layout(S, p, w), { top, bottom } = L;
+  if (p.ui.tab) { drawMap(g, S, p); drawTabs(g, S, p); return; }
+  const { ui } = p, w = p.view.w, L = layout(S, p, w), { top, bottom } = L, C = themeOf(p).bag;
   g.fillStyle = 'rgba(8,4,26,0.55)'; g.fillRect(0, 0, w, 360);
-  frame(g, L.x - 10, top, WIDE + 20, bottom - top);
-  drawText(g, tr(ui.title), w / 2, top + 10, { style: 'fire' });
-  const grid = (list, y, zone) => { for (let i = 0; i < COLS * ROWS; i++) { const x = L.x + (i % COLS) * CELL, v = y + Math.floor(i / COLS) * CELL, on = ui.cur.zone === zone && ui.cur.i === i, s = list[i]; square(g, x + 1, v + 1, CELL - 2, on && S.t % 24 < 17, zone === 'bag' && Math.floor(i / COLS) === p.row); if (s) drawItem(g, S, s.id, x + 3, v + 3, p, s.n); } };
+  frame(g, L.x - 10, top, WIDE + 20, bottom - top, C.fill);
+  if (ui.tabs) drawTabs(g, S, p); else drawText(g, tr(ui.title), w / 2, top + 10, { style: 'fire' });
+  const grid = (list, y, zone) => { for (let i = 0; i < COLS * ROWS; i++) { const x = L.x + (i % COLS) * CELL, v = y + Math.floor(i / COLS) * CELL, on = ui.cur.zone === zone && ui.cur.i === i, s = list[i]; square(g, x + 1, v + 1, CELL - 2, on && S.t % 24 < 17, zone === 'bag' && Math.floor(i / COLS) === p.row, C); if (s) drawItem(g, S, s.id, x + 3, v + 3, p, s.n); } };
   if (ui.box) { grid(ui.box, L.box, 'box'); drawText(g, tr('BAG'), w / 2, L.bag - 14, { style: 'steel' }); }
   grid(p.bag, L.bag, 'bag');
   const s = ui.hand ?? (ui.cur.zone !== 'foot' ? listOf(p, ui.cur.zone)[ui.cur.i] : null), y = ui.box ? 292 : L.bag + 86;
   if (s) { const { price } = ITEMS[s.id], label = tr(nameOf(s.id, p.look)); drawText(g, price ? `${label} - ${price * s.n} ${tr('COINS')}` : label, w / 2, y, { style: 'gold' }); } else if (ui.sells) drawText(g, tr('SOLD TONIGHT WHILE YOU SLEEP'), w / 2, y, { style: 'gold' });
-  if (!ui.box) foot(S).forEach((f, i) => { const on = ui.cur.zone === 'foot' && ui.cur.i === i, Y = L.foot + 4 + i * 22, zoom = f === 'ZOOM'; drawText(g, tr(f), w / 2 - (zoom ? 28 : 0), Y, { style: on ? (S.t % 22 < 14 ? 'gold' : 'white') : 'steel' }); if (zoom) { steps(g, w / 2 + 2, Y, p.zoom, on); if (on) for (const s of [-1, 1]) { g.fillStyle = '#ffd048'; for (let k = 0; k < 4; k++) g.fillRect(w / 2 + (s < 0 ? -56 - k : 56 + k) - 8, Y + k, 1, 8 - k * 2); } } });
+  if (!ui.box) foot(S).forEach((f, i) => { const on = ui.cur.zone === 'foot' && ui.cur.i === i, Y = L.foot + 4 + i * 22, zoom = f === 'ZOOM' || f === 'THEME'; drawText(g, tr(f), w / 2 - (zoom ? 8 : 0), Y, { style: on ? (S.t % 22 < 14 ? 'gold' : 'white') : 'steel', align: zoom ? 'right' : 'center' }); if (zoom) { if (f === 'ZOOM') steps(g, w / 2 + 4, Y, p.zoom, on); else pots(g, w / 2 + 3, Y, p.theme ?? 0); if (on) for (const s of [-1, 1]) { g.fillStyle = '#ffd048'; for (let k = 0; k < 4; k++) g.fillRect(s < 0 ? w / 2 - 18 - tr(f).length * 8 - k : w / 2 + (f === 'ZOOM' ? 56 : 86) + k, Y + k, 1, 8 - k * 2); } } });
   const help = S.helps(p, ui);
   drawText(g, help, w / 2, bottom + 10, { style: 'white' });
   if (ui.hand || ui.grip) { const Z = ui.cur.zone === 'foot' ? [w / 2 - 130, L.foot + i0(ui) * 22 - 6] : [L.x + (ui.cur.i % COLS) * CELL + 9, L[ui.cur.zone] + Math.floor(ui.cur.i / COLS) * CELL - 7]; if (ui.hand) drawItem(g, S, ui.hand.id, ...Z, p, ui.hand.n); if (ui.grip?.t > 6) { const [X, Y] = Z, k = Math.min(1, (ui.grip.t - 6) / (HOLD - 6)); g.fillStyle = '#140c1e'; g.fillRect(X - 1, Y + 23, 22, 5); g.fillStyle = '#58e060'; g.fillRect(X, Y + 24, Math.round(20 * k), 3); } }

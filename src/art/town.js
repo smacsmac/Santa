@@ -236,4 +236,4 @@ export const townSteps = [
   (a) => { a.town = Object.fromEntries(Object.entries(things).map(([k, f]) => [k, still(f())])); a.town.flag = [still(flag(CRIMSON)), still(flag(ROYAL))]; a.town.fire = [0, 1, 2].map((i) => still(fire(i))); a.town.crop = [0, 1, 2, 3, 4].map((i) => still(crop(i))); },
   (a) => { a.icons = Object.fromEntries(Object.entries(ICONS).map(([k, f]) => [k, f().canvas()])); a.held = Object.fromEntries([...TOOLS.map((k) => [k, held(k).canvas()]), ...EDGED.map((k) => [`${k}2`, held(k, -1).canvas()])]); a.room = [room(CRIMSON).canvas(), room(ROYAL).canvas()]; },
 ];
-export { things as yard, fir, FIR, BARK, ROCK, ICE, LEAF, WOOD, PLUM, CANVAS, BERRY, ROYAL, pick, spot, stripes, cane, icon };
+export { things as yard, room, fir, FIR, BARK, ROCK, ICE, LEAF, WOOD, PLUM, CANVAS, BERRY, ROYAL, pick, spot, stripes, cane, icon };

@@ -1,5 +1,5 @@
 // One player in Christmas Town: walking, flying, and whatever is in their hands.
-import { T, SNOW, EARTH, SOIL, SAND, ICE, KINDS, HALLS, CROPS, cropOf, ripe } from './world.js';
+import { T, SNOW, EARTH, SOIL, SAND, ICE, KINDS, HALLS, CROPS, cropOf, ripe, porch } from './world.js';
 import { ITEMS, COLS, ROWS, MEALS, FOOD, HOUR, stow, take, room } from './items.js';
 import { cast, isRod, drawLine, drawCatch } from './fishing.js';
 import { pace, getOff, drawMounted, friendNear } from './reindeer.js';
@@ -13,6 +13,8 @@ import { bladeOf, HEROES } from '../stage/heroes.js';
 import { sprite, spot } from '../stage/draw.js';
 import { WALKER } from '../art/walkers.js';
 import { HELD } from '../art/town.js';
+import { stream } from './trail.js';
+import { drawBubble, surprise } from './drinks.js';
 
 const WALK = 1.7, FLY = 2.9, HOVER = 27, SOAR = 34, TANK = 150, SWING = 22, STRIKE = 10;
 export const FACE = { d: [0, 1], u: [0, -1], l: [-1, 0], r: [1, 0] };
@@ -21,14 +23,27 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (t) => t * t * (3
 /** How much of the world somebody wants to see: from close by to far away. */
 export const ZOOMS = [1, 5 / 6, 2 / 3, 1 / 2];
 
+/** Where the hand is in each of the five directions, and which way a blade in it points: degrees, up is -90. */
+const GRIP = { d: [8.5, -11, -62], f: [9, -11, -48], s: [7, -11.5, -40], b: [8, -14, -58], u: [8.5, -13, -62] };
+/** The sabre, or the sword, for as long as it is what this player has chosen. x, y: the feet. */
+export function drawHeld(g, S, p, x, y, dir, flip) {
+  if (p.lit <= 0 || p.held?.id !== 'saber' && p.lit < 0.1) return;
+  const s = flip && !p.cheer ? -1 : 1, up = p.cheer > 0, [hx, hy, deg] = up ? [11, -27, -80] : GRIP[dir], bob = up ? 0 : p.moving && !p.air ? Math.sin(p.step * 3.14) * 1.4 : Math.sin(p.tick * 0.05) * 0.6, a = ((deg + (p.air ? 12 : 0) + Math.sin(p.tick * 0.045) * 2) * Math.PI) / 180, A = s > 0 ? a : Math.PI - a, px = Math.round(x + s * hx), py = Math.round(y + hy + bob);
+  if (HEROES[p.look].sword) { g.save(); g.translate(px, py); g.scale(s, 1); g.rotate(a); g.drawImage(S.art.held.sword, -HELD.x, -HELD.y); g.restore(); return; }
+  const c = Math.cos(A), n = Math.sin(A), blade = bladeOf(p.look, p.seat);
+  glow(g, px + c * 11, py + n * 11, 30, tint(blade, S.t), 0.3 * p.lit);
+  for (let i = -3; i < 4; i++) { g.fillStyle = i < 0 ? '#282c40' : '#b8c8dc'; g.fillRect(Math.round(px + c * i) - 1, Math.round(py + n * i) - 1, 2, 2); }
+  rod(g, px + c * 4, py + n * 4, A, 19 * p.lit, blade, S.t, 0.8 + 0.12 * Math.sin(p.tick * 0.21));
+}
+
 /** seat: who holds the buttons, and which half of the picture is theirs. own: the number of the hero, and with it of everything they own; see folk.js. */
 export class Farmer {
   constructor(seat, look, from = {}) {
-    Object.assign(this, { seat, look, place: 'beach', x: 0, y: 0, dir: 'd', hearts: 5, sel: 0, row: 0, quest: 0, zoom: 0, bag: Array(COLS * ROWS).fill(null), fx: {} }, from);
+    Object.assign(this, { seat, look, place: 'beach', x: 0, y: 0, dir: 'd', hearts: 5, sel: 0, row: 0, quest: 0, zoom: 0, theme: 0, folk: false, bag: Array(COLS * ROWS).fill(null), fx: {} }, from);
     this.fx = { ...from.fx }; // meals that still work: what they do, and for how many ticks
-    Object.assign(this, { seat, look, own: numberOf(look), zoomed: 0, step: 0, moving: false, z: 0, vz: 0, air: false, fuel: TANK, burn: 0, act: null, inv: 0, slip: [0, 0], fade: 0, going: null, script: null, box: null, ui: null, plot: null, asleep: false, cam: null, hints: [], tick: 0, way: null, veer: 0, cheer: 0, show: 0, hidden: false, got: [], rescue: null, shove: null, line: null, ride: null, tame: null, milk: null, hopped: 0, trail: [] });
+    Object.assign(this, { seat, look, own: numberOf(look), zoomed: 0, step: 0, moving: false, z: 0, vz: 0, air: false, fuel: TANK, burn: 0, act: null, inv: 0, slip: [0, 0], fade: 0, going: null, script: null, box: null, ui: null, plot: null, asleep: false, cam: null, hints: [], tick: 0, way: null, veer: 0, cheer: 0, show: 0, hidden: false, got: [], rescue: null, shove: null, line: null, ride: null, tame: null, milk: null, hopped: 0, trail: [], lit: 0, girth: 1 });
   }
-  pack() { const { place, x, y, dir, hearts, sel, row, quest, bag, look, fx, zoom } = this; return { place, x: Math.round(x), y: Math.round(y), dir, hearts, sel, row, quest, bag, look, fx: { ...fx }, zoom }; }
+  pack() { const { place, x, y, dir, hearts, sel, row, quest, bag, look, fx, zoom, theme, folk } = this; return { place, x: Math.round(x), y: Math.round(y), dir, hearts, sel, row, quest, bag, look, fx: { ...fx }, zoom, theme, folk }; }
   get held() { return this.bag[this.row * COLS + this.sel]; }
   get busy() { return !!(this.script || this.ui || this.plot || this.asleep || this.going); }
   tile() { return [Math.floor(this.x / T), Math.floor((this.y - 2) / T)]; }
@@ -38,6 +53,7 @@ export class Farmer {
   update(S, c) {
     const R = S.region(this);
     this.tick++;
+    this.lit = clamp(this.lit + (this.held?.id === 'saber' && !this.line && !this.asleep ? 0.09 : -0.14), 0, 1); // the blade slides out, and in again
     for (const k of ['inv', 'cheer', 'show', 'hopped', 'zoomed']) if (this[k] > 0) this[k]--;
     for (const k in this.fx) if (--this.fx[k] <= 0) { delete this.fx[k]; S.sound('squeak'); }
     if (this.going) { this.travel(S); return; }
@@ -64,7 +80,7 @@ export class Farmer {
       // The eyes know four more. Two keys are never let go at the very same moment, hence the patience
       const way = wayOf(x, y, this.way); if (way === this.way) this.veer = 0; else if (way.length > 1 || !this.way || ++this.veer > 4) { this.way = way; this.veer = 0; }
     }
-    const [tx, ty] = this.tile(), ice = !this.air && !this.ride && R.at(tx, ty) === ICE, speed = this.ride ? pace(this.ride) + (this.air ? 0.35 : 0) : this.air ? FLY : ice ? 2.3 : this.fx.swift ? WALK * 1.35 : WALK, grip = ice ? 0.045 : 1; // hooves do not slip
+    const [tx, ty] = this.tile(), ice = !this.air && !this.ride && R.at(tx, ty) === ICE, speed = this.ride ? pace(this.ride) + (this.air ? 0.35 : 0) : this.air ? FLY : ice ? 2.3 : this.fx.swift || this.fx.rainbow ? WALK * 1.35 : WALK, grip = ice ? 0.045 : 1; // hooves do not slip
     this.slip[0] += (x * speed - this.slip[0]) * grip; this.slip[1] += (y * speed - this.slip[1]) * grip;
     if (this.rescue) { const [rx, ry] = this.rescue, d = Math.hypot(rx - this.x, ry - this.y); this.slip = d > 1.5 ? [((rx - this.x) / d) * 2.4, ((ry - this.y) / d) * 2.4] : [0, 0]; }
     if (this.shove) { this.slip[0] += this.shove[0]; this.slip[1] += this.shove[1]; this.shove = null; }
@@ -110,7 +126,7 @@ export class Farmer {
   }
   leave(S, R, e) {
     if (HALLS[e.door]) { const [x, y] = HALLS[e.door].out ?? [S.barn.x + 3, S.barn.y + 4]; S.sound('door'); this.travelTo(e.to, x * T, y * T + 13, 'd'); return; }
-    if (e.door !== undefined) { const h = S.homes[e.door]; S.sound('door'); this.travelTo('farm', (h.x + 1.5) * T, (h.y + 3) * T + 13, 'd'); return; }
+    if (e.door !== undefined) { const [x, y] = porch(S.homes[e.door]); S.sound('door'); this.travelTo('farm', x * T, y * T + 13, 'd'); return; }
     const off = clamp((e.side === 'w' || e.side === 'e' ? this.y : this.x) / T - e.from, 0.4, e.size - 0.2) + e.back, [w, h] = S.sizeOf(e.to);
     if (e.side === 'w') this.travelTo(e.to, (w - 1.2) * T, off * T, 'l'); else if (e.side === 'e') this.travelTo(e.to, 1.2 * T, off * T, 'r'); else if (e.side === 'n') this.travelTo(e.to, off * T, (h - 0.8) * T, 'u'); else this.travelTo(e.to, off * T, 1.4 * T, 'd');
   }
@@ -136,14 +152,14 @@ export class Farmer {
     this.burn = 0;
     if (c.up && low > 0 && this.since > 7) { this.vz += clamp(((ride ? SOAR : HOVER) - this.z) * 0.12, -0.6, 1.1) * 0.3; this.vz *= 0.86; if (!this.fx.jet) this.fuel -= ride ? 0.6 : 1; this.burn = 2; } else this.vz = Math.max(-2.4, this.vz - 0.17);
     if (over) { this.rescue ??= R.refuge(this.x, this.y); this.vz = 0.5; this.burn = 1; } else if (this.landing(R)) this.rescue = null;
-    if (ride) { this.burn = 0; if (this.tick % 4 === 0) R.bits.push({ x: this.x - this.slip[0] * 5 + (Math.random() - 0.5) * 12, y: this.y + 2, z: this.z + 8, vx: 0, vy: 0, vz: 0.4, t: 0, life: 30, c: ['#ffe070', '#ffffff', '#ffb0d0'][this.tick % 3], r: 2 }); } // stardust instead of flames
+    if (ride) { this.burn = 0; if (ride.trail) stream(R, this); else if (this.tick % 4 === 0) R.bits.push({ x: this.x - this.slip[0] * 5 + (Math.random() - 0.5) * 12, y: this.y + 2, z: this.z + 8, vx: 0, vy: 0, vz: 0.4, t: 0, life: 30, c: ['#ffe070', '#ffffff', '#ffb0d0'][this.tick % 3], r: 2 }); } // stardust instead of flames
     if (this.burn && this.since === 8) S.sound('puff');
     this.z += this.vz;
     if (this.z <= 0 && this.landing(R)) { this.z = this.vz = 0; this.air = false; this.rescue = null; this.burn = 0; S.sound('land'); R.bits.push(...S.puff(this.x, this.y, 6, '#f4f8ff')); }
   }
   landing(R) { const air = this.air; this.air = false; const ok = this.free(R, this.x, this.y); this.air = air; return ok; }
   hurt(S, why) {
-    if (this.fx.guard) { this.inv = 50; this.shield = 24; S.sound('parry'); S.region(this).bits.push(...S.puff(this.x, this.y - 10, 8, '#ffe070', 20)); if (!S.told.has('guarded')) { S.told.add('guarded'); S.hint(this, 'THE GINGERBREAD PROTECTS YOU!'); } return; }
+    if (this.fx.guard || this.fx.bubble) { this.inv = 50; this.shield = 24; S.sound('parry'); S.region(this).bits.push(...S.puff(this.x, this.y - 10, 8, '#ffe070', 20)); if (!S.told.has('guarded')) { S.told.add('guarded'); S.hint(this, 'THE GINGERBREAD PROTECTS YOU!'); } return; }
     this.hearts--; this.inv = 90; S.sound('ouch'); S.hint(this, why); if (this.hearts < 1) S.faint(this);
   }
 
@@ -171,10 +187,15 @@ export class Farmer {
     else if (FOOD[q.id]) S.hint(this, 'ALL YOUR HEARTS ARE FULL!');
     else if (q.id === 'lantern') S.hint(this, 'HOLD IT AT NIGHT, AND IT SHINES LIKE A LAMP!');
     else if (MEALS[q.id]) {
-      const m = MEALS[q.id]; take(this.bag, q.id);
-      this.hearts = Math.min(5, this.hearts + m.hearts); this.fx[m.fx] = Math.max(this.fx[m.fx] ?? 0, m.hours * HOUR); if (m.fx === 'jet') this.fuel = TANK;
-      if (!this.ride) this.cheer = 50; S.sound('heal'); if (m.fx !== 'swift') S.sound('star'); S.hint(this, m.says);
+      const { id } = q; take(this.bag, id); this.swallow(S, id);
     }
+  }
+  /** Down it goes, whether out of the bag or straight over the bar. */
+  swallow(S, id) {
+    const m = MEALS[id === 'mystery' ? surprise() : id], { fx } = this;
+    this.hearts = Math.min(5, this.hearts + m.hearts); fx[m.fx] = Math.max(fx[m.fx] ?? 0, m.hours * HOUR); if (m.fx === 'jet') this.fuel = TANK;
+    if (m.fx === 'tiny') delete fx.giant; if (m.fx === 'giant') delete fx.tiny; // one size at a time
+    if (!this.ride) this.cheer = 50; S.sound('heal'); if (m.fx !== 'swift') S.sound('star'); if (m.fx === 'tiny') S.sound('squeak'); if (m.fx === 'giant') S.sound('slam'); S.hint(this, m.says);
   }
   swing(S, R) {
     const a = this.act;
@@ -212,26 +233,30 @@ export class Farmer {
     if (c.turn) this.sel = (this.sel + c.turn + COLS) % COLS;
     if (c.flip) this.row = (this.row + c.flip + ROWS) % ROWS;
     if (c.digit !== undefined) this.sel = c.digit;
-    if (this.row * COLS + this.sel !== was) { S.sound('move'); this.show = 90; }
+    if (this.row * COLS + this.sel !== was) { const lit = this.held?.id === 'saber'; S.sound(lit ? (HEROES[this.look].sword ? 'swish' : 'ignite') : 'move'); this.show = 90; }
   }
 
   // --- The picture --------------------------------------------------------------------------------------------------
   draw(g, S) {
     if (this.hidden || this.asleep) return;
+    if (Math.abs(this.girth - 1) < 0.01 || this.line) { this.figure(g, S); return; }
+    g.save(); g.translate(this.x, this.y); g.scale(this.girth, this.girth); g.translate(-this.x, -this.y); this.figure(g, S); g.restore();
+  }
+  figure(g, S) {
     if (this.ride || this.tame) { drawMounted(g, S, this); this.charm(g, S, 26); return; }
-    const { art } = S, set = art.walk[this.look], [dir, flip] = viewOf(this), away = dir === 'u' || dir === 'b', a = this.act, x = this.x, y = this.y - this.z;
+    const { art } = S, set = art.walk[this.look], [dir, flip] = viewOf(this), away = dir === 'u' || dir === 'b', a = this.act, x = this.x, y = this.y - this.z - (this.fx.bubble && !this.line ? 6 + Math.sin(this.tick * 0.06) * 2.5 : 0);
     if (!this.air || this.landing(S.region(this))) spot(g, x, this.y - 1, this.air ? 14 : 18, this.air ? 0.3 : 0.38);
     if (this.inv && this.inv % 8 < 3) return;
     const line = this.line && this.line.st !== 'got' ? this.line : null;
     if (line && this.dir === 'u') drawLine(g, S, this);
     const pose = line ? (line.st === 'aim' || (line.st === 'cast' && line.t < 9) ? 'up' : 'use') : this.cheer ? 'cheer' : this.air ? 'fly' : a ? (a.t < STRIKE - 1 && a.id ? 'up' : 'use') : this.moving ? ['a', 'stand', 'b', 'stand'][Math.floor(this.step) % 4] : (this.tick + this.seat * 60) % 190 < 7 ? 'blink' : 'stand', d = this.cheer ? 'd' : dir, img = set[d][pose] ?? set[d].stand;
-    const tool = a?.id && (() => this.tool(g, S, x, y, a)), flame = () => this.flame(g, S, x, y, dir, flip);
+    const tool = a?.id ? () => this.tool(g, S, x, y, a) : this.lit > 0 && !line ? () => drawHeld(g, S, this, x, y, dir, flip) : null, flame = () => this.flame(g, S, x, y, dir, flip);
     if (this.fx.sly) g.globalAlpha = 0.6;
     if (!away) flame();
-    if (tool && this.dir === 'u') tool();
+    if (tool && (a?.id ? this.dir === 'u' : away)) tool();
     sprite(g, img, x, y - (this.cheer ? Math.abs(Math.sin(this.cheer * 0.2)) * 5 : 0), flip && !this.cheer, WALKER.cx, WALKER.foot);
     if (away) flame();
-    if (tool && this.dir !== 'u') tool();
+    if (tool && (a?.id ? this.dir !== 'u' : !away)) tool();
     g.globalAlpha = 1;
     if (line && this.dir !== 'u') drawLine(g, S, this);
     if (this.line) drawCatch(g, S, this);
@@ -243,6 +268,7 @@ export class Farmer {
     if (fx.jet && tick % 60 < 40) for (let i = 0; i < 2; i++) { const a = tick * 0.09 + i * 3.1; dot(x + Math.cos(a) * 14, y + Math.sin(a * 1.3) * 13, i ? '#fff8d0' : '#ffd848'); }
     if (fx.power) for (let i = 0; i < 3; i++) { const k = (tick * 0.8 + i * 13) % 40; dot(x - 11 + ((i * 41 + Math.floor((tick * 0.8 + i * 13) / 40) * 17) % 23), y + 14 - k * 0.8, k < 20 ? '#ffb040' : '#e04828', k < 28 ? 2 : 1); }
     if (fx.sly) for (let i = 0; i < 3; i++) { const k = (tick * 0.5 + i * 20) % 60; g.globalAlpha = 0.8 * (1 - k / 60); dot(x + Math.sin(k * 0.12 + i * 2) * 13, y + 12 - k * 0.5, '#ffffff', 3); g.globalAlpha = 1; }
+    if (fx.bubble && !this.line) drawBubble(g, x, y + 1 - (up ? 0 : 5) + Math.sin(tick * 0.06) * 2.5, tick);
     if (this.shield > 0) { this.shield--; g.strokeStyle = `rgba(255,224,112,${this.shield / 24})`; g.lineWidth = 2; g.beginPath(); g.arc(Math.round(x), Math.round(y + 2), 24 - this.shield * 0.3, 0, 7); g.stroke(); g.lineWidth = 1; }
   }
   flame(g, S, x, y, dir, flip) {

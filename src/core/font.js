@@ -49,6 +49,7 @@ const STYLES = {
   dim: [0x7880b0, 0x6068a0, 0x485088, 0x343c70],
   ink: [0x181230, 0x181230, 0x181230, 0x181230], // plain, for paper and speech bubbles
   red: [0xffb0a0, 0xff5848, 0xd82838, 0x981028],
+  rose: [0xffe8e0, 0xffb0a8, 0xff8088, 0xf05870], // red that can be read in the dark
 };
 
 const cache = new Map(), padOf = (size) => (size === 1 ? 3 : 6);

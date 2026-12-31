@@ -14,13 +14,15 @@ export const ITEMS = {
   mint: { name: 'MINT', price: 18 }, straw: { name: 'STRAWBERRIES', price: 18 }, pumpkin: { name: 'PUMPKIN', price: 95 }, mintseed: { name: 'MINT SEEDS', price: 6 }, strawseed: { name: 'STRAWBERRY SEEDS', price: 22 }, pumpseed: { name: 'PUMPKIN SEEDS', price: 20 },
   rod: { name: 'OLD FISHING ROD', tool: true }, rod3: { name: 'CANDY CANE ROD', tool: true }, rod4: { name: 'ICE ROD', tool: true }, rod2: { name: 'GOLDEN FISHING ROD', tool: true }, bait: { name: 'BAIT', price: 2 },
   cocoa: { name: 'HOT CHOCOLATE', price: 6 }, pudding: { name: 'GOLDEN PUDDING', price: 16 }, bread: { name: 'GINGERBREAD SHIELD', price: 12 }, soup: { name: 'DRAGON SOUP', price: 14 }, cloud: { name: 'FEATHER MERINGUE', price: 18 },
+  fizz: { name: 'RAINBOW FIZZ', price: 8 }, teeny: { name: 'TEENY TINY TEA', price: 10 }, giant: { name: 'GIANT\'S HOT CHOCOLATE', price: 12 }, bubbles: { name: 'BUBBLE LEMONADE', price: 10 }, petals: { name: 'FLOWER SODA', price: 10 }, starry: { name: 'STAR SYRUP', price: 10 }, mystery: { name: 'MYSTERY PUNCH', price: 6 },
   flake: { name: 'SNOWFLAKE SOLE', price: 15 }, trout: { name: 'CANDY CANE TROUT', price: 20 }, ginger: { name: 'GINGERBREAD CARP', price: 28 }, bauble: { name: 'BAUBLE FISH', price: 38 }, lantern: { name: 'LANTERN FISH', price: 50 }, star: { name: 'STAR SALMON', price: 70 },
   herring: { name: 'HERRING IN A HAT', price: 16 }, nut: { name: 'NUTCRACKER CRAB', price: 32 }, horse: { name: 'REINDEER SEAHORSE', price: 55 }, gold: { name: 'ROYAL PIKE', price: 250 },
 };
 export const COLS = 10, ROWS = 3, FULL = 99, SEED_COST = 20, BAIT_COST = 5, HOUR = 2520; // ticks in one hour of the town
 /**
  * What a meal does. fx: swift (faster on foot), jet (the jetpack never tires),
- * guard (nothing hurts), power (every blow counts twice), sly (as quiet as snow).
+ * guard (nothing hurts), power (every blow counts twice), sly (as quiet as snow). The drinks from the castle have effects of their own.
+ * bar: only sold there.
  */
 export const MEALS = {
   cocoa: { fx: 'swift', hearts: 1, hours: 3, cost: 15, says: 'NICE AND WARM! YOU WALK FASTER.', sold: 'CAREFUL, IT IS HOT! ONE MORE HEART, AND WARM FEET THAT WALK FASTER.' },
@@ -30,6 +32,14 @@ export const MEALS = {
   cloud: { fx: 'sly', hearts: 1, hours: 3, cost: 45, says: 'SHHH! YOU ARE AS QUIET AS SNOW. EVEN REINDEER WILL NOT HEAR YOU.', sold: 'LIGHT AS A FEATHER! WHOEVER EATS IT WALKS AS QUIETLY AS SNOW. PERFECT FOR SHY ANIMALS.' },
   cheese: { fx: 'power', hearts: 2, hours: 2, says: 'YUMMY! CHEESE MAKES YOU STRONG. EVERY BLOW COUNTS TWICE.' },
   brie: { fx: 'jet', hearts: 3, hours: 3, says: 'DELICIOUS! AND YOUR JETPACK NEVER GETS TIRED.' },
+  // From the bar in the castle; see drinks.js
+  fizz: { fx: 'rainbow', hearts: 1, hours: 4, cost: 20, bar: true, says: 'IT TICKLES! A RAINBOW FOLLOWS YOU WHEREVER YOU GO.', sold: 'RAINBOW FIZZ: SIX COLOURS, SIX FLAVOURS, AND FAST FEET! LOOK BEHIND YOU...' },
+  teeny: { fx: 'tiny', hearts: 1, hours: 4, cost: 25, bar: true, says: 'OH! YOU ARE AS SMALL AS A MOUSE. AND JUST AS QUIET!', sold: 'A VERY SMALL TEA FOR VERY SMALL PEOPLE. YOU WILL SEE WHAT I MEAN!' },
+  giant: { fx: 'giant', hearts: 2, hours: 4, cost: 30, bar: true, says: 'BOOM, BOOM! YOU ARE A GIANT NOW, AND AS STRONG AS ONE.', sold: 'THE GIANT\'S HOT CHOCOLATE: A BIG CUP. A VERY BIG CUP. MIND YOUR HEAD!' },
+  bubbles: { fx: 'bubble', hearts: 1, hours: 4, cost: 25, bar: true, says: 'POP! YOU ARE FLOATING IN A SOAP BUBBLE. NOTHING CAN HURT YOU IN THERE.', sold: 'BUBBLE LEMONADE. THE BIGGEST BUBBLE IS FOR YOU: YOU GET TO SIT IN IT!' },
+  petals: { fx: 'bloom', hearts: 5, hours: 4, cost: 25, bar: true, says: 'MMM, IT SMELLS OF SPRING! FLOWERS GROW WHEREVER YOU WALK.', sold: 'FLOWER SODA, MADE WITH ROSE PETALS. IT GIVES ALL YOUR HEARTS BACK, AND THE SNOW LOVES IT!' },
+  starry: { fx: 'stars', hearts: 1, hours: 4, cost: 25, bar: true, says: 'YOU SPARKLE! AT NIGHT, YOU SHINE LIKE A STAR.', sold: 'STAR SYRUP. DRINK IT IN THE EVENING, AND YOU WILL NOT NEED A LAMP!' },
+  mystery: { fx: null, hearts: 1, hours: 4, cost: 15, bar: true, says: '', sold: 'MYSTERY PUNCH! NOT EVEN I KNOW WHAT IT DOES. DO YOU DARE?' },
   flake: { fx: 'sly', hearts: 0, hours: 1.5, says: 'SHHH! YOU ARE AS QUIET AS SNOW. EVEN REINDEER WILL NOT HEAR YOU.' },
 };
 /** Good for this many hearts, and that is all there is to it. */
@@ -41,7 +51,7 @@ export const FINDS = {
 };
 /** What Pistachio sells. */
 export const SEEDS = { mintseed: { cost: 12, note: 'MINT GROWS IN TWO NIGHTS. REINDEER LOVE IT!' }, strawseed: { cost: 45, note: 'STRAWBERRIES COME BACK EVERY TWO NIGHTS, ON THE SAME PLANT.' }, pumpseed: { cost: 40, note: 'PUMPKINS TAKE FOUR NIGHTS, BUT THEY ARE WORTH A LOT!' } };
-export const DISH_OF = { swift: 'cocoa', jet: 'pudding', guard: 'bread', power: 'soup', sly: 'cloud' };
+export const DISH_OF = { swift: 'cocoa', jet: 'pudding', guard: 'bread', power: 'soup', sly: 'cloud', rainbow: 'fizz', tiny: 'teeny', giant: 'giant', bubble: 'bubbles', bloom: 'petals', stars: 'starry' };
 /** size: more candy cane; pace: how long until a bite; rare: how much it likes rare fish; big: how long they get. */
 export const RODS = {
   rod: { size: 0, pace: 1, rare: 1, big: 0.55, gift: 0.16 },

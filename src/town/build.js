@@ -3,13 +3,15 @@ import { drawText } from '../core/font.js';
 import { tr } from '../core/lang.js';
 import { clamp } from '../core/pix.js';
 import { sprite } from '../stage/draw.js';
-import { T, SNOW, EARTH, SOIL, SEA, BANK, KINDS, BARE } from './world.js';
+import { T, SNOW, EARTH, SOIL, SEA, BANK, KINDS, BARE, isHome } from './world.js';
 import { ITEMS, count, take } from './items.js';
 import { herdOf } from './reindeer.js';
+import { DRESSER } from './cosy.js';
 
 /** need: tiles outside the walls that have to stay free, for a door or for a reindeer. grow: ticks it takes. nice: more for the eye than for the hand. many: one after the other, without asking again. */
 export const PLANS = {
   igloo: { w: 3, d: 3, need: [[1, 3]], ask: 'WHERE SHALL THE IGLOO GO?', grow: 260 },
+  igloo2: { name: 'A BIGGER IGLOO', w: 5, d: 4, need: [[2, 4]], ask: 'WHERE SHALL THE BIG IGLOO GO?', grow: 420, cost: { wood: 60, stone: 40, snow: 30, silver: 2 }, done: 'WHAT A PALACE! A SECOND ROOM, WITH A FIREPLACE, BOOKS, A DRESSER... AND A TOY TRAIN!' },
   hitch: { name: 'CANDY CANE POST', w: 1, d: 1, need: [[1, 0]], ask: 'WHERE SHALL THE POST GO?', grow: 110, cost: { wood: 8 }, done: 'THERE! NOW YOUR REINDEER HAS A PLACE OF ITS OWN. TELL IT TO GO HOME AND IT WAITS HERE.' },
   stable: { name: 'STABLE', w: 6, d: 4, need: [[2, 4], [3, 4]], ask: 'WHERE SHALL THE STABLE GO?', grow: 380, cost: { wood: 50, stone: 30 }, done: 'WHAT A STABLE! SIX STALLS! YOUR FIRST REINDEER KEEPS ITS POST, AND ALL THE OTHERS LIVE HERE.' },
   press: { name: 'CHEESE MACHINE', w: 2, d: 1, ask: 'WHERE SHALL THE MACHINE GO?', grow: 240, cost: { wood: 10, stone: 5, copper: 5, silver: 1 }, done: 'WHAT A BEAUTY! MILK GOES IN AT THE TOP, AND THREE HOURS LATER, OUT COMES CHEESE!' },
@@ -31,15 +33,18 @@ export function spend(S, p, plan) { for (const [id, n] of Object.entries(plan.co
 /** 50 WOOD, 30 STONE */
 export const bill = (cost) => Object.entries(cost).map(([id, n]) => `${n} ${tr(ITEMS[id].name)}`).join(', ');
 
-/** There is one stable, and one post for everybody: whoever asks again wants it moved, and that is free. Returns what is standing there now. */
-export const standing = (S, p, key) => (key === 'stable' && S.barn ? S.regions.farm.things.find((t) => t.kind === 'stable') : key === 'hitch' && S.posts[p.own] ? S.regions.farm.things.find((t) => t.kind === 'hitch' && t.seat === p.own) : null) ?? null;
+/** There is one stable, and one igloo and one post for everybody. Returns the one that is standing there now. */
+export const standing = (S, p, key) => S.regions.farm?.things.find((t) => (key === 'stable' ? t.kind === 'stable' : key === 'hitch' ? t.kind === 'hitch' && t.seat === p.own : key.startsWith('igloo') && isHome(t) && t.seat === p.own)) ?? null;
+const MOVES = ['igloo', 'igloo2', 'hitch', 'stable', 'press', 'trunk', 'fountain'];
+/** Everything of this player, or of everybody, that Nougat can carry somewhere else, whatever is in it. */
+export const movable = (S, p) => MOVES.flatMap((k) => (S.regions.farm?.things ?? []).filter((t) => t.kind === k && !t.fixed && !(t.grow > 0) && (!['igloo', 'igloo2', 'hitch'].includes(k) || t.seat === p.own)).sort((a, b) => a.y - b.y || a.x - b.x));
 
 /** Is there one of these on the farm? Works from anywhere on the island. */
 export const onFarm = (S, kind) => (S.regions.farm ? S.regions.farm.things.some((t) => t.kind === kind) : !!S.packs.farm?.t.some((t) => t[0] === kind));
-/** Where to begin looking. */
-export function plotFor(S, p, key) {
-  const R = S.regions.farm, plan = PLANS[key], h = S.homes[p.own], [x, y] = h && key === 'hitch' ? [h.x + 4, h.y + 2] : [p.tile()[0] + (key === 'igloo' || key === 'stable' ? 6 : 2), p.tile()[1] - (key === 'igloo' ? 6 : key === 'stable' ? 7 : 2)];
-  return { key, plan, old: standing(S, p, key), x: clamp(x, 3, R.w - 3 - plan.w), y: clamp(y, 4, R.h - 5 - plan.d), t: 0 };
+/** Where to begin looking. old: what is to be moved, or to make room for something bigger. */
+export function plotFor(S, p, key, old = null) {
+  const R = S.regions.farm, plan = PLANS[key], h = S.homes[p.own], [x, y] = old ? [old.x + Math.floor((old.w - plan.w) / 2), old.y + old.d - plan.d] : h && key === 'hitch' ? [h.x + 4, h.y + 2] : [p.tile()[0] + (key === 'igloo' || key === 'stable' ? 6 : 2), p.tile()[1] - (key === 'igloo' ? 6 : key === 'stable' ? 7 : 2)];
+  return { key, plan, old, x: clamp(x, 3, R.w - 3 - plan.w), y: clamp(y, 4, R.h - 5 - plan.d), t: 0 };
 }
 const doorstep = (R, x, y) => { const t = R.thing(x, y - 1), k = t && KINDS[t.kind]; return !!(k?.door !== undefined && y === t.y + t.d && [k.door].flat().includes(x - t.x)); };
 /** Why not here? null when all is well. old: what is about to go. */
@@ -69,20 +74,20 @@ export function plotting(S, p, m, mouse) {
   if (m.no && plot.t > 8) { plot.done = 'no'; S.sound('deny'); }
   if (yes) { if (plot.why) { S.sound('deny'); S.hint(p, plot.why); } else { plot.done = 'yes'; S.sound('confirm'); } }
 }
-export function build(S, p, key, X, Y) {
-  const R = S.regions.farm, plan = PLANS[key], { w, d } = plan, old = standing(S, p, key), grow = old ? Math.min(plan.grow, 200) : plan.grow;
+export function build(S, p, key, X, Y, old = null) {
+  const R = S.regions.farm, plan = PLANS[key], { w, d } = plan, same = old?.kind === (plan.kind ?? key), grow = same ? Math.min(plan.grow, 200) : plan.grow;
   if (old) { for (let j = 0; j < old.d; j++) for (let i = 0; i < old.w; i++) S.bitsAt(R, old.x + i, old.y + j, 4, '#ffffff'); R.drop(old); }
   for (let j = 0; j <= d; j++) for (let i = 0; i <= w; i++) {
     const wall = i < w && j < d; if (!wall && !(plan.need ?? []).some(([a, b]) => a === i && b === j)) continue;
     const t = R.thing(X + i, Y + j); if (t) { if (t.kind === 'fir') S.fell(R, t, i < w / 2 ? -1 : 1, 2); else R.drop(t); S.bitsAt(R, X + i, Y + j, 5, '#ffffff'); }
     if (wall && (w > 1 || R.at(X, Y) === SOIL)) R.set(X + i, Y + j, SNOW);
   }
-  if (key === 'igloo') S.homes[p.own] = { x: X, y: Y };
+  if (key === 'igloo' || key === 'igloo2') S.homes[p.own] = { x: X, y: Y, ...(key === 'igloo2' ? { big: true } : {}) };
   if (key === 'stable') S.barn = { x: X, y: Y };
   if (key === 'hitch') S.posts[p.own] = { x: X, y: Y };
-  let v = plan.v ?? 0; if (key === 'trunk') { v = 1 + Math.max(0, ...Object.keys(S.trunks).map(Number)); S.trunks[v] = Array(30).fill(null); }
+  let v = plan.v ?? 0; if (key === 'trunk' && !same) { v = 1 + Math.max(0, ...Object.keys(S.trunks).map(Number).filter((k) => k < DRESSER)); S.trunks[v] = Array(30).fill(null); }
   S.sound('crack');
-  return R.put(plan.kind ?? key, X, Y, { seat: p.own, v, grow, total: grow });
+  return R.put(plan.kind ?? key, X, Y, { seat: p.own, v, ...(same ? { seat: old.seat, v: old.v, stage: old.stage, n: old.n } : {}), grow, total: grow });
 }
 export function ghost(g, S, p, top) {
   const { plot } = p, { w, d, need = [] } = plot.plan, X = plot.x * T, Y = plot.y * T, ok = !plot.why, pic = S.pic({ kind: plot.plan.kind ?? plot.key, v: plot.plan.v ?? 0, seat: p.own });
@@ -101,7 +106,7 @@ export function plotSign(g, S, p) {
 /** Block by block, with a good deal of hammering. */
 export function raise(S, R, t) {
   t.grow--;
-  const k = 1 - t.grow / t.total, x = (t.x + t.w / 2) * T, y = (t.y + t.d) * T, wide = t.w * T, high = { igloo: 54, stable: 116, press: 56, fountain: 60, birdhouse: 54 }[t.kind] ?? 34;
+  const k = 1 - t.grow / t.total, x = (t.x + t.w / 2) * T, y = (t.y + t.d) * T, wide = t.w * T, high = { igloo: 54, igloo2: 84, stable: 116, press: 56, fountain: 60, birdhouse: 54 }[t.kind] ?? 34;
   if (t.grow % 26 === 14) { S.sound('knock'); R.bits.push(...S.puff(x + (Math.random() - 0.5) * wide * 0.8, y - k * high, 6, '#ffffff', 16)); }
   if (t.grow % 9 === 0) R.bits.push(...S.puff(x + (Math.random() - 0.5) * wide, y - 3, 2, '#ffffff', 10));
   if (t.grow) return;

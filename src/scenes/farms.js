@@ -182,8 +182,8 @@ export class Farms {
     const homes = FOLK.map((_, k) => k).filter((k) => f.homes[k]), k = homes.length > 2 ? 0.55 : homes.length > 1 ? 0.75 : 1;
     homes.forEach((who, i) => {
       const X = x + (SHOT.w * (i + 1)) / (homes.length + 1), Y = y + 62, flag = dyed(a.flag[0].img, who);
-      g.drawImage(a.igloo.img, X - a.igloo.x * k, Y - a.igloo.y * k, a.igloo.img.width * k, a.igloo.img.height * k);
-      g.drawImage(who === 1 ? a.flag[1].img : flag, X - a.flag[0].x * k + 1, Y - (57 + a.flag[0].y) * k, flag.width * k, flag.height * k);
+      const big = f.homes[who].big, q = big ? a.igloo2 : a.igloo, m = big ? k * 0.8 : k; g.drawImage(q.img, X - q.x * m, Y - q.y * m, q.img.width * m, q.img.height * m);
+      g.drawImage(who === 1 ? a.flag[1].img : flag, X - a.flag[0].x * k + 1, Y - (big ? 87 * 0.8 : 57) * k - a.flag[0].y * k, flag.width * k, flag.height * k);
     });
     if (!homes.length) put(a.tent ?? a.fir3, 70, 62);
     const folk = FOLK.map((_, i) => i).filter((i) => f.people[i]);
@@ -209,7 +209,7 @@ export class Farms {
       g.drawImage(act, X + 42 - WALKER.cx * 2, y + 110 - WALKER.foot * 2, act.width * 2, act.height * 2);
       g.filter = 'none'; g.globalAlpha = 1;
       if (!open) { g.drawImage(this.game.art.panels.lock, X + 124, y + 52); g.restore(); return; }
-      if (home) { const f = i === 1 ? art.town.flag[1].img : dyed(art.town.flag[0].img, i), q = art.town.igloo; g.drawImage(q.img, X + 120 - q.x * 0.8, y + 104 - q.y * 0.8, q.img.width * 0.8, q.img.height * 0.8); g.drawImage(f, X + 121 - art.town.flag[0].x * 0.8, y + 104 - (57 + art.town.flag[0].y) * 0.8, f.width * 0.8, f.height * 0.8); }
+      if (home) { const f = i === 1 ? art.town.flag[1].img : dyed(art.town.flag[0].img, i), q = home.big ? art.town.igloo2 : art.town.igloo, k = home.big ? 0.66 : 0.8; g.drawImage(q.img, X + 120 - q.x * k, y + 104 - q.y * k, q.img.width * k, q.img.height * k); g.drawImage(f, X + 121 - art.town.flag[0].x * 0.8, y + 104 - (home.big ? 87 : 57) * k - art.town.flag[0].y * 0.8, f.width * 0.8, f.height * 0.8); }
       if (deer) { const d = suit({ art }, deer).d.stand; g.drawImage(d, X + 170 - DEER.cx, y + 108 - DEER.foot); }
       g.restore();
       if (deer) drawText(g, deerName(deer).slice(0, 10), X + BOX.w - 5, y + 21, { align: 'right', style: 'gold' }); // its name

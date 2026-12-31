@@ -12,6 +12,8 @@
 //  river       - The Holly and the Ivy (England, traditional), with running water in the left hand, plus an original second theme
 //  forest      - Es ist ein Ros entsprungen (Germany, 1599), as quiet as falling snow, plus an original second theme
 //  inn         - Ding Dong Merrily on High (T. Arbeau's dance book, 1589), as the dance it used to be
+//  town        - Joy to the World (tune from 1839 by L. Mason, after G. F. Handel), for a morning at the market, plus an original second theme
+//  castle      - Greensleeves, or What Child Is This (England, 16th century), as a waltz for the harp
 // Arrangements are original. Times are in eighth notes.
 
 const NAMES = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
@@ -246,7 +248,32 @@ function farm() {
   pluck(['C', 'G', 'C', 'G'], 0.45); s.line([[n('G4'), 2]], 'flute', 0.7, 0, { vib: 1 }, 22); s.bar = 54;
   return louder(s.end(2), 1.7);
 }
-export const SONGS = { cells: () => merry(142, false), boss: () => merry(178, true), works, island, temple, sunset, sail, captain, ice, night, farm, river, forest, inn };
+/** The middle of town: everybody is up, and somebody is always whistling. */
+function town() {
+  const s = score(126), joy = tune('D5:2 C#5:1.5 B4:0.5 A4:3 G4:1 | F#4:2 E4:2 D4:3 A4:1 | B4:3 B4:1 C#5:3 C#5:1 | D5:3 D5:1 D5:1 C#5:1 B4:1 A4:1 | A4:1.5 G4:0.5 F#4:1 D5:1 D5:1 C#5:1 B4:1 A4:1 | A4:1.5 G4:0.5 F#4:1 F#4:1 F#4:1 F#4:1 F#4:1 F#4:0.5 G4:0.5 | A4:3 G4:0.5 F#4:0.5 E4:1 E4:1 E4:1 E4:0.5 F#4:0.5 | G4:3 F#4:0.5 E4:0.5 D4:1 D5:2 B4:1 | A4:1.5 G4:0.5 F#4:1 G4:1 F#4:2 E4:2 | D4:8'), jc = ['D', ['A', 'D'], ['G', 'A'], 'D', 'D', 'D', ['D', 'A'], ['A', 'D'], ['D', 'A'], 'D'];
+  const walk = tune('B4:1 D5:1 G5:2 F#5:1 E5:1 D5:2 | E5:1 F#5:1 G5:2 E5:4 | A4:1 C5:1 E5:2 D5:1 C5:1 A4:2 | A4:2 B4:1 C5:1 D5:4 | B4:1 D5:1 G5:2 A5:1 G5:1 D5:2 | G5:1 F#5:1 E5:2 B4:4 | C5:1 E5:1 G5:2 F#5:1 E5:1 D5:1 C#5:1 | D5:8'), wc = ['G', 'C', 'Am', 'D', 'G', 'Em', ['C', 'A'], 'D'];
+  const oom = (list, v) => s.each(list, (c, t, l) => { for (let k = 0; k < l; k += 2) { if (k % 4 === 0) s.add(t + k, 'bass', root(c) + 12 + (k % 8 ? 7 : 0), 1.5, v); else for (const p of CHORD[c].slice(1)) s.add(t + k, 'pizz', n(p) + 12, 0.9, v * 0.55, { pan: 0.25 }); } }), ring = (list, v) => s.each(list, (c, t) => CHORD[c].slice(1).forEach((p, k) => s.add(t + k * 0.5, 'bell', n(p) + 24, 2, v, { pan: 0.4 - k * 0.3 })));
+  oom(['D', 'G', 'D', 'A'], 0.5); ring(['D', 'G', 'D', 'A'], 0.3); s.drums(4, { shake: 'x.o.x.o.', sleigh: 'x...o...' }); s.bar = 4;
+  oom(jc, 0.5); s.line(joy, 'flute', 0.85, 0, { vib: 1 }); s.drums(10, { shake: 'x.oox.o.', clave: '..o...o.' }); ring(jc, 0.16); s.bar = 14;
+  oom(wc, 0.5); s.line(walk, 'steel', 0.6); s.line(walk, 'bell', 0.24, 12); s.pad(wc, 'strings', 0.24, 12); s.drums(8, { shake: 'xoxoxoxo', clave: '..o...o.' }); s.bar = 22;
+  oom(jc, 0.54); s.line(joy, 'brass', 0.5); s.line(joy, 'flute', 0.5, 12, { vib: 1 }); s.pad(jc, 'choir', 0.24, 12); s.drums(10, { shake: 'xoxoxoxo', sleigh: 'x...x...', snare: '..o...o.', kick: 'o...o...' }); s.bar = 32;
+  oom(wc, 0.46); s.line(walk, 'flute', 0.6, 0, { vib: 1 }); ring(wc, 0.2); s.drums(8, { shake: 'o...o...' }); s.bar = 40;
+  return louder(s.end(4), 1.5);
+}
+/** The great hall: a harp, a fire, and three beats to every bar. */
+function castle() {
+  const s = score(112, 6), A = 'G4:2 A4:1 B4:1.5 C#5:0.5 B4:1 | A4:2 F#4:1 D4:1.5 E4:0.5 F#4:1 | G4:2 E4:1 E4:1.5 D#4:0.5 E4:1 | F#4:2 D#4:1 B3:2 E4:1 | G4:2 A4:1 B4:1.5 C#5:0.5 B4:1 | A4:2 F#4:1 D4:1.5 E4:0.5 F#4:1 | G4:1.5 F#4:0.5 E4:1 D#4:1.5 C#4:0.5 D#4:1 | E4:6', B = 'D5:3 D5:1.5 C#5:0.5 B4:1 | A4:2 F#4:1 D4:1.5 E4:0.5 F#4:1 | G4:2 E4:1 E4:1.5 D#4:0.5 E4:1 | F#4:2 D#4:1 B3:3 | D5:3 D5:1.5 C#5:0.5 B4:1 | A4:2 F#4:1 D4:1.5 E4:0.5 F#4:1 | G4:1.5 F#4:0.5 E4:1 D#4:1.5 C#4:0.5 D#4:1 | E4:6', green = tune(A), chorus = tune(B), ac = ['Em', 'D', 'Em', 'B', 'Em', 'D', ['C', 'B'], 'Em'], bc = ['G', 'D', 'Em', 'B', 'G', 'D', ['C', 'B'], 'Em'];
+  // Up and down the strings
+  const harp = (list, v) => s.each(list, (c, t, l) => { const q = CHORD[c].slice(1).map(n), run = [root(c) + 12, q[0] + 12, q[1] + 12, q[2] + 12, q[1] + 12, q[0] + 12]; for (let k = 0; k < l; k++) s.add(t + k, 'pizz', run[l < 6 ? k : k % 6], Math.min(2.4, l - k), v * (k ? 0.7 : 1), { pan: -0.4 + (k % 6) * 0.14 }); }), low = (list, v) => s.each(list, (c, t, l) => s.add(t, 'bass', root(c) + 12, l * 0.9, v)), waltz = (bars, v) => s.drums(bars, { shake: v ? 'x.oo.o' : 'o..o..' });
+  harp(['Em', 'D', 'Em', 'B'], 0.6); s.pad(['Em', 'D', 'Em', 'B'], 'strings', 0.16); s.bar = 4;
+  harp(ac, 0.56); low(ac, 0.3); s.line(green, 'bell', 0.52, 12); s.bar = 12;
+  harp(bc, 0.56); low(bc, 0.34); s.line(chorus, 'bell', 0.48, 12); s.line(chorus, 'flute', 0.5, 0, { vib: 1 }); s.pad(bc, 'strings', 0.22, 12); s.bar = 20;
+  harp(ac, 0.5); low(ac, 0.4); s.line(green, 'flute', 0.8, 12, { vib: 1 }); s.pad(ac, 'strings', 0.26, 12); waltz(8, 0); s.bar = 28;
+  harp(bc, 0.5); low(bc, 0.42); s.line(chorus, 'strings', 0.6, 12); s.line(chorus, 'flute', 0.5, 12, { vib: 1 }); s.line(chorus, 'bell', 0.3, 24); s.pad(bc, 'choir', 0.26, 12); waltz(8, 1); s.bar = 36;
+  harp(['Em', 'C', 'Am', 'B'], 0.56); s.pad(['Em', 'C', 'Am', 'B'], 'strings', 0.18); s.bar = 40;
+  return louder(s.end(4), 1.75);
+}
+export const SONGS = { cells: () => merry(142, false), boss: () => merry(178, true), works, island, temple, sunset, sail, captain, ice, night, farm, river, forest, inn, town, castle };
 
 const sting = (bpm, parts) => { const s = score(bpm); for (const [line, inst, vel, up = 0] of parts) s.line(tune(line), inst, vel, up); return louder({ events: s.end(0).events, eighth: 60 / bpm / 2 }, 1.7); };
 /** Short phrases for big moments. */

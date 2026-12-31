@@ -35,13 +35,14 @@ export function recolour(img, pairs) {
 }
 
 // --- Moving house -------------------------------------------------------------------------------------------------
-const OWNED = ['igloo', 'hitch'], HOME = /^home(\d)$/;
+const OWNED = ['igloo', 'igloo2', 'hitch'], HOME = /^home(\d)$/;
 /** Everything two of them own changes hands, both ways. Returns the new farm. */
 export function trade(farm, a, b) {
   const flip = (i) => (i === a ? b : i === b ? a : i), list = (l) => FOLK.map((_, i) => l?.[flip(i)] ?? null), { farm: land, ...rest } = farm.regions ?? {};
   return {
     ...farm, homes: list(farm.homes), chests: list(farm.chests), posts: list(farm.posts),
     people: list(farm.people).map((p) => p && { ...p, place: p.place?.replace(HOME, (_, n) => `home${flip(Number(n))}`) }),
+    trunks: Object.fromEntries(Object.entries(farm.trunks ?? {}).map(([k, v]) => [k >= 900 ? 900 + flip(k - 900) : k, v])), // dressers
     herd: farm.herd?.map((d) => (d.owner === null ? d : { ...d, owner: flip(d.owner) })),
     regions: land ? { ...rest, farm: { ...land, t: land.t.map((t) => (OWNED.includes(t[0]) ? [...t.slice(0, 6), flip(t[6] ?? 0), ...t.slice(7)] : t)) } } : rest,
   };

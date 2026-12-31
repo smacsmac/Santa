@@ -8,12 +8,13 @@ import { plate, sprite, spot } from '../stage/draw.js';
 import { CRIMSON } from '../art/chibi.js';
 import { DEER, COATS, COAT_COUNT, SNOUT, NOSES, BARN } from '../art/reindeer.js';
 import { WALKER } from '../art/walkers.js';
-import { T, SEA, WATER, BANK, VOID, KINDS, MEADOW, GLADE } from './world.js';
+import { T, SEA, WATER, BANK, VOID, KINDS, MEADOW, GLADE, porch } from './world.js';
 import { stow } from './items.js';
 import { bang } from './fishing.js';
 import { viewOf, wayOf } from './way.js';
 import { button, PAINT } from './hud.js';
 import { DYE, recolour } from './folk.js';
+import { drawHeld } from './farmer.js';
 
 export const NEEDED = 5, NAME_LENGTH = 10, BAG = 30;
 const TOP = 2.5, WIND = 190, SHY = 104, REACH = 27;
@@ -49,7 +50,7 @@ export function gather(herd, chests, team, more = false) {
   for (const d of all) if (d.owner !== null && !all.some((q) => q.owner === d.owner && q.main)) d.main = true;
   return all;
 }
-const KEPT = ['id', 'coat', 'nose', 'owner', 'name', 'place', 'x', 'y', 'dir', 'mode', 'bag', 'love', 'fed', 'petted', 'rode', 'milked', 'from', 'main'];
+const KEPT = ['id', 'coat', 'nose', 'trail', 'owner', 'name', 'place', 'x', 'y', 'dir', 'mode', 'bag', 'love', 'fed', 'petted', 'rode', 'milked', 'from', 'main'];
 export const packHerd = (herd) => herd.map((d) => Object.fromEntries(KEPT.map((k) => [k, k === 'x' || k === 'y' ? Math.round(d[k]) : k === 'mode' ? (d.owner === null ? 'graze' : ['follow', 'home'].includes(d.mode === 'milk' ? d.was : d.mode) ? (d.mode === 'milk' ? d.was : d.mode) : 'stay') : d[k]])));
 
 // --- Whose is it? -------------------------------------------------------------------------------------------
@@ -99,7 +100,7 @@ function shy(S, R, d) {
   let foe = null, near = 999;
   for (const p of S.team) {
     if (p.place !== R.name || p.hidden || p.going || p.tame) continue;
-    const n = far(p, d), sees = p.fx.sly ? 13 : p.ride ? 66 : p.moving || p.air || d.mode === 'flee' ? SHY : SHY * 0.5; // nobody minds a snowman
+    const n = far(p, d), sees = p.fx.sly || p.fx.tiny ? 13 : p.ride ? 66 : p.moving || p.air || d.mode === 'flee' ? SHY : SHY * 0.5; // nobody minds a snowman
     if (n < sees * (d.mode === 'flee' ? 1.5 : 1) && n < near) { foe = p; near = n; }
   }
   if (d.mode === 'graze') {
@@ -230,7 +231,7 @@ export function mount(S, p, d) {
   const R = S.region(p); if (p.free(R, d.x, d.y) && !R.inside) { p.x = d.x; p.y = d.y; }
   Object.assign(d, { mode: 'ride', pose: null, z: 0, rode: 1 + Math.max(...S.herd.map((q) => q.rode ?? 0)), to: null, then: null }); p.ride = d; p.act = null;
   p.hopped = 14; S.sound('jump'); S.sound('bells'); R.bits.push(...S.puff(p.x, p.y, 6, '#ffffff', 16));
-  if (!S.told.has('rode')) { S.told.add('rode'); S.hint(p, S.how('ride', p)); }
+  if (!S.told.has('rode')) { S.told.add('rode'); S.hint(p, S.how('ride', p)); } else if (!S.told.has('trails')) { S.told.add('trails'); S.hint(p, 'NEW: A RAINBOW OR STARS BEHIND IT WHEN IT LEAPS! CHOOSE IN ITS MENU, UNDER ITS LOOK.'); }
 }
 export function getOff(S, p, quiet = false) {
   const d = p.ride, R = S.region(p); if (!d) return;
@@ -238,6 +239,14 @@ export function getOff(S, p, quiet = false) {
   const h = homeOf(S, d); if (h && h.place === p.place && (R.inside || far(h, d) < 52)) { d.mode = 'come'; d.to = h; d.then = 'home'; }
   const at = [[-19, 3], [19, 3], [0, 14], [0, -14]].map(([x, y]) => [p.x + x, p.y + y]).find(([x, y]) => p.free(R, x, y) && Math.floor(y / T) < R.h); if (at) { p.x = at[0]; p.y = at[1]; }
   p.slip = [0, 0]; if (!quiet) S.sound('land');
+}
+/** The yellow button: straight into the saddle, and straight out of it again; from further away, a whistle. Returns true when it did anything. */
+export function saddle(S, p) {
+  if (p.ride) { if (p.air) return false; getOff(S, p); return true; }
+  if (!herdOf(S, p).length || p.air) return false;
+  const R = S.region(p), d = friendNear(S, p, 44) ?? herdOf(S, p).filter((q) => q.place === p.place && ['follow', 'stay', 'home', 'come'].includes(q.mode) && far(p, q) < 60).sort((a, b) => far(p, a) - far(p, b))[0];
+  if (d && (!R.inside || R.name === 'stable')) mount(S, p, d); else whistle(S, p);
+  return true;
 }
 /** The red button: get on, get off, or two fingers in the mouth. */
 export function whistle(S, p) {
@@ -267,7 +276,7 @@ export function tagAlong(S, p) {
   for (const [i, d] of S.herd.filter((q) => mine(S, p, q) && q.mode === 'follow').entries()) if (d.place !== p.place) Object.assign(d, { place: p.place, x: p.x + (i % 2 ? 12 : -12), y: p.y + (R.inside ? -4 : 0), z: 0 });
 }
 /** At its post, in its stall, or next to the igloo as long as there is neither. */
-export function lodge(S, d) { const h = homeOf(S, d), ig = S.homes[d.owner], i = herdOf(S, { own: d.owner }).indexOf(d); if (h) Object.assign(d, h, { mode: 'home' }); else if (ig) Object.assign(d, { place: 'farm', x: (ig.x + 3) * T + 16 + (i % 2) * 30, y: (ig.y + 3) * T - 2 + Math.floor(i / 2) * 22, dir: 'l', way: null, mode: 'stay' }); else d.mode = 'stay'; }
+export function lodge(S, d) { const h = homeOf(S, d), ig = S.homes[d.owner], i = herdOf(S, { own: d.owner }).indexOf(d); if (h) Object.assign(d, h, { mode: 'home' }); else if (ig) Object.assign(d, { place: 'farm', x: (ig.x + (ig.big ? 5 : 3)) * T + 16 + (i % 2) * 30, y: porch(ig)[1] * T - 2 + Math.floor(i / 2) * 22, dir: 'l', way: null, mode: 'stay' }); else d.mode = 'stay'; }
 /** Bed time: friends go home by themselves, and the wild ones are back in the meadow. */
 export function herdSleeps(S) {
   for (const p of S.team) p.ride = p.tame = p.milk = null;
@@ -312,14 +321,16 @@ export function drawDeer(g, S, d) {
 const SEAT = { s: [-3, -17], d: [0, -20], u: [0, -19], f: [-4, -19], b: [-1.4, -18.4] }, OVER = { d: 'head', f: 'headf' }; // whose head is in front of the rider
 export function drawMounted(g, S, p) {
   const q = p.tame, d = p.ride ?? q.d, [dir, flip] = viewOf(p), moving = p.moving || q, k = p.air ? (p.tick % 24 < 12 ? 'a' : 'b') : moving ? ['a', 'stand', 'b', 'stand'][Math.floor(q ? q.t * 0.16 : p.step * 1.5) % 4] : (p.tick + 40) % 200 < 8 && dir !== 'u' && dir !== 'b' ? 'blink' : 'stand', set = suit(S, d), lift = k === 'a' ? 2 : 0, [sx, sy] = SEAT[dir], x = Math.round(p.x), y = Math.round(p.y - p.z), hop = p.hopped > 0 ? Math.sin((p.hopped / 14) * Math.PI) * 14 : 0;
+  const away = dir === 'u' || dir === 'b', blade = () => drawHeld(g, S, p, x + (flip ? -1 : 1) * sx, y + sy - lift - hop, dir, flip);
   spot(g, p.x, p.y - 1, p.z > 4 ? 24 : 31, p.z > 4 ? 0.26 : 0.36);
   if (p.inv && p.inv % 8 < 3) return;
   g.save(); g.translate(x, y); if (flip) g.scale(-1, 1);
   const lean = { s: 1, f: 0.6, b: 0.6 }[dir] ?? 0; if (q && lean) g.rotate(Math.sin(q.t * 0.17) * (q.kick ? 0.42 : 0.16) * lean); else if (p.air && lean) g.rotate(lean * clamp(-p.vz * 0.07, -0.2, 0.16));
+  if (!q && away) { g.restore(); blade(); g.save(); g.translate(x, y); if (flip) g.scale(-1, 1); }
   g.drawImage(set[dir][k] ?? set[dir].stand, -DEER.cx, -DEER.foot);
   const h = S.art.walk[p.look][dir].ride; if (p.fx.sly) g.globalAlpha = 0.6; g.drawImage(h, Math.round(sx - WALKER.cx), Math.round(sy - lift - hop - WALKER.foot)); g.globalAlpha = 1;
   const top = set[OVER[dir]]; if (top) g.drawImage(top[k] ?? top.stand, -DEER.cx, -DEER.foot);
-  g.restore(); shine(g, S, d, x, y, dir, flip);
+  g.restore(); if (!q && !away) blade(); shine(g, S, d, x, y, dir, flip);
 }
 export function drawHearts(g, R) {
   for (const h of R.hearts) { if (h.t < 0) continue; const x = Math.round(h.x + Math.sin(h.t * 0.14) * 3), y = Math.round(h.y - h.t * 0.5); g.globalAlpha = Math.min(1, (50 - h.t) / 14); g.fillStyle = '#7c1838'; g.fillRect(x - 4, y - 2, 9, 4); g.fillRect(x - 3, y - 3, 3, 7); g.fillRect(x + 1, y - 3, 3, 7); g.fillRect(x - 1, y + 3, 3, 2); g.fillStyle = h.c; g.fillRect(x - 3, y - 1, 7, 2); g.fillRect(x - 2, y - 2, 2, 4); g.fillRect(x + 1, y - 2, 2, 4); g.fillRect(x - 1, y + 1, 3, 2); g.fillStyle = '#ffd8e0'; g.fillRect(x - 2, y - 1, 1, 1); }

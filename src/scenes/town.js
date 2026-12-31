@@ -1,6 +1,10 @@
 // Level 2, Christmas Town: an island to live on. Only the regions somebody is
 // standing in are kept built; the others wait as a short line of text.
 import { drawText } from '../core/font.js';
+import { stroll, drawCitizen, drawHellos } from '../town/citizens.js';
+import { fizzle, wither, drawPetals } from '../town/drinks.js';
+import { drawWires, drawHall, DRESS, CITYLIGHT, REACH } from '../town/city.js';
+import { HOUSES } from '../art/city.js';
 import { glow, Snow } from '../core/fx.js';
 import { css, mix, clamp } from '../core/pix.js';
 import { tr } from '../core/lang.js';
@@ -9,7 +13,8 @@ import { sprite, spot, turned } from '../stage/draw.js';
 import { base, owned, partner, KINDS as HEROKINDS, bladeOf } from '../stage/heroes.js';
 import { tint } from '../stage/saber.js';
 import { WALKER, BIG } from '../art/walkers.js';
-import { T, SOIL, SEA, KINDS, SPOT, CROPS, cropOf, ripe, make, overnight } from '../town/world.js';
+import { T, SOIL, SEA, KINDS, SPOT, CROPS, cropOf, ripe, make, overnight, isHome, porch } from '../town/world.js';
+import { drawTrain, DRESSER } from '../town/cosy.js';
 import { fish, isRod, drift, drawShoal, drawDuck, drawFloat, drawReel, bang, dish, FISH } from '../town/fishing.js';
 import { TANK } from '../art/river.js';
 import { Farmer, FACE, ZOOMS } from '../town/farmer.js';
@@ -19,9 +24,10 @@ import { milking, standUp, watch, contents, links, drawPail, drawMilking, drawRe
 import { flutter, drawBird } from '../town/birds.js';
 import { openBag, openBox, panel, drawPanel } from '../town/panel.js';
 import { TALKS, TALE, drawBox, answer, christen, petting } from '../town/talk.js';
-import { newHerd, gather, packHerd, roomFor, roam, wildNear, friendNear, leapOn, hold, mount, whistle, tagAlong, herdSleeps, lodge, beam, herdOf, getOff, drawDeer, drawHearts, drawSigns } from '../town/reindeer.js';
+import { newHerd, gather, packHerd, roomFor, roam, wildNear, friendNear, leapOn, hold, mount, whistle, saddle, tagAlong, herdSleeps, lodge, beam, herdOf, getOff, drawDeer, drawHearts, drawSigns } from '../town/reindeer.js';
 import { PLANS, plotting, ghost, plotSign, raise } from '../town/build.js';
 import { DAWN, LATE, PACE, daylight, dark, sky } from '../town/clock.js';
+import { settle, drawRay, drawSpark, ageOf, shineOf } from '../town/trail.js';
 import { drawHud, drawClock, drawHint, drawShout, drawNight, drawZoom, slotAt, gripped, panelAt, PANEL, button } from '../town/hud.js';
 
 const DAYLIGHT = 0xffffff, PERSON = { y: 58 }, SEAT = [[-28, 16], [28, 16], [0, 26], [-34, -4]];
@@ -58,7 +64,7 @@ export class Town {
     const { input } = this.game, d = this.from, n = this.party.players;
     Object.assign(this, {
       art: this.game.levelArt.art, ready: true, t: 0, regions: {}, packs: d?.regions ?? {}, seed: d?.seed ?? 1 + Math.floor(Math.random() * 9999), day: d?.day ?? 1, time: d?.time ?? DAWN + 120, money: d?.money ?? 0, homes: FOLK.map((_, i) => d?.homes?.[i] ?? null),
-      sack: d?.sack ?? Array(COLS * ROWS).fill(null), chests: FOLK.map((_, i) => d?.chests?.[i] ?? null), told: new Set(d?.told ?? []), fish: d?.fish ?? {}, dish: d?.dish ?? { day: 0, n: 0 }, sizes: d?.sizes ?? {}, herd: d?.herd ?? newHerd(), posts: FOLK.map((_, i) => d?.posts?.[i] ?? null), barn: d?.barn ?? null, trunks: d?.trunks ?? {}, found: new Set(d?.found ?? []), people: FOLK.map((_, i) => d?.people?.[i] ?? null), lenses: null, script: null, box: null, cut: null, actors: null, boatAt: null, dark: 0, shout: null, card: null, shakes: 0, over: false, tuned: null, held: [{}, {}], c: {},
+      sack: d?.sack ?? Array(COLS * ROWS).fill(null), chests: FOLK.map((_, i) => d?.chests?.[i] ?? null), told: new Set(d?.told ?? []), fish: d?.fish ?? {}, dish: d?.dish ?? { day: 0, n: 0 }, sizes: d?.sizes ?? {}, herd: d?.herd ?? newHerd(), posts: FOLK.map((_, i) => d?.posts?.[i] ?? null), barn: d?.barn ?? null, trunks: d?.trunks ?? {}, found: new Set(d?.found ?? []), gifts: d?.gifts ?? {}, people: FOLK.map((_, i) => d?.people?.[i] ?? null), lenses: null, script: null, box: null, cut: null, actors: null, boatAt: null, dark: 0, shout: null, card: null, shakes: 0, over: false, tuned: null, held: [{}, {}], c: {},
     });
     this.purse = this.money;
     this.flakes = [new Snow(60, 0.5, 640, 360), new Snow(26, 0.9, 640, 360)];
@@ -75,6 +81,8 @@ export class Town {
     if (d && this.told.has('met') && !this.told.has('zoom')) { this.told.add('zoom'); for (const p of this.team) this.hint(p, this.how('zoom', p)); }
     if (d && !this.told.has('looks')) for (const p of this.team) if (herdOf(this, p).length) { this.told.add('looks'); this.hint(p, 'NEW: ASK YOUR REINDEER ABOUT ITS LOOK, ITS COAT AND ITS NOSE!'); }
     if (d && this.told.has('met') && !this.told.has('river')) for (const p of this.team) this.hint(p, 'THE ROAD TO THE RIVER IS OPEN, NORTH OF THE FARM!');
+    if (d && !this.told.has('saddle') && herdOf(this, this.team[0]).length) { this.told.add('saddle'); for (const p of this.team) this.hint(p, this.how('saddle', p)); }
+    if (d && this.told.has('met') && !this.told.has('town') && this.told.has('river')) for (const p of this.team) this.hint(p, 'NEW: THE TOWN CENTRE AND ITS CASTLE! EAST OF THE RIVER, OR NORTH OF THE FOREST.');
     if (d && this.told.has('met') && !this.told.has('forest')) for (const p of this.team) this.hint(p, 'NEW: THE FOREST, EAST OF THE FARM! AND A BUCKET IN YOUR CHEST.');
   }
   /** Somebody takes up their life where they left it, or begins a new one. */
@@ -90,7 +98,7 @@ export class Town {
   }
   /** Who is who, for signs. */
   get looks() { return this.party?.heroes; }
-  regionOk(name) { return (['farm', 'beach', 'river', 'forest', 'shop', 'inn', 'stable'].includes(name) || /^home[0-5]$/.test(name)) && (!name.startsWith('home') || !!this.homes[name[4]]) && (name !== 'stable' || !!this.barn); }
+  regionOk(name) { return (['farm', 'beach', 'river', 'forest', 'town', 'shop', 'inn', 'stable', 'castle'].includes(name) || /^home[0-5]$/.test(name)) && (!name.startsWith('home') || !!this.homes[name[4]]) && (name !== 'stable' || !!this.barn); }
   chest() { return [{ id: 'axe', n: 1 }, { id: 'pick', n: 1 }, { id: 'hoe', n: 1 }, { id: 'pail', n: 1 }, { id: 'seeds', n: 10 }, ...Array(COLS * ROWS - 5).fill(null)]; }
   /** One for everybody whose chest is older than the forest. */
   buckets() {
@@ -105,7 +113,7 @@ export class Town {
 
   // --- Regions ---------------------------------------------------------------------------------------------
   build0(name) {
-    const R = make(name, this.seed);
+    const R = make(name, this.seed, !!this.homes[name[4]]?.big);
     if (this.packs[name]) R.unpack(this.packs[name]);
     if (name === 'farm') R.put('nougat', ...SPOT.nougat, { fixed: true });
     return (this.regions[name] = R);
@@ -122,6 +130,8 @@ export class Town {
     this.visit(); this.shout = null; tagAlong(this, p);
     if (p.place === 'river' && !this.told.has('river')) { this.told.add('river'); this.shout = { text: tr('THE RIVER'), over: tr('CHRISTMAS TOWN'), t: 0 }; this.sting('found'); }
     if (p.place === 'forest' && !this.told.has('forest')) { this.told.add('forest'); this.shout = { text: tr('THE FOREST'), over: tr('CHRISTMAS TOWN'), t: 0 }; this.sting('found'); }
+    if (p.place === 'town' && !this.told.has('town')) { this.told.add('town'); this.shout = { text: tr('THE TOWN CENTRE'), over: tr('CHRISTMAS TOWN'), t: 0 }; this.sting('found'); }
+    if (p.place === 'castle' && !this.told.has('castle')) { this.told.add('castle'); this.shout = { text: tr('THE CASTLE'), over: tr('CHRISTMAS TOWN'), t: 0 }; this.sting('win'); }
     if (p.place === 'beach' && !this.told.has('seafish') && p.bag.some((s) => s && isRod(s.id))) { this.told.add('seafish'); this.hint(p, 'YOU CAN FISH HERE TOO! OTHER FISH LIVE IN THE SEA.'); }
     this.save(); this.tune();
   }
@@ -141,7 +151,7 @@ export class Town {
     for (const [name, R] of Object.entries(this.regions)) if (!R.inside) this.packs[name] = R.pack();
     this.team.forEach((p) => { this.people[p.own] = p.pack(); });
     const { name, seed, day, time, money, homes, sack, chests, told, people, packs, ripe, fish: caught, dish: menu, sizes, herd, posts, barn, trunks, found } = this;
-    keepFarm(this.slot, { v: 2, name, seed, day, time, money, homes, sack, chests, told: [...told], people, regions: { ...packs }, ripe, fish: caught, dish: menu, sizes, herd: packHerd(herd), posts, barn, trunks, found: [...found] });
+    keepFarm(this.slot, { v: 2, name, seed, day, time, money, homes, sack, chests, told: [...told], people, regions: { ...packs }, ripe, fish: caught, dish: menu, sizes, herd: packHerd(herd), posts, barn, trunks, found: [...found], gifts: this.gifts });
   }
 
   // --- One tick ----------------------------------------------------------------------------------------------
@@ -179,7 +189,7 @@ export class Town {
     if (p.hints[0] && !p.box && !p.ui && !p.plot && !this.shout && ++p.hints[0].t > p.hints[0].life) p.hints.shift();
     if (!input.typing) { const d = input.hit('further', seat) - input.hit('closer', seat); if (d) p.lens(this, d); else if (input.hit('zoom', seat)) p.lens(this, 1, true); }
     if (p.ui) {
-      const end = panel(this, p, { ...m, ok: m.a }, mouse, input.typing ? input.typed : [], { key: input.down('act', seat), point: !!mouse?.down });
+      const end = panel(this, p, { ...m, ok: m.a }, mouse, input.typing ? input.typed : [], { key: input.down('act', seat), point: !!mouse?.down, turn: input.hit('next', seat) - input.hit('prev', seat) });
       if (end) { p.ui = null; this.sound('move'); if (end === 'quit') { this.save(); this.game.go('title', { menu: true }); } else this.save(); }
       p.tick++; return;
     }
@@ -197,9 +207,10 @@ export class Town {
     if (p.milk) { milking(this, p, { green: m.a, blue: m.x, any: mouse?.tapped && mouse.mouse, quit: m.no || m.menu }); return; }
     if (m.menu) { p.ui = openBag(p); this.sound('move'); return; }
     if (input.hit('deer', seat)) whistle(this, p);
+    const rode = input.hit('yellow', seat) && saddle(this, p); // on some devices this button does something else as well, but not both at once
     if (input.hit('trade', seat)) this.trade(p);
     p.pick(this, { turn: input.hit('next', seat) - input.hit('prev', seat), flip: input.hit('rowNext', seat) - input.hit('rowPrev', seat), digit: [...Array(10).keys()].find((i) => input.hit(`n${i}`, seat)) });
-    let use = input.hit('tool', seat), act = input.hit('act', seat);
+    let use = !rode && input.hit('tool', seat), act = !rode && input.hit('act', seat);
     if (mouse?.tapped) {
       const x = mouse.x - v.x, i = x >= 0 && x < v.w ? slotAt(v.w, x, mouse.y) : -1;
       if (i >= 0) p.pick(this, { digit: i }); else if (mouse.mouse && x >= 0 && x < v.w && p.cam) { // a click in the world: turn there, then use whatever makes sense
@@ -214,7 +225,7 @@ export class Town {
     if (wild) { leapOn(this, R, p, wild); if (p.tame) return; } else if (act && !p.air) {
       const t = this.usable(p, R), d = !t && friendNear(this, p);
       if (t) this.interact(p, R, t); else if (d) { p.script = petting(this, p, d); p.act = null; } else p.hop(this, R);
-    } else if (input.hit('fly', seat)) p.hop(this, R);
+    } else if (!rode && input.hit('fly', seat)) p.hop(this, R);
     if (p.busy && !p.going) { p.moving = false; return; }
     p.update(this, { ...input.stick(seat), up: input.down('act', seat) || input.down('fly', seat) || (!p.seat && input.touch.jump.size > 0) });
     if (p.going && this.team.length < 2) this.game.sound.hush();
@@ -233,6 +244,7 @@ export class Town {
     if (k === 'sack') { p.ui = openBox(p, this.sack, 'THE RED SACK', true); this.sound('confirm'); return; }
     if (k === 'chest') { p.ui = openBox(p, (this.chests[R.seat] ??= this.chest()), 'CHEST'); this.sound('door'); return; }
     if (k === 'trunk') { p.ui = openBox(p, (this.trunks[t.v] ??= Array(30).fill(null)), 'BIG CHEST'); this.sound('door'); return; }
+    if (k === 'dresser') { p.ui = openBox(p, (this.trunks[DRESSER + R.seat] ??= Array(30).fill(null)), 'DRESSER'); this.sound('door'); return; }
     if (k === 'hitch' && t.seat !== p.own) { this.sound('deny'); this.hint(p, tr('THIS POST BELONGS TO: {name}').replace('{name}', tr(folkName(t.seat)))); return; }
     if (k === 'tank') { p.ui = { album: true, t: 0 }; this.sound('confirm'); return; }
     p.script = TALKS[k === 'barrier' ? 'sign' : k === 'tent' ? 'bed' : k](this, p, t);
@@ -272,8 +284,9 @@ export class Town {
     this.sound(k.hit); t.shake = 12;
     R.bits.push(...this.puff(x, y - 10, 5, { fir: '#a86c3c', birch: '#f4f0ec', stump: '#a86c3c', log: '#c88c50', drift: '#f4ecd8', stone: '#a8b0cc', ore: t.v ? '#d8e4f4' : '#f09848', bush: '#74cc68', fern: '#c8e8f4', urchin: '#a868d0', snowman: '#ffffff', fence: '#ff8090', press: '#f09848', fountain: '#a8b0cc' }[t.kind] ?? '#c88c50'));
     if (tree) R.bits.push(...this.puff(x, y - 40, 6, '#ffffff', 14));
-    if (p.fx.power) R.bits.push(...this.puff(x, y - 12, 8, '#ff9030', 16));
-    if ((t.hp -= p.fx.power ? 2 : 1) > 0) return;
+    const strong = p.fx.power || p.fx.giant;
+    if (strong) R.bits.push(...this.puff(x, y - 12, 8, '#ff9030', 16));
+    if ((t.hp -= strong ? 2 : 1) > 0) return;
     if (k.back) { // Nougat's work comes apart as neatly as it was put together
       R.drop(t); this.sound('crack'); delete this.trunks[t.kind === 'trunk' ? t.v : -1];
       for (const [what, n] of [...Object.entries(PLANS[t.kind].cost), ...(t.kind === 'press' ? contents(t) : [])]) this.drop(R, what, n, x, y);
@@ -311,9 +324,12 @@ export class Town {
     const here = this.team.filter((p) => p.place === R.name && !p.hidden && !p.going);
     drift(this, R);
     flutter(this, R);
+    stroll(this, R);
+    wither(R); for (const p of here) fizzle(this, R, p);
     for (const t of R.things) { if (t.shake > 0) t.shake--; if (t.grow > 0) raise(this, R, t); else if (t.kind === 'press') watch(this, R, t); }
     for (const b of R.bits) { b.t++; b.x += b.vx; b.y += b.vy; b.z += b.vz; b.vz -= 0.14; if (b.z < 0) { b.z = 0; b.vz = 0; b.vx *= 0.7; b.vy *= 0.7; } }
     R.bits = R.bits.filter((b) => b.t < b.life);
+    settle(R);
     for (const q of R.prints) q.t++;
     if (R.prints[0]?.t > 900) R.prints.shift();
     for (const f of R.falls) if (++f.t === 44) { this.sound('slam'); this.shake(3); const X = f.x + f.side * 30; for (let i = 0; i < 4; i++) R.bits.push(...this.puff(f.x + f.side * i * 16, f.y - 4, 5, '#ffffff', 14)); this.drop(R, 'wood', f.wood, X - f.side * 12, f.y); }
@@ -329,7 +345,7 @@ export class Town {
     for (const b of R.balls) {
       b.x += b.vx; b.y += b.vy; b.z += b.vz; b.vz -= 0.09;
       const t = R.thing(Math.floor(b.x / T), Math.floor(b.y / T)), p = here.find((q) => q !== b.by && Math.hypot(q.x - b.x, q.y - 6 - b.y) < 13);
-      if (p) { p.shove = [b.vx * 0.9, b.vy * 0.9]; this.sound('stomp'); this.sound('squeak'); b.gone = true; } else if (t && KINDS[t.kind].solid) { b.gone = true; t.shake = 10; this.sound(['camper', 'nougat', 'guest', 'snowman', 'squirrel'].includes(t.kind) ? 'squeak' : 'stomp'); if (KINDS[t.kind].high) R.bits.push(...this.puff(b.x, b.y - 30, 12, '#ffffff', 26)); } else if (b.z < 0) b.gone = true;
+      if (p) { p.shove = [b.vx * 0.9, b.vy * 0.9]; this.sound('stomp'); this.sound('squeak'); b.gone = true; } else if (t && KINDS[t.kind].solid) { b.gone = true; t.shake = 10; this.sound(['camper', 'nougat', 'guest', 'snowman', 'squirrel', 'guard', 'choir'].includes(t.kind) ? 'squeak' : 'stomp'); if (KINDS[t.kind].high) R.bits.push(...this.puff(b.x, b.y - 30, 12, '#ffffff', 26)); } else if (b.z < 0) b.gone = true;
       if (b.gone) R.bits.push(...this.puff(b.x, b.y - b.z, 9, '#ffffff'));
     }
     R.balls = R.balls.filter((b) => !b.gone);
@@ -340,7 +356,7 @@ export class Town {
     const was = this.time;
     this.time += PACE;
     const at = (m) => was < m && this.time >= m;
-    if (at(480) || at(1080)) this.tune();
+    if (at(480) || at(1080) || at(1260)) this.tune();
     if (Math.floor(was / 60) !== Math.floor(this.time / 60)) this.save();
     if (Math.floor(was / 30) !== Math.floor(this.time / 30)) for (const t of this.regions.farm?.things ?? []) if (t.kind === 'crop' && t.stage === 0 && Math.random() < 0.4) t.stage = 1;
     if (at(1080)) for (const p of this.team) this.hint(p, 'NIGHT IS FALLING...');
@@ -396,7 +412,7 @@ export class Town {
   sound(name) { this.game.sound.play(name); }
   sting(name) { this.game.sound.sting(name); }
   shake(n) { this.shakes = n * 2; this.game.shake(n); }
-  tune() { const late = this.time > 1080, { place } = this.team[0], name = place === 'inn' ? 'inn' : place === 'stable' ? 'farm' : late ? 'sunset' : place === 'forest' ? 'forest' : place === 'river' || place === 'shop' ? 'river' : 'farm'; if (name !== this.tuned) { this.tuned = name; this.game.sound.playMusic(name); } }
+  tune() { const late = this.time > 1080, { place } = this.team[0], name = place === 'inn' ? 'inn' : place === 'castle' ? 'castle' : place === 'town' && this.time < 1260 ? 'town' : place === 'stable' ? 'farm' : late ? 'sunset' : place === 'forest' ? 'forest' : place === 'river' || place === 'shop' ? 'river' : 'farm'; if (name !== this.tuned) { this.tuned = name; this.game.sound.playMusic(name); } }
   noises() {
     const { sound } = this.game, sea = this.cut ? 1 : Math.max(0, ...this.team.map((p) => (p.place === 'beach' ? clamp(1.1 - (p.x / T - 9) / 16, 0.12, 1) : 0)));
     sound.loop('surf', this.card ? 0 : sea * 0.6);
@@ -419,8 +435,10 @@ export class Town {
       tame: { keys: 'HOLD TIGHT! SPACE, X, C OR V: PRESS THE ONE YOU SEE.', numpad: 'HOLD TIGHT! 0, ENTER, DOT OR PLUS: PRESS THE ONE YOU SEE.', pad: 'HOLD TIGHT! GREEN, BLUE, RED OR YELLOW: PRESS THE ONE YOU SEE.', touch: 'HOLD TIGHT! GREEN, BLUE, RED OR YELLOW: TOUCH THE ONE YOU SEE.' }[d],
       milk: { keys: 'LEFT HAND, RIGHT HAND! SPACE AND X IN TURN, OR CLICK.', pad: 'LEFT HAND, RIGHT HAND! GREEN AND BLUE IN TURN.', numpad: 'LEFT HAND, RIGHT HAND! 0 AND ENTER IN TURN.', touch: 'LEFT HAND, RIGHT HAND! GREEN AND BLUE IN TURN.' }[d],
       press: { keys: 'GO TO THE MACHINE AND PRESS SPACE: IN GOES THE MILK!', pad: 'GO TO THE MACHINE AND PRESS THE GREEN BUTTON: IN GOES THE MILK!', numpad: 'GO TO THE MACHINE AND PRESS 0: IN GOES THE MILK!', touch: 'GO TO THE MACHINE AND TOUCH THE GREEN BUTTON: IN GOES THE MILK!' }[d],
-      ride: { keys: 'SPACE: BIG LEAP - C: GET OFF, OR WHISTLE FOR IT', pad: 'GREEN: BIG LEAP - RED: GET OFF, OR WHISTLE FOR IT', numpad: '0: BIG LEAP - DOT: GET OFF, OR WHISTLE FOR IT', touch: 'GREEN: BIG LEAP - RED: GET OFF, OR WHISTLE FOR IT' }[d],
+      ride: { keys: 'SPACE: BIG LEAP - V: GET ON, GET OFF, OR WHISTLE', pad: 'GREEN: BIG LEAP - YELLOW: GET ON, GET OFF, OR WHISTLE', numpad: '0: BIG LEAP - PLUS: GET ON, GET OFF, OR WHISTLE', touch: 'GREEN: BIG LEAP - RED: GET ON, GET OFF, OR WHISTLE' }[d],
+      saddle: { keys: 'NEW: V GETS YOU STRAIGHT ONTO YOUR REINDEER!', pad: 'NEW: THE YELLOW BUTTON GETS YOU STRAIGHT ONTO YOUR REINDEER!', numpad: 'NEW: PLUS GETS YOU STRAIGHT ONTO YOUR REINDEER!', touch: 'THE RED BUTTON GETS YOU STRAIGHT ONTO YOUR REINDEER!' }[d],
       zoom: { keys: 'B: SEE MORE OF THE FARM, OR LESS', pad: 'RIGHT STICK, UP OR DOWN: SEE MORE OF THE FARM, OR LESS', numpad: 'SLASH: SEE MORE OF THE FARM, OR LESS', touch: 'IN THE BAG: ZOOM, TO SEE MORE OF THE FARM' }[d],
+      map: { keys: 'SPACE: TICK THE BOX - ESC: CLOSE', pad: 'GREEN: TICK THE BOX - RED: CLOSE', numpad: '0: TICK THE BOX - .: CLOSE', touch: 'TAP THE BOX TO TICK IT' }[d],
       look: { keys: 'ARROWS: CHOOSE - SPACE: READY', pad: 'STICK: CHOOSE - GREEN: READY', numpad: '8456: CHOOSE - 0: READY', touch: 'TAP WHAT YOU LIKE' }[d],
       split: { keys: 'LEFT, RIGHT: 1 - UP, DOWN: 10', pad: 'LEFT, RIGHT: 1 - UP, DOWN: 10', numpad: '4 AND 6: 1 - 8 AND 5: 10', touch: 'SLIDE, OR TAP + AND -' }[d],
       name: { keys: 'TYPE A NAME, OR CHOOSE LETTERS', pad: 'GREEN: CHOOSE - RED: ERASE', numpad: '0: CHOOSE - DOT: ERASE', touch: 'TAP THE LETTERS' }[d],
@@ -484,7 +502,8 @@ export class Town {
   }
   pic(t) {
     const a = this.art.town, { kind: k } = t;
-    if (k === 'walrus' || k === 'cook' || k === 'guest' || k === 'squirrel') return PERSON;
+    if (k === 'house') return a.house[t.v]; if (k === 'stall') return a[`stall${t.v}`]; if (k === 'choir') return a.choir[t.solo > 0 ? Math.floor(this.t / 9) % 3 : Math.floor(this.t / 40) % 3]; if (k === 'chandelier') return a[`chandelier${Math.floor(this.t / 9) % 2}`];
+    if (k === 'walrus' || k === 'cook' || k === 'guest' || k === 'squirrel' || k === 'guard') return PERSON;
     if (k === 'fir') return a[`fir${t.v}`]; if (k === 'stone') return a[`stone${t.v % 2}`]; if (k === 'crop') return a.crops[t.v][Math.floor(t.stage)]; if (k === 'birch' || k === 'ore') return a[`${k}${t.v}`]; if (KINDS[k].fruit) return a[`${k}${ripe(t) ? 1 : 0}`];
     if (k === 'press') return a.press[t.v % 10 ? Math.floor(this.t / 9) % 4 : 0]; if (k === 'fountain') return a.fountain[Math.floor(this.t / 8) % 3]; if (k === 'fence') return a.fence[t.x === undefined ? 0 : links(this.regions.farm, t)];
     if (k === 'trunk') return this.team.some((p) => p.ui && p.ui.box === this.trunks[t.v]) ? a.trunkOpen : a.trunk; if (k === 'fire') return a.fire[Math.floor(this.t / 7) % 3]; if (k === 'tree') return a.fir3;
@@ -499,7 +518,7 @@ export class Town {
     this.inView(g, v, () => {
       g.fillStyle = R.inside ? '#0c1030' : '#e8f0fc'; g.fillRect(0, 0, v.w, v.h);
       g.translate(-cx, -cy);
-      for (const [x, y] of R.panes ?? []) { g.fillStyle = css(sky(this.time)); g.fillRect(x - 11, y - 11, 22, 22); g.fillStyle = '#ffffff'; for (let i = 0; i < 6; i++) g.fillRect(x - 9 + ((i * 7 + Math.floor(t / 9)) % 18), y - 9 + ((i * 5 + Math.floor(t / 5)) % 18), 1, 1); }
+      for (const q of R.panes ?? []) { const [x, y, w, h] = q.length > 2 ? q : [q[0] - 11, q[1] - 11, 22, 22]; g.fillStyle = css(sky(this.time)); g.fillRect(x, y, w, h); g.fillStyle = '#ffffff'; for (let i = 0; i < (w * h) / 80; i++) g.fillRect(x + 2 + ((i * 7 + Math.floor(t / 9)) % (w - 4)), y + 2 + ((i * 5 + (i % 3) * 13 + Math.floor(t / 5)) % (h - 4)), 1, 1); }
       if (R.shore) this.sea(g, R, x0, y0, x1, y1);
       if (!R.inside) for (const [s, X] of [[-1, cx], [1, cx + v.w - R.w * T]]) if (X * s > 0) R.verge(g, s); // more to see than there is: woods on both sides
       if (R.mid) this.brook(g, cy, Math.min(cy + v.h, R.h * T));
@@ -510,19 +529,25 @@ export class Town {
       if (R.mid) this.spray(g);
       for (const q of R.prints) { g.globalAlpha = 0.5 * Math.min(1, (900 - q.t) / 300); g.fillStyle = q.sand ? '#c8a468' : '#a8bce0'; g.fillRect(Math.round(q.x) - 1, Math.round(q.y) - 2, 3, 3); }
       g.globalAlpha = 1;
-      const list = [], seen = (x, y, pad) => x > cx - pad && x < cx + v.w + pad && y > cy - 20 && y < cy + v.h + 90, here = this.team.filter((q) => q.place === R.name && !q.hidden);
-      for (const q of R.things) { const x = (q.x + q.w / 2) * T, y = (q.y + (q.kind === 'nougat' ? 1 : q.d)) * T - 2; if (seen(x, y, 90)) list.push([q.kind === 'shell' || (q.kind === 'crop' && !q.stage) ? y - 14 : q.kind === 'bed' ? y - 30 : q.kind === 'bridge' || q.kind === 'pier' ? q.y * T - 8 : y, () => this.thing(g, R, q, x, y, here)]); }
+      drawPetals(g, R, (x, y, m) => x > cx - m && x < cx + v.w + m && y > cy - m && y < cy + v.h + m);
+      const list = [], seen = (x, y, pad, tall = 90) => x > cx - pad && x < cx + v.w + pad && y > cy - 20 && y < cy + v.h + tall, here = this.team.filter((q) => q.place === R.name && !q.hidden);
+      for (const q of R.things) { const x = (q.x + q.w / 2) * T, y = (q.y + (q.kind === 'nougat' ? 1 : q.d)) * T - 2; if (seen(x, y, ...(REACH[q.kind] ?? [90]))) list.push([q.kind === 'shell' || (q.kind === 'crop' && !q.stage) ? y - 14 : q.kind === 'bed' ? y - 30 : q.kind === 'bridge' || q.kind === 'pier' ? q.y * T - 8 : y, () => this.thing(g, R, q, x, y, here)]); }
+      if (R.big) drawTrain(g, this, R, list);
       for (const b of R.birds ?? []) if (seen(b.x, b.y, 20)) list.push([b.y + (b.z > 8 ? 60 : 0), () => drawBird(g, this, b)]);
       for (const q of here) { list.push([q.y + (q.air ? 6 : 0), () => q.draw(g, this)]); if (q.milk) list.push([q.milk.d.y + 1, () => drawPail(g, this, q)]); if (q.line) list.push([q.line.fy, () => drawFloat(g, this, q)]); }
+      for (const q of R.folk ?? []) if (!q.gone && seen(q.x, q.y, 20)) list.push([q.y, () => drawCitizen(g, this, q)]);
       for (const d of R.ducks ?? []) if (seen(d.x, d.y, 20)) list.push([d.y, () => drawDuck(g, this, R, d)]);
       for (const a of (cut && this.actors) || []) list.push([a.y, () => { spot(g, a.x, a.y - 1, a.z ? 13 : 18, 0.34); const s = a.dir === 'l' || a.dir === 'r' ? 's' : a.dir; sprite(g, art.walk[a.look][s][a.pose === 'stand' && (t + a.x) % 170 < 7 ? 'blink' : a.pose] ?? art.walk[a.look][s].stand, a.x, a.y - a.z, a.dir === 'l', WALKER.cx, WALKER.foot); }]);
       for (const f of R.falls) list.push([f.y, () => { const k = Math.min(1, f.t / 44), pic = art.town[`${f.kind ?? 'fir'}${f.v}`]; g.save(); g.globalAlpha = f.t > 44 ? (54 - f.t) / 10 : 1; g.translate(f.x, f.y); g.rotate(f.side * k * k * 1.5); g.drawImage(pic.img, -pic.x, -pic.y); g.restore(); }]);
       for (const d of R.drops) list.push([d.y, () => { spot(g, d.x, d.y, 9, 0.3); g.drawImage(art.icons[d.id], Math.round(d.x - 7), Math.round(d.y - 13 - d.z), 14, 14); }]);
+      for (const q of R.rays) if (seen(q.x, q.y, 40)) list.push([q.y + (q.low ? -4 : 5), () => drawRay(g, q.x, q.y - q.z, q.a, q.len, ageOf(q))]);
+      for (const q of R.sparks) if (seen(q.x, q.y, 40)) list.push([q.y + 5.5, () => drawSpark(g, q, q.x, q.y - q.z)]);
       for (const b of R.balls) list.push([b.y, () => { spot(g, b.x, b.y, 7, 0.3); g.fillStyle = '#9cb4dc'; g.fillRect(Math.round(b.x) - 3, Math.round(b.y - b.z) - 2, 6, 5); g.fillStyle = '#ffffff'; g.fillRect(Math.round(b.x) - 2, Math.round(b.y - b.z) - 3, 4, 5); }]);
       for (const d of cut ? [] : this.herd) if (d.place === R.name && d.mode !== 'ride' && seen(d.x, d.y, 40)) list.push([d.y + (d.z ? 6 : 0), () => drawDeer(g, this, d)]);
       if (p && !p.busy && !p.air && !p.ride) this.aim(g, p, R);
       if (p?.plot) ghost(g, this, p);
       for (const [, fn] of list.sort((a, b) => a[0] - b[0])) fn();
+      if (R.wires) drawWires(g, this, R, cx, cy, v); if (R.name === 'castle') drawHall(g, this, R, here);
       for (const b of R.bits) { g.globalAlpha = Math.min(1, (b.life - b.t) / 10); g.fillStyle = b.c; g.fillRect(Math.round(b.x), Math.round(b.y - b.z), b.r, b.r); }
       g.globalAlpha = 1;
       drawHearts(g, R);
@@ -562,9 +587,13 @@ export class Town {
   }
   /** Moustache, Cinnamon and their guests. */
   person(g, q, x, y) {
-    const { t, art } = this, who = q.who ?? q.kind, set = art.keeper[who], talk = this.team.find((p) => p.box?.who === who && p.box.n < p.box.str.length), big = !q.who, hop = q.shake ? Math.round(Math.abs(Math.sin(q.shake * 0.8)) * 4) : 0;
+    const { t, art } = this, who = q.who ?? q.kind, set = art.keeper[who], talk = this.team.find((p) => p.box?.who === who && p.box.n < p.box.str.length) && t % 14 < 7, big = !q.who, hop = q.shake ? Math.round(Math.abs(Math.sin(q.shake * 0.8)) * 4) : 0;
+    if (set.foot) { // from the castle: each of them has a size, and habits, of their own
+      if (q.spin > 0) q.spin--; const dance = who === 'praline', whirl = dance && (q.spin > 0 || t % 420 < 130), up = who === 'pierrot' ? 13 : 0, high = whirl ? Math.abs(Math.sin(t * 0.16)) * 6 : 0; if (up) sprite(g, art.town.stool.img, x, y, false, art.town.stool.x, art.town.stool.y); else if (who !== 'fox') spot(g, x, y - 1, who === 'rose' || who === 'guard' ? 30 : 22, 0.3);
+      const sway = who === 'rose' ? Math.sin(t * 0.045) * 1.4 : 0, img = talk || (who === 'amelie' && q.solo > 0 && t % 60 < 30) ? set.talk : (t + q.x * 37) % 190 < 7 || (who === 'amelie' && t % 500 < 90) ? set.blink : set.stand; g.save(); g.translate(Math.round(x), Math.round(y - up - hop - high)); if (whirl) g.scale(Math.cos(t * 0.13) > 0 ? 1 : -1, 1); if (sway) g.rotate(sway * 0.02); sprite(g, img, 0, whirl || dance ? 0 : (t + q.x * 20) % 80 < 40 ? 0 : 1, false, set.cx, set.foot); g.restore(); if (q.solo > 0) q.solo--; return;
+    }
     if (!big || who === 'squirrel') spot(g, x, y - 1, big ? 26 : 16, 0.36);
-    sprite(g, talk && t % 14 < 7 ? set.talk : (t + q.x * 37) % 190 < 7 ? set.blink : set.stand, x, y - hop + ((t + q.x * 20) % 80 < 40 ? 0 : 1), false, big ? BIG.cx : WALKER.cx, big ? BIG.foot : WALKER.foot);
+    sprite(g, talk ? set.talk : (t + q.x * 37) % 190 < 7 ? set.blink : set.stand, x, y - hop + ((t + q.x * 20) % 80 < 40 ? 0 : 1), false, big ? BIG.cx : WALKER.cx, big ? BIG.foot : WALKER.foot);
   }
   thing(g, R, q, x, y, here) {
     const { t, art } = this, k = KINDS[q.kind], bx = q.shake ? Math.round(Math.sin(q.shake * 1.7) * q.shake * 0.22) : 0;
@@ -574,7 +603,7 @@ export class Town {
     const pic = this.pic(q);
     if (pic === PERSON) { this.person(g, q, x, y); return; }
     if (q.kind === 'boat' && this.boatAt) { x += this.boatAt[0]; y += this.boatAt[1]; if (this.boatAt[0] < -60) { g.fillStyle = 'rgba(255,255,255,0.7)'; for (let i = 0; i < 12; i++) g.fillRect(Math.round(x - 60 - i * 9), Math.round(y - 2 + Math.sin(i + t * 0.3) * 3), 7, 2); } glow(g, x - 84, y - 26, 26, 0xff9040, 0.8 * clamp(-this.boatAt[0] / 100, 0, 1)); }
-    if (k.door > 2 || q.kind === 'stable') { g.fillStyle = 'rgba(40,52,104,0.32)'; g.beginPath(); g.ellipse(x, y, pic.img.width * 0.46, 7, 0, 0, 7); g.fill(); } else if (k.solid && !R.inside && q.kind !== 'boat') spot(g, x, y - 1, { fir: 34, palm: 24, igloo: 74, bench: 38, snowman: 28, table: 34, tent: 56, lamp: 14, sign: 16, fire: 26, hitch: 18, birch: 22, floss: 26, fence: 12, birdhouse: 14, planter: 40, press: 48, fountain: 50, stump: 26, berries: 28, ore: 28, oak: 120, mine: 90 }[q.kind] ?? 24, 0.3);
+    if (k.door > 2 || Array.isArray(k.door) || q.kind === 'house') { g.fillStyle = 'rgba(40,52,104,0.32)'; g.beginPath(); g.ellipse(x, y, pic.img.width * 0.46, 7, 0, 0, 7); g.fill(); } else if (k.solid && !R.inside && q.kind !== 'boat') spot(g, x, y - 1, { fir: 34, palm: 24, igloo: 74, igloo2: 124, bench: 38, snowman: 28, table: 34, tent: 56, lamp: 14, sign: 16, fire: 26, hitch: 18, birch: 22, floss: 26, fence: 12, birdhouse: 14, planter: 40, press: 48, fountain: 50, stump: 26, berries: 28, ore: 28, oak: 120, mine: 90, gaslamp: 16, hedge: 44, basin: 108, bigtree: 96, stall: 84, swan: 46, icestar: 38, choir: 80 }[q.kind] ?? 24, 0.3);
     if (q.grow > 0) { // the walls rise course by course
       const h = Math.round(pic.img.height * (1 - q.grow / q.total)); if (h > 0) g.drawImage(pic.img, 0, pic.img.height - h, pic.img.width, h, Math.round(x - pic.x), Math.round(y - pic.y + pic.img.height - h), pic.img.width, h);
       const n = art.nougat, side = Math.floor(q.grow / 90) % 2 ? 1 : -1; sprite(g, q.grow % 26 < 13 ? n.ham0 : n.ham1, x + side * (q.w * 10 + 22), y + 4, side > 0, BIG.cx, BIG.foot); return;
@@ -582,12 +611,13 @@ export class Town {
     // Whoever walks behind something tall stays in sight
     const hides = k.high && here.some((p) => p.y < y - 3 && p.y > y - pic.y + 14 && Math.abs(p.x - x) < pic.img.width * 0.42);
     q.see = near(q.see ?? 1, hides ? 0.45 : 1, 0.08);
-    g.globalAlpha = q.see;
+    g.globalAlpha = this.team.some((p) => p.plot?.old === q) ? 0.35 : q.see; // about to be somewhere else
     if (q.kind === 'crop' && ripe(q)) { const s = Math.round(Math.sin(t * 0.06 + q.x) * 1.2); g.drawImage(pic.img, 0, 0, pic.img.width, 18, Math.round(x - pic.x + s), Math.round(y - pic.y), pic.img.width, 18); g.drawImage(pic.img, 0, 18, pic.img.width, pic.img.height - 18, Math.round(x - pic.x), Math.round(y - pic.y + 18), pic.img.width, pic.img.height - 18); if ((t + q.x * 31) % 80 < 10) { g.fillStyle = '#ffffff'; const a = Math.round(x - 8 + ((q.x * 7 + q.y * 5) % 14)), b = Math.round(y - 26); g.fillRect(a - 2, b, 5, 1); g.fillRect(a, b - 2, 1, 5); } } else sprite(g, pic.img, x + bx, y, !!q.flip, pic.x, pic.y);
     if (q.kind === 'press') drawReady(g, this, q, x, y);
-    if (q.kind === 'igloo') { const f = this.hers(art.town.flag, q.seat); sprite(g, f.img, x + 1, y - 57 + (t % 60 < 30 ? 0 : 1), false, f.x, f.y); }
-    if ((q.kind === 'shop' || q.kind === 'inn') && q.see > 0.9) { const [a, b] = q.kind === 'shop' ? [50, 134] : [62, 160]; for (let i = 0; i < 5; i++) { const k = ((t * 0.35 + i * 22) % 110) / 110; g.fillStyle = `rgba(236,240,252,${0.5 * (1 - k)})`; g.beginPath(); g.arc(x + a + Math.sin(k * 5 + i) * 4 + k * 14, y - b - k * 44, 3 + k * 7, 0, 7); g.fill(); } }
-    if (q.kind === 'oven') { const f = art.town.fire[Math.floor(t / 7) % 3]; g.save(); g.beginPath(); g.rect(x - 15, y - 26, 30, 24); g.clip(); sprite(g, f.img, x, y - 2, false, f.x, f.y); g.restore(); }
+    if (isHome(q)) { const f = this.hers(art.town.flag, q.seat); sprite(g, f.img, x + 1, y - (q.kind === 'igloo' ? 57 : 87) + (t % 60 < 30 ? 0 : 1), false, f.x, f.y); }
+    if ((q.kind === 'shop' || q.kind === 'inn' || q.kind === 'igloo2' || (q.kind === 'house' && HOUSES[q.v].smoke)) && q.see > 0.9) { const [a, b] = { shop: [50, 134], inn: [62, 160], igloo2: [42, 77] }[q.kind] ?? HOUSES[q.v].smoke; for (let i = 0; i < 5; i++) { const k = ((t * 0.35 + i * 22) % 110) / 110; g.fillStyle = `rgba(236,240,252,${0.5 * (1 - k)})`; g.beginPath(); g.arc(x + a + Math.sin(k * 5 + i) * 4 + k * 14, y - b - k * 44, 3 + k * 7, 0, 7); g.fill(); } }
+    if (DRESS[q.kind]) DRESS[q.kind](g, this, q, x, y, R);
+    if (q.kind === 'oven' || q.kind === 'hearth') { const f = art.town.fire[Math.floor(t / 7) % 3]; g.save(); g.beginPath(); g.rect(x - 15, y - 26, 30, 24); g.clip(); sprite(g, f.img, x, y - 2, false, f.x, f.y); g.restore(); }
     g.globalAlpha = 1;
     if (q.kind === 'bed') { const s = this.team.find((p) => p.asleep && p.place === R.name), z = art.town.quilt; if (s) { g.drawImage(art.walk[s.look].d.blink ?? art.walk[s.look].d.stand, 0, 0, WALKER.w, 30, Math.round(x - 18), Math.round(y - 50), WALKER.w, 30); if (t % 80 < 60) drawText(g, 'Z', x + 12 + (t % 80) * 0.1, y - 48 - (t % 80) * 0.3, { style: 'white' }); } sprite(g, z.img, x, y, false, z.x, z.y); }
     if (q.kind === 'tent' && this.team.some((p) => p.asleep && p.place === R.name)) drawText(g, 'Z Z', x + 8, y - 50 - (t % 60) * 0.2, { style: 'white' });
@@ -612,10 +642,11 @@ export class Town {
   mark(g, p, R, at) {
     const bob = Math.round(Math.sin(this.t * 0.12) * 2), over = (x, y, up = 0) => { const [X, Y] = at(x, y); return [X, Y - up + bob]; };
     if (R.name === 'farm') { const [a, b] = SPOT.nougat; if (!this.team.some((q) => q.box) && !p.script && (p.quest === 0 || p.quest === 2 || (p.quest === 1 && count(p.bag, 'snow') >= 20))) bang(g, ...over((a + 0.5) * T, (b + 1) * T - 58)); }
+    if (R.folk) drawHellos(g, R, at);
     const news = this.news(p, R);
     if (news && !this.team.some((q) => q.box)) bang(g, ...over((news.x + news.w / 2) * T, (news.y + 1) * T - 56));
-    if (!p.busy) for (const t of R.things) if (t.kind === 'igloo' && !t.grow && Math.abs(p.x - (t.x + 1.5) * T) < 46 && p.y > (t.y + 2) * T && p.y < (t.y + 3) * T + 46) { // whose home is this?
-      const s = tr(folkName(t.seat)), W = s.length * 8 + 12, [x, y] = at((t.x + 1.5) * T, (t.y + 3) * T - 82); g.fillStyle = COLOUR[t.seat]; g.fillRect(x - W / 2, y - 1, W, 1); g.fillRect(x - W / 2, y - 16, W, 1); g.fillStyle = 'rgba(8,4,26,0.66)'; g.fillRect(x - W / 2, y - 15, W, 14); drawText(g, s, x, y - 12, { style: t.seat === p.own ? 'gold' : 'white' });
+    if (!p.busy) for (const t of R.things) if (isHome(t) && !t.grow && Math.abs(p.x - (t.x + t.w / 2) * T) < 46 && p.y > (t.y + t.d - 1) * T && p.y < (t.y + t.d) * T + 46) { // whose home is this?
+      const s = tr(folkName(t.seat)), W = s.length * 8 + 12, [x, y] = at((t.x + t.w / 2) * T, (t.y + t.d) * T - (t.kind === 'igloo' ? 82 : 112)); g.fillStyle = COLOUR[t.seat]; g.fillRect(x - W / 2, y - 1, W, 1); g.fillRect(x - W / 2, y - 16, W, 1); g.fillStyle = 'rgba(8,4,26,0.66)'; g.fillRect(x - W / 2, y - 15, W, 14); drawText(g, s, x, y - 12, { style: t.seat === p.own ? 'gold' : 'white' });
     }
     if (p.busy || p.line || p.tame || p.milk) return;
     // Reindeer first: the button itself over a wild one, an arrow over a friend
@@ -624,14 +655,16 @@ export class Town {
     if (p.air) return;
     const t = this.usable(p, R), d = !t && friendNear(this, p);
     if (d) { arrow(...over(d.x, d.y - 74, 22)); return; }
-    if (!t || t.kind === 'nougat' || (news && (t === news || t.kind === 'desk' || t.kind === 'counter'))) return;
-    const high = t.kind === 'press' && t.stage ? 88 : t.kind === 'oak' ? 74 : this.pic(t)?.y;
+    if (!t || t.kind === 'nougat' || (news && (t === news || t.kind === 'desk' || t.kind === 'counter' || t.kind === 'bar'))) return;
+    const high = t.kind === 'press' && t.stage ? 88 : t.kind === 'oak' || t.kind === 'house' ? 74 : t.kind === 'bigtree' ? 60 : t.kind === 'throne' || t.kind === 'fireplace' ? 98 : t.who && this.art.keeper[t.who]?.foot ? this.art.keeper[t.who].foot - 4 + (t.high ? 13 : 0) : this.pic(t)?.y;
     arrow(...over((t.x + t.w / 2) * T, high === undefined ? (t.y - 1) * T : (t.y + t.d) * T - high, 8));
   }
   /** Who has something to say to this player? */
   news(p, R) {
     if (R.name === 'shop' && !p.bag.some((s) => s && isRod(s.id))) return R.things.find((t) => t.kind === 'walrus');
     if (R.name === 'inn' && (!this.told.has('cook') || (dish(this).left > 0 && count(p.bag, dish(this).id) > 0))) return R.things.find((t) => t.kind === 'cook');
+    if (R.name === 'castle' && !this.told.has('fox')) return R.things.find((t) => t.who === 'fox');
+    if (R.name === 'town' && this.gifts[p.own] !== this.day) return R.things.find((t) => t.kind === 'bigtree');
     if (R.name === 'forest' && (!this.told.has('pistachio') || (!this.told.has('cheesegift') && (count(p.bag, 'cheese') || count(p.bag, 'brie'))))) return R.things.find((t) => t.kind === 'squirrel');
     return null;
   }
@@ -649,16 +682,22 @@ export class Town {
       const f = 0.9 + 0.1 * Math.sin(this.t * 0.31) * Math.sin(this.t * 0.17);
       for (const t of R.things) {
         const x = (t.x + t.w / 2) * T, y = (t.y + t.d) * T;
-        if (t.kind === 'lamp') { on(x + 13, y - 18, 48, 0xffb060, k * 0.75); on(x + 13, y - 24, 14, 0xffe8b0, k * 0.7); } else if (t.kind === 'fire') { on(x, y - 8, 64, 0xff9848, k * f); on(x, y - 10, 24, 0xffe0a0, k * f); } else if (t.kind === 'igloo' && !t.grow) { on(x, y - 6, 34, 0xffa050, k * 0.75); on(x, y - 30, 40, 0x80c0ff, k * 0.3); } else if (t.kind === 'fir' && t.v === 3) on(x, y - 30, 34, 0xffb0a0, k * 0.8); else if (t.kind === 'boat') on(x + 60, y - 54, 30, 0xffc070, k); else if (t.kind === 'stove') { on(x, y - 8, 60, 0xffa050, k * f * 0.8); } else if (t.kind === 'sack') on(x, y - 16, 24, 0xffd080, k * 0.6); else if (t.kind === 'shop') { on(x - 40, y - 26, 34, 0xffc060, k); on(x + 40, y - 26, 34, 0xffc060, k); on(x, y - 8, 42, 0xffb060, k * 0.8); on(x, y - 70, 40, 0xc0d0ff, k * 0.35); } else if (t.kind === 'inn') { for (const d of [-57, 57]) on(x + d, y - 30, 50, 0xffc060, k); on(x, y - 14, 52, 0xffb060, k * 0.9); on(x, y - 118, 54, 0xffd890, k * 0.7); } else if (t.kind === 'bridge') { for (const d of [-70, -24, 24, 70]) on(x + d, y - 66, 26, 0xffc890, k * 0.7); } else if (t.kind === 'railing') { for (const d of [-70, -24, 24, 70]) on(x + d, y - 8, 26, 0xffc890, k * 0.7); } else if (t.kind === 'stable' && !t.grow) { on(x, y - 20, 50, 0xffb060, k); for (const e of [-41, 41]) on(x + e, y - 30, 34, 0xffc870, k); } else if (t.kind === 'hitch') on(x, y - 24, 24, 0xffb0a0, k * 0.5); else if (t.kind === 'oven') on(x, y - 14, 74, 0xffa050, k * f); else if (t.kind === 'table') on(x, y - 26, 30, 0xffd080, k * 0.8 * f); else if (t.kind === 'tank') on(x - 4, y - 30, 70, 0x90d8ff, k * 0.8); else if (t.kind === 'crop' && ripe(t)) on(x, y - 14, 12, [0xff90b0, 0x90ffd0, 0xff9090, 0xffb060][t.v], k * 0.6); else if (t.kind === 'moon') { on(x, y - 10, 44, 0x60a8ff, k * 0.8); on(x, y - 10, 18, 0xc0f0ff, k * 0.7); } else if (t.kind === 'oak') { on(x - 22, y - 58, 30, 0xffc860, k); on(x + 19, y - 66, 32, 0xffc860, k); on(x, y - 14, 40, 0xffb060, k * 0.8); on(x, y - 130, 84, 0xffd8a0, k * 0.55); } else if (t.kind === 'mine') { for (const e of [-34, 34]) on(x + e, y - 34, 34, 0xffb860, k); } else if (t.kind === 'floss' && ripe(t)) on(x, y - 46, 28, 0xffa0d0, k * 0.5); else if (t.kind === 'ore') on(x, y - 12, 14, t.v ? 0xc0d8ff : 0xffa860, k * 0.5); else if (t.kind === 'squirrel') on(x, y - 24, 30, 0xffd890, k * 0.7); else if (t.kind === 'fountain' && !t.grow) { on(x, y - 44, 40, 0xffe080, k * 0.9); on(x, y - 14, 34, 0x80c8ff, k * 0.6); } else if (t.kind === 'press' && t.v % 10) on(x - 10, y - 20, 28, 0xffa050, k * 0.8 * f);
+        if (CITYLIGHT[t.kind]) CITYLIGHT[t.kind](on, k, f, x, y, t, this); else if (t.kind === 'lamp') { on(x + 13, y - 18, 48, 0xffb060, k * 0.75); on(x + 13, y - 24, 14, 0xffe8b0, k * 0.7); } else if (t.kind === 'fire') { on(x, y - 8, 64, 0xff9848, k * f); on(x, y - 10, 24, 0xffe0a0, k * f); } else if (t.kind === 'igloo' && !t.grow) { on(x, y - 6, 34, 0xffa050, k * 0.75); on(x, y - 30, 40, 0x80c0ff, k * 0.3); } else if (t.kind === 'igloo2' && !t.grow) { on(x, y - 8, 46, 0xffa050, k * 0.85); for (const e of [-44, 44]) on(x + e, y - 20, 28, 0xffc870, k * 0.8); on(x, y - 56, 44, 0xffc0b0, k * 0.4); } else if (t.kind === 'hearth') on(x, y - 14, 80, 0xffa050, k * f); else if (t.kind === 'station') on(x, y - 14, 26, 0xffd890, k * 0.7); else if (t.kind === 'fir' && t.v === 3) on(x, y - 30, 34, 0xffb0a0, k * 0.8); else if (t.kind === 'boat') on(x + 60, y - 54, 30, 0xffc070, k); else if (t.kind === 'stove') { on(x, y - 8, 60, 0xffa050, k * f * 0.8); } else if (t.kind === 'sack') on(x, y - 16, 24, 0xffd080, k * 0.6); else if (t.kind === 'shop') { on(x - 40, y - 26, 34, 0xffc060, k); on(x + 40, y - 26, 34, 0xffc060, k); on(x, y - 8, 42, 0xffb060, k * 0.8); on(x, y - 70, 40, 0xc0d0ff, k * 0.35); } else if (t.kind === 'inn') { for (const d of [-57, 57]) on(x + d, y - 30, 50, 0xffc060, k); on(x, y - 14, 52, 0xffb060, k * 0.9); on(x, y - 118, 54, 0xffd890, k * 0.7); } else if (t.kind === 'bridge') { for (const d of [-70, -24, 24, 70]) on(x + d, y - 66, 26, 0xffc890, k * 0.7); } else if (t.kind === 'railing') { for (const d of [-70, -24, 24, 70]) on(x + d, y - 8, 26, 0xffc890, k * 0.7); } else if (t.kind === 'stable' && !t.grow) { on(x, y - 20, 50, 0xffb060, k); for (const e of [-41, 41]) on(x + e, y - 30, 34, 0xffc870, k); } else if (t.kind === 'hitch') on(x, y - 24, 24, 0xffb0a0, k * 0.5); else if (t.kind === 'oven') on(x, y - 14, 74, 0xffa050, k * f); else if (t.kind === 'table') on(x, y - 26, 30, 0xffd080, k * 0.8 * f); else if (t.kind === 'tank') on(x - 4, y - 30, 70, 0x90d8ff, k * 0.8); else if (t.kind === 'crop' && ripe(t)) on(x, y - 14, 12, [0xff90b0, 0x90ffd0, 0xff9090, 0xffb060][t.v], k * 0.6); else if (t.kind === 'moon') { on(x, y - 10, 44, 0x60a8ff, k * 0.8); on(x, y - 10, 18, 0xc0f0ff, k * 0.7); } else if (t.kind === 'oak') { on(x - 22, y - 58, 30, 0xffc860, k); on(x + 19, y - 66, 32, 0xffc860, k); on(x, y - 14, 40, 0xffb060, k * 0.8); on(x, y - 130, 84, 0xffd8a0, k * 0.55); } else if (t.kind === 'mine') { for (const e of [-34, 34]) on(x + e, y - 34, 34, 0xffb860, k); } else if (t.kind === 'floss' && ripe(t)) on(x, y - 46, 28, 0xffa0d0, k * 0.5); else if (t.kind === 'ore') on(x, y - 12, 14, t.v ? 0xc0d8ff : 0xffa860, k * 0.5); else if (t.kind === 'squirrel') on(x, y - 24, 30, 0xffd890, k * 0.7); else if (t.kind === 'fountain' && !t.grow) { on(x, y - 44, 40, 0xffe080, k * 0.9); on(x, y - 14, 34, 0x80c8ff, k * 0.6); } else if (t.kind === 'press' && t.v % 10) on(x - 10, y - 20, 28, 0xffa050, k * 0.8 * f);
       }
+      if (R.wires) for (const [a, b, n] of R.wires) for (let i = 1; i < 4; i++) on((a + (n * i) / 4) * T, b * T - 40, 26, [0xffb0a0, 0xffe0a0, 0xa0d0ff][i - 1], k * 0.55);
+      if (R.rink) on(R.rink.x * T, R.rink.y * T, 150, 0x90b8ff, k * 0.4);
+      if (R.name === 'castle') { on(14 * T, 180, 190, 0xffd890, k * 0.8); on(23 * T, 70, 90, 0xffb878, k * 0.8); }
       for (const d of this.herd) if (d.place === R.name) { const c = beam(this, d), y = d.y - (this.team.find((p) => p.ride === d || p.tame?.d === d)?.z ?? d.z ?? 0); if (c) on(d.x + (d.dir === 'l' ? -22 : d.dir === 'r' ? 22 : 0), y - 26, 46, c, k * 0.85); else on(d.x, y - 16, 26, 0xb0a8c0, k * 0.4); } // noses are lamps, except black ones
+      for (const [i, q] of R.rays.entries()) if (i % 4 === 0) on(q.x, q.y - q.z, 26, shineOf(q), k * 0.7 * (1 - ageOf(q)));
+      for (const q of R.sparks) on(q.x, q.y - q.z, 13, shineOf(q), k * 0.7 * (1 - q.t / q.life));
       if (R.name === 'stable') for (let i = 0; i < 4; i++) on(50 + i * 67, 60, 74, 0xffb868, k * 0.6);
       if (R.name === 'farm') on((SPOT.nougat[0] + 0.5) * T, SPOT.nougat[1] * T, 30, 0xffd890, k * 0.7);
-      for (const p of this.team) if (p.place === R.name && !p.hidden) { if (shines(p)) { const f = 0.94 + 0.06 * Math.sin(this.t * 0.07); on(p.x, p.y - 14 - p.z, 96, 0xffc070, k * 0.62 * f); on(p.x, p.y - 14 - p.z, 44, 0xffd890, k * 0.28 * f); } else on(p.x, p.y - 12 - p.z, 34, 0xc8b8a0, k * 0.55); if (p.burn > 1) on(p.x, p.y - p.z, 30, 0xff9040, k); if (p.act?.id === 'saber') on(p.x + FACE[p.dir][0] * 14, p.y - 12 + FACE[p.dir][1] * 12, 26, tint(bladeOf(p.look, p.seat), this.t), k); }
+      for (const p of this.team) if (p.place === R.name && !p.hidden) { if (shines(p)) { const f = 0.94 + 0.06 * Math.sin(this.t * 0.07); on(p.x, p.y - 14 - p.z, 96, 0xffc070, k * 0.62 * f); on(p.x, p.y - 14 - p.z, 44, 0xffd890, k * 0.28 * f); } else on(p.x, p.y - 12 - p.z, 34, 0xc8b8a0, k * 0.55); if (p.burn > 1) on(p.x, p.y - p.z, 30, 0xff9040, k); if (p.act?.id === 'saber' || p.lit > 0.3) on(p.x + FACE[p.dir][0] * 14, p.y - 12 + FACE[p.dir][1] * 12, 26, tint(bladeOf(p.look, p.seat), this.t), k); }
     }
+    if (k > 0) for (const p of this.team) if (p.place === R.name && p.fx.stars && !p.hidden) { on(p.x, p.y - 14 - p.z, 96, 0xffe8a0, k * 0.75); on(p.x, p.y - 14 - p.z, 40, 0xffffff, k * 0.35); }
     g.save(); g.globalCompositeOperation = 'multiply'; g.imageSmoothingEnabled = true; g.drawImage(L, 0, 0, Math.ceil(w), Math.ceil(h), 0, 0, Math.ceil(w) * 2, Math.ceil(h) * 2); g.restore();
     g.imageSmoothingEnabled = false;
-    if (k > 0.2) for (const t of R.things) if (t.kind === 'lamp' || t.kind === 'fire') { const x = (t.x + 0.5) * T - cx + (t.kind === 'lamp' ? 13 : 0), y = (t.y + 1) * T - cy - (t.kind === 'lamp' ? 24 : 12); if (x > -40 && x < v.w + 40 && y > -40 && y < v.h + 40) glow(g, x, y, 22, 0xffb060, 0.5 * k); }
+    if (k > 0.2) for (const t of R.things) if (t.kind === 'lamp' || t.kind === 'fire' || t.kind === 'gaslamp') { const x = (t.x + 0.5) * T - cx + (t.kind === 'lamp' ? 13 : 0), y = (t.y + 1) * T - cy - (t.kind === 'lamp' ? 24 : t.kind === 'fire' ? 12 : 51); if (x > -40 && x < v.w + 40 && y > -40 && y < v.h + 40) glow(g, x, y, 22, 0xffb060, 0.5 * k); }
     if (k > 0) for (const p of this.team) if (p.place === R.name && !p.hidden && !p.going && shines(p)) { // the lantern fish swims along, as if the night were water
       const s = p.dir === 'l' ? 1 : -1, x = p.x - cx + s * 17 + Math.sin(this.t * 0.03) * 3, y = p.y - cy - p.z - (p.ride ? 58 : 38) + Math.sin(this.t * 0.06) * 3, a = Math.min(1, k * 2);
       glow(g, p.x - cx, p.y - cy - p.z - 14, 70, 0xffb850, 0.16 * k); glow(g, x, y, 24, 0xffe078, 0.6 * k); g.globalAlpha = a; g.save(); g.translate(Math.round(x), Math.round(y)); if (s < 0) g.scale(-1, 1); g.drawImage(this.art.icons.lantern, -10, -10); g.restore(); g.globalAlpha = 1;

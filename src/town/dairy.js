@@ -11,6 +11,7 @@ import { nameOf } from './reindeer.js';
 import { frame } from './panel.js';
 import { button } from './hud.js';
 import { onFarm } from './build.js';
+import { themeOf } from './theme.js';
 
 const SQUIRTS = 10;
 /** One bucket a day. The better friends they are, the more there is in it. */
@@ -115,7 +116,7 @@ export function* machine(S, p, t, N) {
 /** A bubble over it when there is something to take. */
 export function drawReady(g, S, t, x, y) {
   if (!t.stage) return;
-  const Y = Math.round(y - 84 + Math.sin(S.t * 0.07) * 2); frame(g, x - 13, Y, 26, 24, '#fff6e4'); g.fillStyle = '#fff6e4'; g.fillRect(x - 2, Y + 22, 5, 4); g.drawImage(S.art.icons[kindOf(t)], x - 10, Y + 2);
+  const Y = Math.round(y - 84 + Math.sin(S.t * 0.07) * 2), { fill } = themeOf(S.team[0]); frame(g, x - 13, Y, 26, 24, fill); g.fillStyle = fill; g.fillRect(x - 2, Y + 22, 5, 4); g.drawImage(S.art.icons[kindOf(t)], x - 10, Y + 2);
   if (t.stage > 1) drawText(g, String(t.stage), x + 12, Y + 13, { align: 'right', style: 'white' });
 }
 /** Which way a fence goes on: 1 right, 2 left, 4 down, 8 up. */
