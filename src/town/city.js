@@ -5,10 +5,11 @@ import { sprite } from '../stage/draw.js';
 import { T } from './world.js';
 import { TOWERS, GLOWS, HOUSES, BAUBLES } from '../art/city.js';
 import { SHELF } from '../art/court.js';
+import { CAVEDRESS, CAVELIGHT } from './cave.js';
 
 const BULBS = ['#ff4850', '#ffd040', '#50b8ff', '#58d868', '#ff90d0'];
 /** How far a picture reaches beyond the middle of its foot, sideways and up. */
-export const REACH = { castle: [240, 400], house: [110, 210], bigtree: [90, 230], stall: [90, 100], inn: [110, 180], shop: [90, 160], oak: [90, 180], stable: [90, 150], igloo2: [90, 140], pillar: [40, 140], basin: [90, 120] };
+export const REACH = { castle: [240, 400], house: [110, 210], bigtree: [90, 230], cave: [90, 190], stall: [90, 100], inn: [110, 180], shop: [90, 160], oak: [90, 180], stable: [90, 150], igloo2: [90, 140], pillar: [40, 140], basin: [90, 120] };
 
 /** From lamp to lamp, over everybody's heads. */
 export function drawWires(g, S, R, cx, cy, v) {
@@ -31,6 +32,7 @@ export function drawHall(g, S, R, here) {
 const fire = (g, S, x, y, w, h, k = 1) => { const f = S.art.town.fire[Math.floor(S.t / 7) % 3]; g.save(); g.beginPath(); g.rect(x - w / 2, y - h, w, h - 3); g.clip(); g.translate(x, y - 2); g.scale(k, k); g.drawImage(f.img, -f.x, -f.y); g.restore(); };
 /** What moves on a thing that otherwise stands still. x, y: the middle of its foot. */
 export const DRESS = {
+  ...CAVEDRESS,
   castle(g, S, q, x, y) {
     const { t, art } = S; TOWERS.forEach((w, i) => { if (i) { const p = art.town.pennant[Math.floor(t / 8 + i) % 4]; sprite(g, p.img, x + w.x, y + w.y - w.h - w.cone - 3, w.x < 0, p.x, p.y); } });
     const a = 0.5 + 0.5 * Math.sin(t * 0.06); glow(g, x, y - 369, 22 + a * 8, 0xffe070, 0.35 + a * 0.2);
@@ -48,6 +50,7 @@ export const DRESS = {
 };
 /** The same places in the dark. on: puts a round light somewhere. */
 export const CITYLIGHT = {
+  ...CAVELIGHT,
   castle(on, k, f, x, y) { for (const [a, b, r, c] of GLOWS) on(x + a, y + b, r, c, k); on(x, y - 90, 200, 0x9088e0, k * 0.42); },
   house(on, k, f, x, y, t) { const h = HOUSES[t.v]; for (const [a, b] of h.win) on(x + a, y + b, h.awning ? 34 : 28, 0xffc060, k); for (const a of h.up) on(x + a, y - (h.gable ? 66 : 88), 22, 0xffc870, k * 0.9); on(x, y - 22, 26, 0xffb060, k * 0.8); on(x, y - (h.gable ? 56 : 66), 60, 0xffb8a0, k * 0.3); },
   gaslamp(on, k, f, x, y) { on(x, y - 44, 58, 0xffc070, k * 0.8); on(x, y - 49, 15, 0xfff0c0, k * 0.8); on(x, y - 4, 40, 0xffb060, k * 0.45); },

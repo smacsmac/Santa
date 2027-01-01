@@ -13,10 +13,11 @@ import { BOOKS } from './cosy.js';
 import { herdOf, homeOf, nameOf as called, suggest, sendHome, promote, noseOf, pip, BAG } from './reindeer.js';
 import { machine, sitDown, milked } from './dairy.js';
 import { CITY, CITY_SIGNS, CITY_TALKS, resident } from './castle.js';
+import { FIVE, CAVE_TALKS, elf } from './elves.js';
 import { FISH, DEAR, SERVINGS, catches, dish, isRod } from './fishing.js';
 
 export const REPAIR = 5000, SNOW_NEEDED = 20;
-const NAMES = { ...CITY,  nougat: 'NOUGAT', walrus: 'MOUSTACHE', cook: 'CINNAMON', squirrel: 'PISTACHIO', pip: 'PIP', lili: 'LILI' }, nameOf = title;
+const NAMES = { ...CITY, ...FIVE, nougat: 'NOUGAT', walrus: 'MOUSTACHE', cook: 'CINNAMON', squirrel: 'PISTACHIO', pip: 'PIP', lili: 'LILI' }, nameOf = title;
 /** What somebody is called, in English. */
 export function title(who) { return NAMES[who] ?? HEROES[who].name; }
 
@@ -113,7 +114,7 @@ const SIGNS = {
 };
 
 const GUESTS = {
-  pip: ['THE LANTERN FISH ONLY COMES OUT IN THE EVENING. IT IS SHY.', 'HOLD A LANTERN FISH AT NIGHT: NO NEED FOR A LAMP!', 'THEY SAY A PIKE WITH A CROWN LIVES IN THE RIVER. NOBODY HAS EVER CAUGHT IT!', 'HOT CHOCOLATE, AND OFF I GO TWICE AS FAST!', 'WHOEVER EATS A SNOWFLAKE SOLE GETS AS QUIET AS SNOW. REINDEER HEAR NOTHING!', 'REINDEER GIVE MILK, DID YOU KNOW? ALL IT TAKES IS A BUCKET AND WARM HANDS.'],
+  pip: ['THE LANTERN FISH ONLY COMES OUT IN THE EVENING. IT IS SHY.', 'HOLD A LANTERN FISH AT NIGHT: NO NEED FOR A LAMP!', 'THEY SAY A PIKE WITH A CROWN LIVES IN THE RIVER. NOBODY HAS EVER CAUGHT IT!', 'HOT CHOCOLATE, AND OFF I GO TWICE AS FAST!', 'WHOEVER EATS A SNOWFLAKE SOLE GETS AS QUIET AS SNOW. REINDEER HEAR NOTHING!', 'REINDEER GIVE MILK, DID YOU KNOW? ALL IT TAKES IS A BUCKET AND WARM HANDS.', 'FIVE OF US NEVER CAME BACK FROM THE FORTRESS. I HOPE THEY ARE WARM...'],
   lili: ['WITH GOLDEN PUDDING, A JETPACK NEVER GETS TIRED. I TRIED IT!', 'THE HERRINGS HERE WEAR HATS. LOOK IN THE SEA!', 'SEE A SHADOW IN THE WATER? THROW YOUR LINE RIGHT THERE.', 'I TRIED TO STROKE A REINDEER. IT RAN! WITH A JETPACK I WOULD HAVE CAUGHT IT.', 'IN THE FOREST THERE ARE TREES FULL OF COTTON CANDY. IT GROWS BACK EVERY NIGHT!'],
 };
 const fill = (str, o) => Object.entries(o).reduce((s, [k, v]) => s.replace(`{${k}}`, v), tr(str));
@@ -174,8 +175,8 @@ export const TALKS = {
     }
   },
   *oven(S, p) { yield* say(S, p, p.look, 'MMM! IT SMELLS OF CINNAMON!'); },
-  ...CITY_TALKS,
-  *guest(S, p, t) { const at = resident(S, p, t); if (at) { yield* at; return; } const lines = GUESTS[t.who]; t.said = ((t.said ?? Math.floor(Math.random() * 3)) + 1) % lines.length; yield* say(S, p, t.who, lines[t.said]); },
+  ...CITY_TALKS, ...CAVE_TALKS,
+  *guest(S, p, t) { const at = elf(S, p, t) ?? resident(S, p, t); if (at) { yield* at; return; } const lines = GUESTS[t.who]; t.said = ((t.said ?? Math.floor(Math.random() * 3)) + 1) % lines.length; yield* say(S, p, t.who, lines[t.said]); },
   *board(S, p) { const { id, left } = dish(S); yield* say(S, p, null, left ? fill('FISH OF THE DAY: {fish}. WE PAY THREE TIMES THE PRICE! STILL NEEDED: {n}', { fish: tr(ITEMS[id].name), n: left }) : 'THANK YOU! WE HAVE ALL THE FISH WE NEED TODAY. NEW DISH TOMORROW!', null, id); },
   desk: (S, p) => TALKS.walrus(S, p), counter: (S, p) => TALKS.cook(S, p),
   *walrus(S, p) {
@@ -257,6 +258,7 @@ export const TALKS = {
     if (p.quest === 2) { yield* tour(S, p); return; }
     if (S.told.has('tamed') && !S.told.has('workshop')) { S.told.add('workshop'); yield* N('A REINDEER! HOW WONDERFUL! IT NEEDS A PLACE OF ITS OWN NEXT TO YOUR IGLOO.'); yield* N(fill('A CANDY CANE POST: {cost}. AND LATER, A STABLE FOR NEW FRIENDS!', { cost: bill(PLANS.hitch.cost) })); }
     if (!S.told.has('movers')) { S.told.add('movers'); yield* N('BY THE WAY: I CAN MOVE ANY BUILDING FOR YOU, FOR FREE! EVEN YOUR IGLOO.'); if (!S.homes[p.own]?.big) yield* N(fill('AND I CAN BUILD YOU A BIGGER IGLOO, WITH A SECOND ROOM! IT TAKES {list}.', { list: bill(PLANS.igloo2.cost) })); }
+    if (S.day > 1 && !S.told.has('glade') && !S.told.has('rumour')) { S.told.add('rumour'); yield* N('FUNNY... LAST NIGHT, I SAW A GLOW BEHIND THE TREES, AT THE VERY BOTTOM OF YOUR FARM.'); }
     const k = yield* N(some(['HELLO, NEIGHBOUR! WHAT CAN I DO FOR YOU?', 'WHAT A BEAUTIFUL DAY FOR BUILDING!', 'BRR, LOVELY WEATHER! HOW IS THE FARM?']), [{ s: 'BUILD SOMETHING', icon: 'hammer' }, { s: 'MOVE A BUILDING', icon: 'igloo' }, { s: 'BUY 5 SEEDS', icon: 'seeds', price: 5 * SEED_COST }, { s: 'BUY 1 SEED', icon: 'seeds', price: SEED_COST }, 'THE BOAT', 'GOODBYE!']);
     if (k === 0) { yield* workshop(S, p, N); return; }
     if (k === 1) { yield* removal(S, p, N); return; }

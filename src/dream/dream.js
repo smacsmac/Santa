@@ -54,7 +54,7 @@ export class Dream {
   /** Draws a few pictures as fast as it can, and decides how fine they may be. */
   async gauge(rest) {
     const g = this.view.gl.g, px = new Uint8Array(4), shot = () => { const t = performance.now(); this.picture(0.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - t; }; this.cam.behind(this.hero); this.cam.step(0.016, [0, 0], this.hero, null, {});
-    for (let tries = 0; tries < 3; tries++) { shot(); await rest(); let ms = 1e9; for (let i = 0; i < 4; i++) { ms = min(ms, shot()); await rest(); } this.gauged = ms; if (ms < (this.view.level > 1 ? 11.5 : 15) || this.view.level === 0) break; this.level(ms > 40 ? 0 : this.view.level - 1); } this.best = this.view.level; this.prefer();
+    for (let tries = 0; tries < 3; tries++) { shot(); await rest(); let ms = 1e9, all = 0; for (let i = 0; i < 4 && all < 240; i++) { const t = shot(); all += t; ms = min(ms, t); await rest(); } this.gauged = ms; if (ms < (this.view.level > 1 ? 11.5 : 15) || this.view.level === 0) break; this.level(ms > 40 ? 0 : this.view.level - 1); } this.best = this.view.level; this.prefer();
   }
   level(n) { const v = this.view; if (n === v.level) return; v.q = { ...LEVELS[n] }; v.level = n; v.outfit(); this.fit(); }
   build() {

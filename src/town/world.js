@@ -10,6 +10,7 @@ import { CASTLE, PANES } from '../art/court.js';
 import { HOUSES } from '../art/city.js';
 import { BARN } from '../art/reindeer.js';
 import { ROOM2 } from '../art/home.js';
+import { CAVE, within } from '../art/cave.js';
 import { dyed } from './folk.js';
 
 export { T };
@@ -55,6 +56,9 @@ export const KINDS = {
   // What Nougat builds besides houses
   press: { w: 2, hp: 3, tools: ['axe', 'pick'], back: true, solid: true, use: true, hit: 'clink' }, trunk: { hp: 3, tools: ['axe'], back: true, solid: true, use: true, hit: 'chop' }, fence: { hp: 1, tools: ['axe', 'saber'], back: true, solid: true, low: true, hit: 'chop' },
   planter: { w: 2, hp: 2, tools: ['axe'], back: true, solid: true, low: true, hit: 'chop' }, birdhouse: { hp: 2, tools: ['axe'], back: true, solid: true, hit: 'chop' }, fountain: { w: 2, d: 2, hp: 4, tools: ['pick'], back: true, solid: true, use: true, hit: 'clink' },
+  // A secret
+  cave: { w: 4, d: 2, solid: true, high: true, door: [1, 2] }, blaze: { w: 4, d: 2, solid: true, use: true }, perch: { solid: true, use: true }, mural: { w: 11, solid: true, wall: true, use: true }, spring: { w: 5, d: 3, solid: true, use: true }, cot: { w: 2, solid: true, use: true },
+  crystal: { solid: true }, crystal2: { solid: true }, glowcap: { solid: true }, tooth: { solid: true },
   hitch: { solid: true, use: true }, stable: { w: 6, d: 4, solid: true, high: true, door: [2, 3] }, bale: { w: 2, solid: true, use: true }, trough: { w: 2, solid: true, use: true },
 };
 export const BARE = new Set(['fir', 'stone', 'bush', 'log', 'drift']); // may be cleared away to make room for a house
@@ -165,10 +169,10 @@ export class Region {
   // --- Saving ---------------------------------------------------------------------------------------------
   pack() { return { g: String.fromCharCode(...this.ground.map((v) => v + 48)), t: this.things.filter((t) => !t.fixed).map((t) => [t.kind, t.x, t.y, t.hp, t.v, t.stage ?? 0, t.seat ?? 0, ...(t.n ? [t.n] : [])]) }; }
   unpack(d) {
-    for (let i = 0; i < this.ground.length; i++) this.ground[i] = (d.g.charCodeAt(i) || 48) - 48;
+    for (let i = 0; i < Math.min(d.g.length, this.ground.length); i++) this.ground[i] = (d.g.charCodeAt(i) || 48) - 48;
     for (const t of this.things.filter((q) => !q.fixed)) this.drop(t);
     for (const [kind, x, y, hp, v, stage, seat, n] of d.t) if (KINDS[kind] && !this.thing(x, y)?.fixed) this.put(kind, x, y, { hp, v, stage, seat, ...(n ? { n } : {}) });
-    this.mend?.(); // what has been added to this place since
+    this.mend?.(d.g.length < this.ground.length); // what has been added to this place since
   }
 }
 
@@ -204,7 +208,7 @@ function lane(R, side, from, size, pts) {
   for (let y = Math.max(0, Math.min(...ys) - 1 + out[1]); y <= Math.min(R.h - 1, Math.max(...ys) + 2 + out[3]); y++) for (let x = Math.max(0, Math.min(...xs) - 1 + out[0]); x <= Math.min(R.w - 1, Math.max(...xs) + 2 + out[2]); x++) { const t = R.at(x, y) === PATH && R.thing(x, y); if (t && !t.fixed) R.drop(t); }
 }
 
-export const SPOT = { nougat: [13, 25], sack: [16, 25], farmGate: 27, beachGate: 20, fire: [20, 14], tent: [21, 11], boat: [6, 19], riverRoad: 42, farmRoad: 20, shop: [8, 17], inn: [36, 23], bridge: [21, 28], pier: [7, 30], forestGate: 25, oak: [30, 15], squirrel: [35, 19], mine: [53, 8], riverTown: 11, forestTown: 38, townRiver: 46, townForest: 44, castle: [35, 20], bigtree: [43, 55], basin: [43, 37], rink: { x: 67, y: 28.5, rx: 8, ry: 5 } };
+export const SPOT = { nougat: [13, 25], sack: [16, 25], farmGate: 27, beachGate: 20, fire: [20, 14], tent: [21, 11], boat: [6, 19], riverRoad: 42, farmRoad: 20, shop: [8, 17], inn: [36, 23], bridge: [21, 28], pier: [7, 30], forestGate: 25, oak: [30, 15], squirrel: [35, 19], mine: [53, 8], riverTown: 11, forestTown: 38, townRiver: 46, townForest: 44, castle: [35, 20], bigtree: [43, 55], basin: [43, 37], rink: { x: 67, y: 28.5, rx: 8, ry: 5 }, cave: [28, 53] };
 const RIVERWAY = [[38, 12], [44, 12], [51, 12]], WOODWAY = [[38, 22], [39, 14], [39, 3]];
 /** Where the reindeer live: a hollow of grass south of the restaurant. */
 export const MEADOW = { x: 43, y: 36.5, rx: 7, ry: 5 };
@@ -212,9 +216,34 @@ export const MEADOW = { x: 43, y: 36.5, rx: 7, ry: 5 };
 export const GLADE = { x: 48, y: 37, rx: 8, ry: 5 };
 /** The frozen pond where the moon mushrooms grow, and the rocks with something shining in them. */
 const POND = { x: 17, y: 37, rx: 6.5, ry: 4.2 }, ROCKS = { x: 53, y: 14.5, rx: 9, ry: 4.6 };
+/** Behind the last trees of the farm: fourteen more rows, and a clearing in them. y: where the farm ends for everybody who does not know about it. */
+export const DELL = { y: 50, rows: 14, x: 30.4, cy: 57.4, rx: 7.6, ry: 3.7, gap: 37 };
+/** What grows there, and comes back. */
+const DELLS = [['shroom', 25, 57], ['shroom', 34, 59], ['moon', 26, 59], ['snowdrop', 36, 57], ['bloom', 32, 60], ['shroom', 24, 58]];
+/** Nobody builds in the clearing, or across the way to it. */
+export const secret = (x, y) => y >= DELL.y - 2 || (y >= DELL.y - 5 && Math.abs(x - DELL.gap - 0.5) < 3);
 const inRing = (q, x, y, more = 0) => ((x - q.x) / (q.rx + more)) ** 2 + ((y - q.y) / (q.ry + more)) ** 2;
 /** Where the feet are after going in, and after coming out again. */
-export const HALLS = { shop: { in: [7.5, 9.7], out: [SPOT.shop[0] + 3.5, SPOT.shop[1] + 3] }, inn: { in: [9, 11.7], out: [SPOT.inn[0] + 4.5, SPOT.inn[1] + 4] }, stable: { in: [7.5, 9.7] }, castle: { in: [CASTLE.w / 2, CASTLE.h - 1.3], out: [SPOT.castle[0] + 10.5, SPOT.castle[1] + 9] } }; // the stable stands wherever it was built
+export const HALLS = { shop: { in: [7.5, 9.7], out: [SPOT.shop[0] + 3.5, SPOT.shop[1] + 3] }, inn: { in: [9, 11.7], out: [SPOT.inn[0] + 4.5, SPOT.inn[1] + 4] }, stable: { in: [7.5, 9.7] }, castle: { in: [CASTLE.w / 2, CASTLE.h - 1.3], out: [SPOT.castle[0] + 10.5, SPOT.castle[1] + 9] }, cave: { in: [CAVE.w / 2, CAVE.h - 1.3], out: [SPOT.cave[0] + 2, SPOT.cave[1] + 2] } }; // the stable stands wherever it was built
+/** More forest in the south, with something in it. */
+function deepen(R, r) {
+  const { y: Y, rows, x: cx, cy, rx, ry, gap } = DELL, W = R.w, way = (y) => gap - (y > 51 ? 2 : y > 49 ? 1 : 0), ground = new Uint8Array(W * (Y + rows)).fill(BANK); ground.set(R.ground);
+  Object.assign(R, { ground, h: Y + rows, dell: Y, open: 0 });
+  for (let y = Y; y < R.h - 1; y++) for (let x = 1; x < W - 1; x++) if (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 + (noise(x / 2, y / 2, 5) - 0.5) * 0.36 < 1) ground[y * W + x] = SNOW;
+  const [X, top] = SPOT.cave; for (let i = -1; i < 5; i++) for (let j = 0; j < 4; j++) ground[(top + j) * W + X + i] = SNOW;
+  for (let i = -1; i < 3; i++) for (let j = 1; j < 3; j++) ground[(top + j + 1) * W + X + i + 1] = PATH;
+  for (let y = Y; y < 57; y++) for (let i = 0; i < 2; i++) ground[y * W + way(y) + i] = SNOW;
+  for (let y = Y - 1; y < R.h; y++) for (let x = 0; x < W; x++) if (R.at(x, y) === BANK && (R.at(x, y + 1) === BANK || y === R.h - 1) && (x + y) % 2 === 0 && !R.thing(x, y) && Math.abs(x - gap - 0.5) > (y < 52 ? 1.6 : 0) && r() < 0.9) R.put('fir', x, y, { fixed: true, v: Math.floor(r() * 3) });
+  R.put('cave', X, top, { fixed: true }); for (const [k, x, y, v] of [['stump', 26, 56], ['fir', 24, 56, 3], ['log', 35, 60], ['stone', 27, 60, 1], ['lamp', 33, 55]]) if (R.at(x, y) === SNOW) R.put(k, x, y, { fixed: true, v });
+  for (const [k, x, y] of DELLS) if (!R.thing(x, y)) R.put(k, x, y);
+  // The way in, and the trees that hide it. Farms that are older than this get both the next time somebody comes home
+  R.mend = (old = true) => {
+    if (!old) return;
+    for (let y = Y - 4; y < Y; y++) for (let x = gap - (y < Y - 2 ? 2 : 0); x < gap + (y < Y - 2 ? 4 : 2); x++) { for (const t of [R.thing(x, y)]) if (t?.fixed) R.drop(t); if (R.at(x, y) === BANK) R.ground[y * W + x] = SNOW; }
+    for (let y = Y - 3; y < Y + 3; y++) for (let i = 0; i < 2; i++) { const x = way(y) + i; if (!R.thing(x, y) && R.at(x, y) === SNOW) R.put(y > Y ? (i ? 'fern' : 'bush') : 'fir', x, y, { v: Math.floor(r() * 3) }); }
+  };
+  R.mend();
+}
 const MAKE = {
   /** Four thousand steps of snow, more or less: 64 by 50 tiles. */
   farm(seed) {
@@ -236,6 +265,7 @@ const MAKE = {
       if (u < k * (wood > 0.55 ? 0.24 : 0.045) && !(R.thing(x - 1, y)?.kind === 'fir' && R.thing(x, y - 1)?.kind === 'fir')) R.put('fir', x, y, { v: Math.floor(r() * 3) });
       else if (u > 1 - 0.032 * k) R.put('stone', x, y, { v: Math.floor(r() * 2) }); else if (u > 1 - 0.062 * k) R.put('bush', x, y); else if (u > 1 - 0.074 * k) R.put('log', x, y);
     }
+    deepen(R, rng(seed + 31));
     return R;
   },
   /** The western beach, where the boat ran aground. */
@@ -383,6 +413,15 @@ const MAKE = {
     for (const [k, x, y, o] of [['counter', 10, 5], ['cook', 13, 4], ['oven', 5, 3], ['tree', 1, 4], ['board', 9, 4], ['table', 4, 8], ['table', 13, 8], ['guest', 3, 8, { who: 'pip' }], ['guest', 15, 8, { who: 'lili' }]]) R.put(k, x, y, { fixed: true, ...o });
     return R;
   },
+  /** Rock all round, a fire in the middle, and five of them round it. gone: what has been picked there today. */
+  cave() {
+    const R = hall('cave', CAVE, 2, 'farm'), put = (k, x, y, o) => R.put(k, x, y, { fixed: true, ...o }); R.dark = true;
+    for (let y = 0; y < CAVE.h; y++) for (let x = 0; x < CAVE.w; x++) if (within(x + 0.5, y + 0.5) > 0.3 || (y > 15 && (x === 16 || x === 17))) R.ground[y * CAVE.w + x] = WOOD;
+    for (const [k, x, y, o] of [['mural', 12, 5], ['blaze', 15, 10], ['guest', 13, 10, { who: 'basil' }], ['guest', 13, 12, { who: 'rosie' }], ['guest', 15, 8, { who: 'plum' }], ['guest', 18, 8, { who: 'berry' }], ['guest', 20, 10, { who: 'ginger', flip: true }], ['perch', 20, 12],
+      ['spring', 3, 8], ['glowcap', 9, 7], ['glowcap', 3, 13], ['crystal', 2, 11], ['crystal2', 10, 13], ['crystal', 24, 8], ['crystal2', 9, 14], ['tooth', 11, 15], ['tooth', 22, 15], ['crystal', 23, 14], ['tooth', 24, 7], ['cot', 27, 8, { v: 0 }], ['cot', 29, 10, { v: 1 }], ['cot', 27, 12, { v: 2 }], ['crate', 30, 8], ['crate', 31, 9], ['barrel', 25, 13], ['glowcap', 31, 12]]) put(k, x, y, o);
+    for (const [k, x, y] of [['shroom', 8, 11], ['moon', 8, 8], ['shroom', 5, 13], ['bloom', 19, 15], ['shroom', 25, 10], ['moon', 30, 13]]) if (!R.solid(x, y)) R.put(k, x, y);
+    return R;
+  },
   stable() {
     const R = hall('stable', BARN, 3, 'farm');
     for (let y = 5; y < BARN.h - 1; y++) for (let x = 1; x < R.w - 1; x++) R.ground[y * R.w + x] = WOOD;
@@ -426,7 +465,7 @@ const tally = (R, kind, v) => R.things.filter((t) => t.kind === kind && (v === u
 /** What a night does to a place. */
 export function overnight(R, r = Math.random) {
   if (R.inside) return;
-  const free = (g) => { for (let k = 0; k < 60; k++) { const x = 2 + Math.floor(r() * (R.w - 4)), y = 3 + Math.floor(r() * (R.h - 6)); if (R.at(x, y) === g && !R.thing(x, y) && !SIDES.some(([i, j]) => R.at(x + i, y + j) === PATH)) return [x, y]; } return null; };
+  const free = (g) => { for (let k = 0; k < 60; k++) { const x = 2 + Math.floor(r() * (R.w - 4)), y = 3 + Math.floor(r() * ((R.dell ?? R.h) - 6)); if (R.at(x, y) === g && !R.thing(x, y) && !SIDES.some(([i, j]) => R.at(x + i, y + j) === PATH)) return [x, y]; } return null; };
   for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) {
     const g = R.at(x, y), t = R.thing(x, y);
     if (t?.kind === 'crop') { t.stage = Math.min(4, Math.max(1, t.stage) + 3 / CROPS[t.v].nights); continue; }
@@ -438,6 +477,7 @@ export function overnight(R, r = Math.random) {
     for (const [kind, n] of WILD) if (!KINDS[kind].fruit) for (let i = tally(R, kind); i < n; i++) { const at = r() < 0.55 && nook(R, kind, r); if (at) R.put(kind, ...at); }
     for (const [v, n, p] of [[0, 5, 0.8], [1, 2, 0.34]]) if (tally(R, 'ore', v) < n && r() < p) { const at = nook(R, 'ore', r); if (at) R.put('ore', ...at, { v }); }
   }
+  if (R.dell) for (const [k, x, y] of DELLS) if (!R.thing(x, y) && r() < 0.6) R.put(k, x, y);
   const grow = R.name === 'beach' ? [['shell', SAND, 4 - R.things.filter((t) => t.kind === 'shell').length], ['drift', SAND, 1], ['urchin', SAND, 5 - R.things.filter((t) => t.kind === 'urchin').length]] : [['bush', SNOW, 3 - Math.floor(R.things.filter((t) => t.kind === 'bush').length / 30)], ['log', SNOW, 1], ['stone', SNOW, 1], ...(R.name === 'farm' ? [['snowdrop', SNOW, 3 - tally(R, 'snowdrop')], ['cone', SNOW, 2 - tally(R, 'cone')]] : [])];
   for (const [kind, g, n] of grow) for (let i = 0; i < n; i++) { const at = free(g); if (at) R.put(kind, ...at); }
 }

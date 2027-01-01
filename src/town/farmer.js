@@ -15,6 +15,7 @@ import { WALKER } from '../art/walkers.js';
 import { HELD } from '../art/town.js';
 import { stream } from './trail.js';
 import { drawBubble, surprise } from './drinks.js';
+import { feeds, toss } from './cave.js';
 
 const WALK = 1.7, FLY = 2.9, HOVER = 27, SOAR = 34, TANK = 150, SWING = 22, STRIKE = 10;
 export const FACE = { d: [0, 1], u: [0, -1], l: [-1, 0], r: [1, 0] };
@@ -120,7 +121,7 @@ export class Farmer {
   /** Shells, mushrooms, flowers: walking over them is enough. */
   gather(S, R, t) {
     const [what] = KINDS[t.kind].gives; if (!room(this.bag, what)) { if (!(this.tick % 60)) S.hint(this, 'YOUR BAG IS FULL!'); return; }
-    R.drop(t); S.drop(R, what, 1, (t.x + 0.5) * T, (t.y + 0.6) * T); S.sound('pop');
+    R.drop(t); if (R.name === 'cave') S.pluck(t); S.drop(R, what, 1, (t.x + 0.5) * T, (t.y + 0.6) * T); S.sound('pop');
     if (t.kind === 'herb' && Math.random() < 0.5) S.drop(R, 'mintseed', 1, (t.x + 0.5) * T, (t.y + 0.6) * T);
     S.first(this, what);
   }
@@ -175,6 +176,7 @@ export class Farmer {
     if (q.id === 'pail') { const d = !this.air && friendNear(S, this, 44); if (d) sitDown(S, this, d); else if (!this.air) { S.hint(this, 'STAND NEXT TO YOUR REINDEER TO MILK IT'); S.sound('deny'); } return; }
     if (ITEMS[q.id].tool) { this.act = { id: q.id, t: 0 }; return; }
     if (this.air) return;
+    if (feeds(this, R)) { take(this.bag, q.id); toss(S, R, q.id, this, this); this.act = { id: null, t: 10 }; return; }
     const [x, y] = this.target();
     const sow = cropOf(q.id);
     if (sow >= 0) {

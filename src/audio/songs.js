@@ -273,7 +273,19 @@ function castle() {
   harp(['Em', 'C', 'Am', 'B'], 0.56); s.pad(['Em', 'C', 'Am', 'B'], 'strings', 0.18); s.bar = 40;
   return louder(s.end(4), 1.75);
 }
-export const SONGS = { cells: () => merry(142, false), boss: () => merry(178, true), works, island, temple, sunset, sail, captain, ice, night, farm, river, forest, inn, town, castle };
+/** Under the ground: drops of water, a tune to keep warm by, and a second one that comes out of the fire. Whoever falls asleep will hear that one again. */
+function cave() {
+  const s = score(88, 6), cosy = tune('E4:3 G4:2 F#4:1 | E4:4 C4:2 | E4:3 G4:2 A4:1 | B4:6 | E5:3 D5:2 B4:1 | C5:2 B4:1 A4:3 | C5:1 B4:1 A4:1 F#4:3 | E4:6'), dream = tune('G4:3 D5:3 | C5:1 B4:1 A4:4 | B4:3 E5:3 | D5:6 | G4:3 D5:3 | E5:1 D5:1 C5:4 | B4:2 C5:2 A4:2 | G4:6'), cc = ['Em', 'C', 'Em', 'B', 'Em', 'C', 'Am', 'Em'], dc = ['G', 'D', 'Em', 'G', 'C', 'Am', 'D', 'G'];
+  const drops = (list, v) => s.each(list, (c, t, l, i) => { const q = CHORD[c].slice(1).map(n); [[0, q[0] + 12], [2, q[2] + 12], [i % 2 ? 3 : 3.5, q[1] + 24], [5, q[2] + 12]].forEach(([at, m], k) => s.add(t + at, 'pizz', m, 1.4, v * (k ? 0.55 : 1), { pan: -0.6 + k * 0.4 })); }), low = (list, v) => s.each(list, (c, t) => s.add(t, 'bass', root(c) + 12, 5.6, v)), embers = (bars, v) => s.drums(bars, { clave: '..o...', shake: v ? 'o..o..' : 'o.....' });
+  drops(['Em', 'C', 'Em', 'B'], 0.6); s.pad(['Em', 'C', 'Em', 'B'], 'choir', 0.16); s.bar = 4;
+  drops(cc, 0.5); low(cc, 0.34); s.line(cosy, 'flute', 0.72, 12, { vib: 1 }); s.pad(cc, 'strings', 0.16); embers(8, 0); s.bar = 12;
+  drops(dc, 0.4); low(dc, 0.3); s.line(dream, 'bell', 0.5, 12); s.pad(dc, 'choir', 0.24); s.bar = 20;
+  drops(cc, 0.46); low(cc, 0.42); s.line(cosy, 'steel', 0.6, 12); s.line(cosy, 'flute', 0.34, 24, { vib: 1 }); s.pad(cc, 'strings', 0.24, 12); embers(8, 1); s.bar = 28;
+  drops(dc, 0.4); low(dc, 0.38); s.line(dream, 'flute', 0.6, 12, { vib: 1 }); s.line(dream, 'bell', 0.34, 24); s.pad(dc, 'choir', 0.3, 12); embers(8, 1); s.bar = 36;
+  drops(['Em', 'C', 'Am', 'B'], 0.56); s.pad(['Em', 'C', 'Am', 'B'], 'choir', 0.18); s.bar = 40;
+  return louder(s.end(4), 1.75);
+}
+export const SONGS = { cells: () => merry(142, false), boss: () => merry(178, true), works, island, temple, sunset, sail, captain, ice, night, farm, river, forest, inn, town, castle, cave };
 
 const sting = (bpm, parts) => { const s = score(bpm); for (const [line, inst, vel, up = 0] of parts) s.line(tune(line), inst, vel, up); return louder({ events: s.end(0).events, eighth: 60 / bpm / 2 }, 1.7); };
 /** Short phrases for big moments. */

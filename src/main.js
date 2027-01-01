@@ -22,6 +22,7 @@ import { Crew } from './scenes/crew.js';
 import { Voyage } from './scenes/voyage.js';
 import { Deck } from './scenes/deck.js';
 import { Town } from './scenes/town.js';
+import { Dreaming } from './scenes/dream.js';
 import { LevelArt } from './art/levelart.js';
 import { tr } from './core/lang.js';
 
@@ -59,6 +60,9 @@ const game = {
   go(name, params) { if (!this.next) { this.next = { name, params }; this.wipe = 0; } },
   /** Change scene between one picture and the next. */
   cut(name, params) { this.scene.leave?.(); this.scene = this.scenes[name]; this.scene.enter(params); },
+  /** Another scene for a while. This one stays exactly as it is, and waits. */
+  nap(name, params) { this.asleep = this.scene; this.scene = this.scenes[name]; this.scene.enter(params); },
+  rouse() { if (this.asleep) { this.scene = this.asleep; this.asleep = null; } },
 };
 /** wide: a canvas that shows more of the world, or a list of them: { img, x, y, z, w, h }, z being how large it looks. */
 const present = (wide) => {
@@ -116,17 +120,19 @@ async function boot() {
   s.height = game.art.logo.jetpack.height;
   game.scratch = s.getContext('2d');
   game.backdrop = new Backdrop(game.art);
-  game.scenes = { title: new Title(game), select: new Select(game), levels: new Levels(game), farms: new Farms(game), goodbye: new Goodbye(game), options: new Options(game), stage: new Stage(game), crew: new Crew(game), voyage: new Voyage(game), deck: new Deck(game), town: new Town(game) };
+  game.scenes = { title: new Title(game), select: new Select(game), levels: new Levels(game), farms: new Farms(game), goodbye: new Goodbye(game), options: new Options(game), stage: new Stage(game), crew: new Crew(game), voyage: new Voyage(game), deck: new Deck(game), town: new Town(game), dream: new Dreaming(game) };
   game.pads = new Pads(game);
   game.scene = game.scenes.title;
   game.scene.enter();
   game.input = new Input(document.body, (x, y) => { const r = screen.getBoundingClientRect(); return [((x - r.left) / r.width) * W, ((y - r.top) / r.height) * H]; }, () => game.sound.unlock());
   let last = performance.now(), acc = 0;
   const frame = (now) => {
-    acc = Math.min(acc + (now - last) / (1000 / 60), 5);
+    const ms = now - last;
     last = now;
-    while (acc >= 1) { tick(); acc--; }
-    render();
+    if (game.scene.everyFrame) { acc = 0; game.input.pollPads(); always(game.input); game.scene.everyFrame(ms / 1000); game.input.clear(); requestAnimationFrame(frame); return; } // this one has a clock, and a canvas, of its own
+    acc = Math.min(acc + ms / (1000 / 60), 5);
+    while (acc >= 1 && !game.scene.everyFrame) { tick(); acc--; }
+    if (!game.scene.everyFrame) render();
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -136,11 +142,15 @@ async function boot() {
 }
 
 const WIPE = 20;
+/** Two buttons that work everywhere. */
+function always(input) {
+  if (input.hit('mute')) game.sound.toggleMute();
+  if (input.hit('full')) { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
+}
 function tick() {
   const { input } = game;
   input.pollPads();
-  if (input.hit('mute')) game.sound.toggleMute();
-  if (input.hit('full')) { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
+  always(input);
   if (game.next) {
     if (++game.wipe === WIPE) { game.scene.leave?.(); game.scene = game.scenes[game.next.name]; game.scene.enter(game.next.params); }
     if (game.wipe >= WIPE * 2) game.next = null;

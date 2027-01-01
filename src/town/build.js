@@ -3,7 +3,7 @@ import { drawText } from '../core/font.js';
 import { tr } from '../core/lang.js';
 import { clamp } from '../core/pix.js';
 import { sprite } from '../stage/draw.js';
-import { T, SNOW, EARTH, SOIL, SEA, BANK, KINDS, BARE, isHome } from './world.js';
+import { T, SNOW, EARTH, SOIL, SEA, BANK, KINDS, BARE, DELL, isHome, secret } from './world.js';
 import { ITEMS, count, take } from './items.js';
 import { herdOf } from './reindeer.js';
 import { DRESSER } from './cosy.js';
@@ -44,7 +44,7 @@ export const onFarm = (S, kind) => (S.regions.farm ? S.regions.farm.things.some(
 /** Where to begin looking. old: what is to be moved, or to make room for something bigger. */
 export function plotFor(S, p, key, old = null) {
   const R = S.regions.farm, plan = PLANS[key], h = S.homes[p.own], [x, y] = old ? [old.x + Math.floor((old.w - plan.w) / 2), old.y + old.d - plan.d] : h && key === 'hitch' ? [h.x + 4, h.y + 2] : [p.tile()[0] + (key === 'igloo' || key === 'stable' ? 6 : 2), p.tile()[1] - (key === 'igloo' ? 6 : key === 'stable' ? 7 : 2)];
-  return { key, plan, old, x: clamp(x, 3, R.w - 3 - plan.w), y: clamp(y, 4, R.h - 5 - plan.d), t: 0 };
+  return { key, plan, old, x: clamp(x, 3, R.w - 3 - plan.w), y: clamp(y, 4, DELL.y - 5 - plan.d), t: 0 };
 }
 const doorstep = (R, x, y) => { const t = R.thing(x, y - 1), k = t && KINDS[t.kind]; return !!(k?.door !== undefined && y === t.y + t.d && [k.door].flat().includes(x - t.x)); };
 /** Why not here? null when all is well. old: what is about to go. */
@@ -54,6 +54,7 @@ export function objection(S, p, X, Y, plan, old = null) {
   for (const [i, j] of plan.need ?? []) tiles.push([X + i, Y + j, false]);
   for (const [x, y, wall] of tiles) {
     const g = R.at(x, y), t = R.thing(x, y) === old ? null : R.thing(x, y);
+    if (secret(x, y)) return 'NOT THERE!';
     if (wall ? ![SNOW, EARTH, SOIL].includes(g) : [SEA, BANK].includes(g) || g > 8) return 'NOT THERE!';
     if (t && !(BARE.has(t.kind) && t.v !== 3) && !KINDS[t.kind].loose) return 'THERE IS SOMETHING IN THE WAY!';
     if (wall && doorstep(R, x, y) && R.thing(x, y - 1) !== old) return 'THAT IS IN FRONT OF A DOOR!';
@@ -62,7 +63,7 @@ export function objection(S, p, X, Y, plan, old = null) {
   return null;
 }
 export function plotting(S, p, m, mouse) {
-  const { plot } = p, { w, d } = plot.plan, R = S.regions.farm, put = (x, y) => { x = clamp(x, 1, R.w - 1 - w); y = clamp(y, 2, R.h - 2 - d); if (x !== plot.x || y !== plot.y) S.sound('move'); plot.x = x; plot.y = y; };
+  const { plot } = p, { w, d } = plot.plan, R = S.regions.farm, put = (x, y) => { x = clamp(x, 1, R.w - 1 - w); y = clamp(y, 2, DELL.y - 2 - d); if (x !== plot.x || y !== plot.y) S.sound('move'); plot.x = x; plot.y = y; };
   plot.t++;
   if (m.dx || m.dy) put(plot.x + m.dx, plot.y + m.dy);
   let yes = m.ok && plot.t > 8;

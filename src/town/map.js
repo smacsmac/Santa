@@ -15,15 +15,18 @@ const G = 5; // tiles of sea between two cards
 /** Where each region lies on the map, in tiles. It is the way the gates go, more or less. */
 const CARDS = { beach: [0, 78], farm: [38 + G, 71], forest: [102 + G * 2, 73], river: [50, 20], town: [104 + G, 0] };
 const SIZE = { beach: [38, 42], farm: [64, 50], forest: [66, 50], river: [54, 46], town: [90, 66] }, ALL = [200, 124];
-const PLACES = { farm: 'THE FARM', beach: 'THE BEACH', river: 'THE RIVER', forest: 'THE FOREST', town: 'THE TOWN CENTRE', shop: 'THE FISHING SHOP', inn: 'THE GOLDEN PUDDING', stable: 'THE STABLE', castle: 'THE CASTLE', home: 'IN THE IGLOO' };
+const PLACES = { farm: 'THE FARM', beach: 'THE BEACH', river: 'THE RIVER', forest: 'THE FOREST', town: 'THE TOWN CENTRE', shop: 'THE FISHING SHOP', inn: 'THE GOLDEN PUDDING', stable: 'THE STABLE', castle: 'THE CASTLE', cave: 'THE ELVES\' CAVE', home: 'IN THE IGLOO' };
 const LAND = ['#eef4ff', '#a87c5c', '#74482c', '#d8bc94', '#f0d8a0', '#3c80c8', '#a8dcf4', '#c4d4f0', '#b07848', '#c4d4f0', '#58a8e4', '#b07848', '#c8b0a8'];
 /** Whoever lives here and is not played by anybody: a face, and where to find it. */
-const LOCALS = [['nougat', 'farm', () => [SPOT.nougat[0] + 0.5, SPOT.nougat[1] + 1]], ['walrus', 'shop'], ['cook', 'inn'], ['pip', 'inn'], ['lili', 'inn'], ['squirrel', 'forest', () => [SPOT.squirrel[0] + 0.5, SPOT.squirrel[1] + 1]], ['fox', 'castle'], ['albert', 'castle'], ['rose', 'castle'], ['amelie', 'castle'], ['leo', 'castle'], ['owl', 'castle'], ['pierrot', 'castle'], ['praline', 'castle']];
+const LOCALS = [['nougat', 'farm', () => [SPOT.nougat[0] + 0.5, SPOT.nougat[1] + 1]], ['walrus', 'shop'], ['cook', 'inn'], ['pip', 'inn'], ['lili', 'inn'], ['squirrel', 'forest', () => [SPOT.squirrel[0] + 0.5, SPOT.squirrel[1] + 1]], ['fox', 'castle'], ['albert', 'castle'], ['rose', 'castle'], ['amelie', 'castle'], ['leo', 'castle'], ['owl', 'castle'], ['pierrot', 'castle'], ['praline', 'castle'], ['basil', 'cave'], ['rosie', 'cave'], ['plum', 'cave'], ['berry', 'cave'], ['ginger', 'cave']];
+/** Not on any map until somebody has been there: [x, y] on the card of the farm. */
+const CAVE = [30, 45];
 
 const known = (S, name) => !!(S.regions[name] || S.packs[name]);
 /** From inside a house to the spot on the map where it stands: [region, x, y, who shares it]. */
 function outside(S, place, x, y) {
-  if (CARDS[place]) return [place, x / T, y / T, null];
+  if (place === 'cave') return S.told.has('cave') ? ['farm', ...CAVE, place] : null;
+  if (CARDS[place]) return [place, x / T, Math.min(y / T, SIZE[place][1] - 0.6), null];
   const h = place.startsWith('home') ? S.homes[place[4]] : place === 'stable' ? S.barn : null, k = place === 'stable' ? KINDS.stable : h?.big ? KINDS.igloo2 : KINDS.igloo;
   if (h) return ['farm', h.x + k.w / 2, h.y + k.d - 1, place];
   const at = SPOT[place]; return at ? [{ castle: 'town' }[place] ?? 'river', at[0] + KINDS[place].w / 2, at[1] + KINDS[place].d - 1, place] : null;
@@ -83,7 +86,7 @@ export function drawMap(g, S, p) {
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   for (const n of names) {
     const r = rect(n); g.save(); g.beginPath(); g.roundRect(...r, 5); g.clip();
-    if (known(S, n) && maps[n]) g.drawImage(maps[n].c, ...r); else { g.fillStyle = '#8ca0cc'; g.fillRect(...r); g.fillStyle = 'rgba(232,240,255,0.5)'; for (let i = 0; i < 9; i++) { g.beginPath(); g.ellipse(r[0] + ((i * 53 + t * 0.08) % (r[2] + 40)) - 20, r[1] + ((i * 31) % r[3]), 24, 9, 0, 0, 7); g.fill(); } }
+    if (known(S, n) && maps[n]) { const { c } = maps[n]; g.drawImage(c, 0, 0, c.width, SIZE[n][1] * 4, ...r); } else { g.fillStyle = '#8ca0cc'; g.fillRect(...r); g.fillStyle = 'rgba(232,240,255,0.5)'; for (let i = 0; i < 9; i++) { g.beginPath(); g.ellipse(r[0] + ((i * 53 + t * 0.08) % (r[2] + 40)) - 20, r[1] + ((i * 31) % r[3]), 24, 9, 0, 0, 7); g.fill(); } }
     g.restore();
   }
   g.imageSmoothingEnabled = false;
@@ -92,6 +95,10 @@ export function drawMap(g, S, p) {
   for (const n of names) for (const e of maps[n]?.exits ?? []) { const back = maps[e.to]?.exits.find((o) => o.to === n), end = (m, q) => { const [W, H] = SIZE[m], k = q.from + q.size / 2; return place(B, [m, q.side === 'w' ? 0 : q.side === 'e' ? W : k, q.side === 'n' ? 0 : q.side === 's' ? H : k]); }; if (!back || n > e.to) continue; const [a, b] = end(n, e), [c, d] = end(e.to, back), m = Math.max(1, Math.round(Math.hypot(c - a, d - b) / 4)); for (let i = 0; i <= m; i++) g.fillRect(Math.round(a + ((c - a) * i) / m) - 1, Math.round(b + ((d - b) * i) / m) - 1, 2, 2); }
   for (const n of names) if (!known(S, n)) { const r = rect(n); bigText(g, '?', r[0] + r[2] / 2, r[1] + r[3] / 2 + 4, 'steel', w > 400 ? 2 : 1); }
   for (const n of names) { const r = rect(n), s = tr(PLACES[n]), W = s.length * 8 + 6, x = Math.max(B.x + 5, Math.min(B.x + B.w - 5 - W, Math.round(r[0] + r[2] / 2 - W / 2))); g.fillStyle = 'rgba(12,6,32,0.72)'; g.fillRect(x, r[1] + 1, W, 13); drawText(g, s, x + W / 2 + 1, r[1] + 4, { style: who.at[0] === n ? 'gold' : 'white' }); }
+  if (S.told.has('cave')) { // a place of its own, once it has been found
+    const [x, y] = place(B, ['farm', ...CAVE]), pic = S.art.town.cave.img, r = w > 400 ? 15 : 13, Y = Math.min(y, B.y + B.h - r - 6), s = tr('THE CAVE'), W = s.length * 8 + 4; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, Y, r + 2, 0, 7); g.fill(); g.fillStyle = '#5c3494'; g.beginPath(); g.arc(x, Y, r, 0, 7); g.fill();
+    g.save(); g.beginPath(); g.arc(x, Y, r, 0, 7); g.clip(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(pic, x - r * 1.05, Y - r * 0.92, r * 2.1, (r * 2.1 * pic.height) / pic.width); g.restore(); g.imageSmoothingEnabled = false; g.fillStyle = 'rgba(12,6,32,0.72)'; g.fillRect(x + r + 4, Y - 5, W, 13); drawText(g, s, x + r + 7, Y - 2, { align: 'left', style: who.place === 'cave' ? 'gold' : 'white' });
+  }
   // Faces. Whoever looks at the map is on top of all others
   for (const q of [...list.filter((o) => o !== who && !o.me), ...list.filter((o) => o !== who && o.me), who]) {
     const [x, y] = place(B, q.at, q.shift), r = q === who ? 11 : q.on ? 10 : 8, Y = y - r - 3 - (q === who ? Math.round(1 + Math.sin(t * 0.12) * 1.4) : 0), lit = q === who;
