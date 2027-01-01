@@ -274,7 +274,7 @@ Nougat raconte que, certaines nuits, une lueur brille derrière les arbres, tout
 | Dans le rêve | Clavier et souris | Manette | Tactile |
 | --- | --- | --- | --- |
 | Marcher, regarder autour | Flèches ou ZQSD / WASD, la souris | Stick gauche, stick droit | Pouce gauche, pouce droit |
-| Sauter ; garder appuyé en l'air : jetpack | Espace | A | Haut |
+| Sauter ; garder appuyé en l'air : jetpack | Espace | A | Sauter |
 | Coup de sabre ; garder appuyé puis lâcher : toupie | X, ou clic gauche | X ou RT | Sabre |
 | Garde : le sabre protège, et on ne quitte plus l'ennemi des yeux | Z ou Q, ou clic droit | LT | Garde |
 | Rouler ; garder appuyé : courir | C | B ou RB | Roule |
