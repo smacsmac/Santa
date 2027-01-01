@@ -2,11 +2,11 @@
 import { ball, egg, limb, rope, box, ring, drum, wall, both, melt, cut, carve, common, twins, rough, placed, smin, net, weld, pack, rgb } from './sdf.js';
 import { noise3, qeuler, norm, mad, clamp, step, mix3, sub, len, TAU } from './math.js';
 import { B } from './rig.js';
-import { SANTA, PENGUIN, CRACKER, BIG } from './spec.js';
+import { SANTA, PENGUIN, CRACKER, PLUM, BIG } from './spec.js';
 
 const C = { red: 0xe03842, deep: 0xb02036, fur: 0xeef0fa, mint: 0x8fe3c4, pale: 0xc8f6e4, gold: 0xffc63e, boot: 0x3a3d56, black: 0x241c2a, skin: 0xffdcc4, pink: 0xff9298, nose: 0xff8688, dark: 0x1a1020, white: 0xffffff, snow: 0xf6f7ff, steel: 0x9aa4bc, hide: 0x6a4030 };
 const mixc = (a, b, t) => mix3(rgb(a), rgb(b), clamp(t));
-const plain = (c) => { const v = rgb(c); return () => v; };
+const plain = (c) => { if (typeof c === 'function') return c; const v = rgb(c); return () => v; };
 /** Wool: small soft lumps. */
 const fluff = (f, a = 0.012, s = 22) => rough(f, (x, y, z) => a * (noise3(x * s, y * s, z * s) - 0.4) * 2);
 const solid = (b) => () => [[b, 1]];
@@ -30,7 +30,7 @@ function limbs(s, o) {
     const leg = (x, y) => { const q = step(n[1] + 0.05 * k, n[1] - 0.05 * k, y), c0 = step(h[1] - 0.02 * k, h[1] + 0.07 * k, y); return [[B.hips, c0], [T, (1 - q) * (1 - c0)], [S, q * (1 - c0)]]; };
     const lo = [0.02 * k, 0, -0.16 * k], hi = [0.62 * k, 1 * k, 0.24 * k];
     L.push({ f: g(sleeve), box: box6([a[0] - 0.12 * k, w[1] - 0.1 * k, -0.13 * k], [w[0] + 0.1 * k, a[1] + 0.12 * k, 0.14 * k]), paint: plain(o.coat), look: [0.08, 0, 0.5], bones: arm, deep: -0.05 * k });
-    L.push({ f: fluff(g(cuff), 0.012 * k, 24 / k), box: box6([w[0] - 0.14 * k, w[1] - 0.12 * k, -0.12 * k], [w[0] + 0.12 * k, w[1] + 0.14 * k, 0.13 * k]), paint: plain(o.trim), look: [0, 0, 1], bones: solid(F) });
+    if (o.trim) L.push({ f: fluff(g(cuff), 0.012 * k, 24 / k), box: box6([w[0] - 0.14 * k, w[1] - 0.12 * k, -0.12 * k], [w[0] + 0.12 * k, w[1] + 0.14 * k, 0.13 * k]), paint: plain(o.trim), look: [0, 0, 1], bones: solid(F) });
     L.push({ f: g(mitt), box: box6([w[0] - 0.08 * k, w[1] - 0.18 * k, -0.11 * k], [w[0] + 0.18 * k, w[1] + 0.1 * k, 0.17 * k]), paint: plain(o.glove), look: [0.1, 0, 0.5], bones: solid(H) });
     L.push({ f: g(melt(0.03 * k, thigh, shin)), box: box6([h[0] - 0.13 * k, t[1] - 0.02 * k, -0.13 * k], [h[0] + 0.13 * k, h[1] + 0.12 * k, 0.13 * k]), paint: plain(o.legs), look: [0.05, 0, 0.4], bones: leg, deep: -0.05 * k });
     L.push({ f: common(0.008 * k, g(boot), wall([0, t[1] - s.ankle + 0.004 * k, 0], [0, -1, 0])), box: box6([h[0] - 0.12 * k, t[1] - s.ankle - 0.02 * k, -0.13 * k], [h[0] + 0.12 * k, t[1] + 0.23 * k, 0.22 * k]), paint: plain(o.boot), look: [0.55, 0, 0.1], bones: (x, y) => { const q = step(t[1] + 0.02 * k, t[1] + 0.1 * k, y); return [[O, 1 - q], [S, q]]; }, deep: -0.04 * k });
@@ -163,4 +163,60 @@ export function cracker(h = 0.034, iris = 0xd01828) {
   return fire(L, h);
 }
 
-export const sculpt = { santa: () => pack(santa()), penguin: () => pack(penguin()), chief: () => pack(penguin({ cloth: 0x3c58c8, ink: 0x3a3048, deep: 0x282038 })), cracker: () => pack(cracker()), knight: () => pack(cracker(0.034, 0x3878e0)) };
+// --- The elf who stayed too long -----------------------------------------------------------------------------------------------
+export function plum(h = 0.026) {
+  const s = PLUM, LIGHT = 0x58e8f4, SKIN = 0xffd4a8, BLUSH = 0xf48c7c, RAVEN = 0x22203a, SILVER = 0xdfe3f4, GRAPE = 0x8a58d0, DUSKY = 0x6a3ab0, MOSSY = 0x728c40, HEM = 0x4c6430, HIDE = 0x8a5228, WRAP = 0xf0e6d2, GOLD = 0xf0b83c, CRIMSON = 0xe03448, rune = [...rgb(LIGHT), 0.3, 0.8, 0];
+  const d = norm(s.out), L = limbs(s, { coat: SKIN, trim: null, glove: WRAP, legs: 0x3c4c78, boot: DUSKY, thick: 0.78 }), add = (f, lo, hi, paint, look, bones, o = {}) => L.push({ f, box: [lo, hi], paint, look, bones, ...o }), head = solid(B.head), leather = [0.35, 0, 0.1];
+  // Strips of cloth up to the elbow, and boots turned down at the top
+  for (const [c, m] of [['L', 1], ['R', -1]]) {
+    const a = [s.arm[0] * m, s.arm[1], s.arm[2]], q = [d[0] * m, d[1], d[2]], w = mad(a, q, s.upper + s.fore), e = mad(w, q, -0.055), t = [s.hip[0] * m, s.hip[1] - s.thigh - s.shin, 0];
+    add(rough(limb(e, mad(w, q, 0.008), 0.062, 0.064), (x, y, z) => 0.004 * Math.sin(((x - w[0]) * q[0] + (y - w[1]) * q[1]) * 260)), [Math.min(e[0], w[0]) - 0.09, w[1] - 0.09, -0.09], [Math.max(e[0], w[0]) + 0.09, e[1] + 0.09, 0.09], plain(WRAP), [0, 0, 0.7], solid(B[`fore${c}`]), { h: 0.015 });
+    for (const [u, r, b] of [[0.082, 0.0705, 'arm'], [0.11, 0.069, 'arm'], [0.212, 0.066, 'fore']]) { const p = mad(a, q, u); add(common(0.003, limb(a, w, r, r), (x, y, z) => Math.abs((x - p[0]) * q[0] + (y - p[1]) * q[1] + (z - p[2]) * q[2]) - 0.0068), p.map((v) => v - 0.08), p.map((v) => v + 0.08), () => rune, [0.3, 0.8, 0], solid(B[`${b}${c}`]), { h: 0.0098, near: () => 1 }); } // rings of light
+    add(ring([t[0], t[1] + 0.135, 0], 0.066, 0.03), [t[0] - 0.12, t[1] + 0.08, -0.12], [t[0] + 0.12, t[1] + 0.19, 0.12], plain(HIDE), leather, solid(B[`shin${c}`]), { h: 0.018 });
+  }
+  // A tunic that has lost its hem, a belt with a brass buckle, and a red ribbon
+  const torso = (x, y) => { const up = step(0.52, 0.64, y), top = step(0.64, 0.76, y), low = step(0.5, 0.36, y) * 0.5, l = step(-0.12, 0.12, x); return [[B.chest, top], [B.spine, up - top], [B.hips, (1 - up) * (1 - low)], [B.thighL, (1 - up) * low * l], [B.thighR, (1 - up) * low * (1 - l)]]; };
+  const coat = melt(0.07, egg([0, 0.6, 0.01], [0.185, 0.19, 0.168]), egg([0, 0.755, -0.005], [0.178, 0.14, 0.145]), drum([0, 0.46, 0], 0.12, 0.262, 0.17, 0.03)), torn = (x, y, z) => y - 0.352 - 0.05 * Math.abs((((Math.atan2(x, z) * 9) / TAU) % 1 + 1) % 1 - 0.5) * 2 - 0.02 * Math.sin(Math.atan2(x, z) * 4);
+  add(carve(0.008, coat, torn, egg([0, 0.33, 0], [0.22, 0.1, 0.2])), [-0.32, 0.33, -0.32], [0.32, 0.93, 0.32], (x, y) => mixc(HEM, MOSSY, step(0.36, 0.56, y)), [0.04, 0, 0.5], torso, { h: 0.02 });
+  add(common(0.01, (x, y, z) => coat(x, y, z) - 0.015, (x, y) => Math.abs(y - 0.53) - 0.03), [-0.27, 0.48, -0.26], [0.27, 0.58, 0.27], plain(HIDE), leather, torso, { h: 0.0145 });
+  add(carve(0.006, box([0.07, 0.53, 0.19], [0.05, 0.044, 0.02], 0.012), box([0.07, 0.53, 0.21], [0.026, 0.02, 0.04], 0.006)), [-0.01, 0.47, 0.13], [0.15, 0.59, 0.24], plain(GOLD), [1, 0.03, 0], torso, { h: 0.011 });
+  const band = (x0, y0, x1, y1, w) => { const dx = x1 - x0, dy = y1 - y0, n = Math.hypot(dx, dy); return (x, y) => Math.abs((x - x0) * dy - (y - y0) * dx) / n - w; }, front = (x, y, z) => -z + 0.02; // the white collar crosses over
+  add(both(common(0.006, (x, y, z) => coat(x, y, z) - 0.012, band(-0.13, 0.87, 0.075, 0.655, 0.019), front, (x, y) => 0.655 - y), common(0.006, (x, y, z) => coat(x, y, z) - 0.009, band(0.13, 0.87, 0.02, 0.755, 0.019), front, (x, y) => 0.745 - y)), [-0.2, 0.62, 0.0], [0.2, 0.92, 0.24], plain(WRAP), [0.05, 0, 0.5], torso, { h: 0.0115 });
+  add(both(rope([[0.05, 0.665, 0.172, 0.018], [0.015, 0.6, 0.2, 0.021], [0.0, 0.47, 0.235, 0.024], [0.01, 0.4, 0.255, 0.016]], 0.01), rope([[0.05, 0.665, 0.172, 0.018], [0.085, 0.6, 0.19, 0.019], [0.1, 0.52, 0.215, 0.014]], 0.01), egg([0.05, 0.668, 0.18], [0.034, 0.024, 0.02]), egg([0.1, 0.685, 0.165], [0.045, 0.02, 0.015])), [-0.05, 0.36, 0.11], [0.17, 0.73, 0.3], plain(CRIMSON), [0.3, 0, 0.3], torso, { h: 0.0125, near: () => 1 });
+  // The scarf that never stays in place
+  add(rough(melt(0.03, ring([0, 0.865, 0.0], 0.118, 0.056, [1.12, 1]), ring([0.01, 0.835, 0.02], 0.13, 0.04, [1.1, 1])), (x, y, z) => 0.006 * Math.sin(Math.atan2(x, z) * 9 + y * 60)), [-0.24, 0.76, -0.22], [0.24, 0.95, 0.24], (x, y) => mixc(DUSKY, GRAPE, step(0.8, 0.9, y)), [0, 0, 0.8], solid(B.chest), { h: 0.0185 });
+  add(rope([[0.06, 0.86, -0.1, 0.045], [0.12, 0.8, -0.2, 0.05], [0.16, 0.66, -0.25, 0.052], [0.18, 0.5, -0.25, 0.035]], 0.02), [-0.01, 0.44, -0.33], [0.26, 0.93, -0.03], (x, y) => rgb(y < 0.535 ? 0xd4b4f8 : GRAPE), [0, 0, 0.8], solid(B.tail));
+  // --- Her head: one dark eye, one patch, three lines of light ------------------------------------------------------------------------
+  const skull = egg([0, 1.095, 0.015], [0.252, 0.228, 0.24]), skin = melt(0.03, skull, egg([0, 0.95, 0.1], [0.12, 0.09, 0.1])), strokes = both(...[[-0.174, 1.02, -0.184, 0.974], [-0.138, 1.006, -0.146, 0.954], [-0.102, 0.998, -0.107, 0.948]].map(([x, y, p, q]) => limb([x, y, 0], [p, q, 0], 0.0082, 0.0036)));
+  add(common(0, skin, wall([0, 1.27, 0], [0, 1, 0]), wall([0, 1.1, -0.06], [0, 0, -1])), [-0.3, 0.82, -0.1], [0.3, 1.3, 0.3], (x, y, z) => { const a = Math.hypot((Math.abs(x) - 0.165) / 0.055, (y - 1.03) / 0.036); return [...mixc(SKIN, BLUSH, z > 0 ? 0.6 * step(1.25, 0.35, a) : 0), 0.05, 0, 0.45]; }, [0.05, 0, 0.45], head, { h: 0.0125 });
+  add(common(0.003, (x, y, z) => Math.abs(skin(x, y, z)) - 0.0055, (x, y) => strokes(x, y, 0), wall([0, 0, 0.1], [0, 0, -1])), [-0.2, 0.94, 0.1], [-0.08, 1.04, 0.27], () => rune, [0.3, 0.8, 0], head, { h: 0.0062, near: () => 1 });
+  add(egg([0, 1.058, 0.256], [0.021, 0.017, 0.018]), [-0.04, 1.03, 0.22], [0.04, 1.09, 0.29], plain(0xf4b48c), [0.1, 0, 0.4], head, { h: 0.0095 });
+  { const x0 = -0.098, E = solid(B.eyeR); add(egg([x0, 1.1, 0.226], [0.052, 0.064, 0.027]), [x0 - 0.065, 1.02, 0.18], [x0 + 0.065, 1.18, 0.27], (x, y) => mixc(0x1a0e14, 0xb06c30, step(1.096, 1.05, y) * step(0.044, 0.026, Math.abs(x - x0))), [1, 0, 0], E, { h: 0.0098, near: () => 1, winks: true }); add(both(egg([x0 + 0.017, 1.126, 0.245], [0.019, 0.022, 0.012]), egg([x0 - 0.019, 1.07, 0.243], [0.011, 0.012, 0.009])), [x0 - 0.045, 1.045, 0.222], [x0 + 0.05, 1.16, 0.27], plain(C.white), [0, 0.5, 0], E, { h: 0.0065, near: () => 1, winks: true });
+    add(rope([[x0 + 0.054, 1.128, 0.243, 0.006], [x0 + 0.014, 1.164, 0.246, 0.0095], [x0 - 0.034, 1.153, 0.229, 0.0095], [x0 - 0.084, 1.166, 0.186, 0.005]]), [x0 - 0.11, 1.1, 0.16], [x0 + 0.08, 1.19, 0.28], plain(0x14101c), [0.2, 0, 0.2], E, { h: 0.0078, near: () => 1, winks: true });
+    add(rope([[-0.066, 1.194, 0.24, 0.006], [-0.105, 1.204, 0.228, 0.0098], [-0.15, 1.19, 0.2, 0.006]]), [-0.18, 1.165, 0.17], [-0.04, 1.23, 0.27], plain(RAVEN), [0, 0, 0.5], solid(B.browR), { h: 0.0082 }); }
+  add(common(0.008, (x, y, z) => Math.abs(skull(x, y, z) - 0.02) - 0.011, (x, y) => Math.hypot((x - 0.1) / 1.06, y - 1.108) - 0.071, wall([0, 0, 0.08], [0, 0, -1])), [0.01, 1.01, 0.1], [0.2, 1.2, 0.31], (x, y) => mixc(0x3a2418, 0x6a4226, step(0.05, 0.066, Math.hypot(x - 0.1, y - 1.108))), leather, head, { h: 0.0105, near: () => 1 });
+  add(placed(ring([0, 0, 0], 0.262, 0.0095, [1.02, 1]), [0, 1.172, 0.006], qeuler(3, 0, -29)), [-0.3, 1.0, -0.28], [0.3, 1.34, 0.3], plain(0x2c1a14), leather, head, { h: 0.0095 });
+  add(common(0.005, egg([0, 0.998, 0.232], [0.046, 0.046, 0.022]), wall([0, 0.995, 0], [0, 1, 0])), [-0.07, 0.92, 0.18], [0.07, 1.02, 0.29], (x, y) => mixc(0x9c2434, 0xff8890, step(0.974, 0.962, y)), [0.3, 0, 0], solid(B.mouth), { h: 0.0085, near: () => 1 });
+  add(rope([[-0.066, 1.012, 0.229, 0.0036], [-0.046, 0.999, 0.238, 0.0066], [0, 0.994, 0.248, 0.0066], [0.046, 0.999, 0.238, 0.0066], [0.066, 1.012, 0.229, 0.0036]], 0.006), [-0.09, 0.97, 0.2], [0.09, 1.03, 0.27], plain(0xa8483c), [0.1, 0, 0.2], head, { h: 0.0075, near: () => 1 });
+  // Long ears; two gold rings in one of them
+  add(twins(melt(0.02, rope([[0.225, 1.09, 0.0, 0.045], [0.33, 1.135, -0.02, 0.034], [0.45, 1.2, -0.05, 0.008]], 0.02), egg([0.28, 1.09, 0.0], [0.07, 0.045, 0.02]))), [-0.48, 1.02, -0.1], [0.48, 1.24, 0.06], (x, y, z) => mixc(SKIN, BLUSH, 0.4 * step(0.0, 0.02, z) * step(0.25, 0.32, Math.abs(x))), [0.05, 0, 0.45], head, { h: 0.0135, near: () => 1 });
+  add(both(placed(ring([0, 0, 0], 0.02, 0.006), [-0.33, 1.09, -0.01], qeuler(90, 0, 0)), placed(ring([0, 0, 0], 0.02, 0.006), [-0.285, 1.05, 0.0], qeuler(90, 0, 0))), [-0.37, 1.01, -0.04], [-0.24, 1.13, 0.03], plain(GOLD), [1, 0.05, 0], head, { h: 0.0068, near: () => 1 });
+  // Black hair, swept to one side; the years have left one lock of silver
+  const comb = (x, y, z) => 0.007 * Math.sin(Math.atan2(x, -z) * 22 + y * 16), white = (x, z) => step(-0.155, -0.175, x) * step(0.03, 0.06, z);
+  add(rough(common(0.02, melt(0.04, egg([0, 1.115, -0.03], [0.276, 0.245, 0.262]), egg([0, 0.99, -0.1], [0.2, 0.12, 0.16])), wall([0, 1.1, 0.0], [0, 0.1, 1]), wall([0, 1.27, 0], [0, 1, 0])), comb), [-0.32, 0.85, -0.33], [0.32, 1.29, 0.06], plain(RAVEN), [0.35, 0, 0.35], head, { h: 0.0185 });
+  add(rough(both(rope([[0.14, 1.27, 0.19, 0.05], [0.02, 1.235, 0.25, 0.042], [-0.09, 1.25, 0.24, 0.035], [-0.17, 1.235, 0.19, 0.03]], 0.03), rope([[0.15, 1.26, 0.18, 0.05], [0.2, 1.21, 0.17, 0.036], [0.245, 1.1, 0.13, 0.03], [0.25, 0.99, 0.09, 0.012]], 0.03)), comb), [-0.22, 0.96, 0.05], [0.3, 1.33, 0.31], plain(RAVEN), [0.35, 0, 0.35], head, { h: 0.0135 });
+  add(rough(rope([[-0.16, 1.27, 0.17, 0.04], [-0.232, 1.2, 0.128, 0.034], [-0.264, 1.09, 0.085, 0.03], [-0.258, 0.96, 0.07, 0.021], [-0.24, 0.9, 0.085, 0.008]], 0.03), comb), [-0.3, 0.87, 0.04], [-0.08, 1.33, 0.25], plain(SILVER), [0.35, 0, 0.5], head, { h: 0.0135 });
+  // A braid as long as the story, and the red ribbon that holds it together
+  const N = 8, bead = (i) => { const t = i / (N - 1); return [0.13 + 0.05 * Math.sin(t * 2.4) + (i % 2 ? 0.014 : -0.014), 0.99 - 0.46 * t, -0.235 - 0.07 * Math.sin(t * 2.6)]; }, P = Array.from({ length: N }, (_, i) => bead(i)), plait = strung([[B.head, [0.13, 1.05, -0.2]], [B.beard, [0.15, 0.86, -0.28]], [B.beard, [0.15, 0.5, -0.26]]]);
+  add(melt(0.014, ...P.map((p, i) => egg(p, [0.058 - i * 0.002, 0.046, 0.05 - i * 0.0015]))), [0.02, 0.46, -0.38], [0.28, 1.07, -0.15], (x, y) => rgb(Math.abs(y - P[3][1]) < 0.03 ? SILVER : RAVEN), [0.35, 0, 0.35], plait, { h: 0.0155, near: () => 1 });
+  { const [x, y, z] = [P[N - 1][0], P[N - 1][1] - 0.035, P[N - 1][2]]; add(both(egg([x, y, z], [0.045, 0.024, 0.045]), egg([x + 0.045, y + 0.01, z + 0.01], [0.045, 0.03, 0.014]), egg([x - 0.045, y + 0.01, z + 0.01], [0.045, 0.03, 0.014]), rope([[x, y, z, 0.018], [x + 0.03, y - 0.11, z - 0.01, 0.024]]), rope([[x, y, z, 0.018], [x - 0.03, y - 0.13, z, 0.024]])), [x - 0.12, y - 0.18, z - 0.08], [x + 0.12, y + 0.06, z + 0.08], (a, b) => rgb(Math.abs(b - y + 0.1) < 0.008 ? GOLD : CRIMSON), [0.3, 0, 0.3], plait, { h: 0.0115, near: () => 1 }); }
+  // --- The hat: bent so often that it stays that way -------------------------------------------------------------------------------------
+  const tilt = qeuler(-8, 0, -2), tail = [[0, 1.33, -0.02, 0.2], [-0.02, 1.43, -0.11, 0.15], [-0.04, 1.49, -0.27, 0.095], [-0.05, 1.4, -0.42, 0.052], [-0.05, 1.31, -0.47, 0.026]], chain = strung([[B.head, [0, 1.3, 0]], [B.hat1, [-0.02, 1.44, -0.12]], [B.hat2, [-0.04, 1.49, -0.27]], [B.hat3, [-0.05, 1.36, -0.44]]]), patch = (x, y, z) => Math.abs(x - 0.11) < 0.055 && Math.abs(y - 1.4) < 0.05 && z > 0;
+  add(rough(common(0.02, melt(0.06, egg([0, 1.3, -0.01], [0.258, 0.185, 0.247]), rope(tail, 0.07)), wall([0, 1.215, 0], [0, -1, 0])), (x, y, z) => (patch(x, y, z) ? 0.008 : 0) + 0.005 * Math.sin(z * 30 + y * 12) * step(0, -0.12, z)), [-0.31, 1.19, -0.54], [0.29, 1.62, 0.28], (x, y, z, n) => { if (patch(x, y, z)) return Math.max(Math.abs(x - 0.11) / 0.055, Math.abs(y - 1.4) / 0.05) > 0.8 && Math.sin((x + y) * 190) > 0.1 ? rgb(0xfff0c8) : rgb(0x9cb04c); return mixc(GRAPE, DUSKY, 0.5 * step(0.2, -0.7, n[1]) + 0.35 * step(1.3, 1.24, y)); }, [0.05, 0, 0.55], chain, { h: 0.0185 });
+  add(placed(rough(ring([0, 0, 0], 0.262, 0.036, [1.04, 1]), (x, y, z) => 0.004 * Math.sin(Math.atan2(x, z) * 30)), [0, 1.262, -0.002], tilt), [-0.34, 1.16, -0.34], [0.34, 1.37, 0.34], plain(HIDE), leather, head, { h: 0.0165 });
+  add(ball([-0.05, 1.272, -0.478], 0.042), [-0.11, 1.21, -0.54], [0.01, 1.33, -0.42], plain(GOLD), [1, 0.04, 0], solid(B.hat3), { h: 0.0115 });
+  { const c = [-0.15, 1.288, 0.27], q = qeuler(-10, -28, 0), pet = both(...Array.from({ length: 5 }, (_, i) => { const a = i * 1.2566; return egg([Math.sin(a) * 0.04, Math.cos(a) * 0.04, 0], [0.031, 0.031, 0.014]); })), mid = ball([0, 0, 0.012], 0.018); add(placed(both(pet, mid), c, q), [c[0] - 0.09, c[1] - 0.09, c[2] - 0.06], [c[0] + 0.09, c[1] + 0.09, c[2] + 0.06], (x, y, z) => rgb(Math.hypot(x - c[0], y - c[1]) < 0.0195 ? 0xffd848 : 0xffa4c8), [0.1, 0.08, 0.5], head, { h: 0.0085, near: () => 1 }); } // a plum blossom: they flower while the snow is still lying
+  return fire(L, h);
+}
+
+export const sculpt = { plum: () => pack(plum()), santa: () => pack(santa()), penguin: () => pack(penguin()), chief: () => pack(penguin({ cloth: 0x3c58c8, ink: 0x3a3048, deep: 0x282038 })), cracker: () => pack(cracker()), knight: () => pack(cracker(0.034, 0x3878e0)) };

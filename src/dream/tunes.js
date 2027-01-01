@@ -56,9 +56,17 @@ function duel() {
   s.add(0, 'crash', 60, 1, 0.5); s.pad(PC, 'strings', 0.5); s.drums(4, { tom: 'x.xx.x.x', shake: 'xxxxxxxx' }); s.each(PC, (c, t) => { s.add(t, 'timpani', root(c) + 12, 4, 0.9); for (let k = 0; k < 8; k++) s.add(t + k / 2, 'pizz', root(c) + 24 + [0, 12, 7, 12][k % 4], 0.5, 0.6); }); s.line(PLUM, 'flute', 0.8, 12, {}, -1); s.line(PLUM, 'pizz', 0.7, 0, {}, -1); s.bar += 4; run(PC, 1); kit(4, 1); s.line(PLUM, 'strings', 0.95, 12, {}, -1); s.line(low, 'brass', 1, 0, {}, -1); s.line(PLUM, 'bell', 0.5, 24, {}, -1); s.pad(PC, 'choir', 0.5); s.bar += 4;
   return louder(s.end(4), 0.86);
 }
-export const TUNES = { wander, dawn, aurora, scuffle, plum, duel };
+/** Under the mountain: a lullaby, hummed for a hundred winters, and drops of water that keep time. */
+function hollow() {
+  const s = score(80, 6), p = hands(s), M = tune('E5:3 B4:3 | G4:1 A4:1 B4:4 | C5:3 A4:2 G4:1 | F#4:6 | E5:3 G5:3 | F#5:1 E5:1 B4:4 | A4:2 C5:2 F#4:2 | E4:6'), N = tune('G5:3 F#5:2 E5:1 | D5:4 B4:2 | C5:3 E5:3 | B4:6 | G5:3 F#5:2 E5:1 | D5:2 E5:2 B4:2 | A4:3 F#4:3 | E4:6'), C1 = ['Em', 'G', 'Am', 'B', 'Em', 'G', 'Am', 'Em'], C2 = ['Em', 'G', 'C', 'B', 'Em', 'G', 'Am', 'Em'];
+  const drops = (list, v) => s.each(list, (c, t) => { const q = CHORD[c].slice(1).map(n); s.add(t + 1.5, 'bell', q[2] + 12, 3, v, { pan: 0.5 }); s.add(t + 4, 'bell', q[0] + 24, 3, v * 0.7, { pan: -0.5 }); });
+  p.roll(['Em', 'Am'], 0.34, [0, 2, 3]); drops(['Em', 'Am'], 0.13); s.pad(['Em', 'Am'], 'choir', 0.1); s.bar = 2; s.line(M, 'flute', 0.3, 0, { vib: 1 }); p.roll(C1, 0.34, [0, 2, 3]); drops(C1, 0.11); s.pad(C1, 'choir', 0.12); s.bar = 10; p.line(N, 0.56); p.roll(C2, 0.34, [0, 2, 3, 4]); s.pad(C2, 'strings', 0.1, 12); s.bar = 18;
+  p.line(M, 0.56); s.line(M, 'strings', 0.2, 0); p.roll(C1, 0.34, [0, 2, 3]); drops(C1, 0.13); s.pad(C1, 'choir', 0.14); s.bar = 27; p.put(0, n('B5'), 5, 0.24); p.put(3, n('E5'), 8, 0.24); drops(['Em', 'Em'], 0.12); s.bar = 29; return louder(s.end(0), 1.7);
+}
+export const TUNES = { hollow, wander, dawn, aurora, scuffle, plum, duel };
 const sting = (bpm, parts) => { const s = score(bpm); for (const [line, inst, vel, up = 0] of parts) s.line(tune(line), inst, vel, up); return louder({ events: s.end(0).events, eighth: 60 / bpm / 2 }, 1.6); };
 export const CUES = {
+  force: () => sting(116, [['E4:1 B4:1 E5:1 G#5:1 B5:2 E6:6', 'bell', 0.9], ['E4:4 G#4:2 B4:6', 'choir', 0.8], ['B3:4 E4:2 G#4:6', 'strings', 0.7], ['E2:4 E2:6', 'timpani', 0.6]]),
   shard: () => sting(132, [['G4:1 D5:1 G5:1 B5:1 A5:2 D6:2 | G6:8', 'bell', 0.9], ['G4:4 C5:4 | D5:8', 'strings', 0.8], ['B3:4 E4:4 | G4:8', 'choir', 0.7], ['D5:4 E5:2 F#5:2 | G5:8', 'flute', 0.8], ['G2:4 C3:4 | G2:8', 'timpani', 0.6]]),
   safe: () => sting(150, [['B4:1 D5:1 G5:2 F#5:1 G5:5', 'pizz', 1], ['G4:4 G4:6', 'strings', 0.5], ['D6:1 -:1 G6:4', 'bell', 0.6]]), gift: () => sting(160, [['G4:1 B4:1 D5:1 G5:2 E5:1 G5:5', 'bell', 1], ['D5:1 G5:1 B5:1 D6:2 C6:1 D6:5', 'flute', 0.7], ['G3:3 C4:3 G3:5', 'timpani', 0.5]]),
   fall: () => sting(84, [['B4:2 A4:2 F#4:2 E4:8', 'pianoL', 0.9], ['G4:4 E4:10', 'strings', 0.5]]), eyes: () => sting(70, [['D5:3 G5:3 A5:8', 'pianoH', 0.6], ['G3:6 E3:8', 'pianoL', 0.5]]),

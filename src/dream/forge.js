@@ -6,7 +6,7 @@ import { sculpt } from './sculpt.js';
 import { voices } from './voices.js';
 
 export const JOBS = {
-  land(tell) { const s = survey((t) => tell(t * 0.8)), p = plant(s); tell(0.95); const { noise, ripple, W } = noises(); return { H: s.H, land: s.land, info: s.info, ...p, rim: rim(s.height, beyond), noise, ripple, W, far: horizon(beyond) }; },
+  land(tell) { const s = survey((t) => tell(t * 0.8)), p = plant(s); tell(0.95); const { noise, ripple, W } = noises(); return { H: s.H, whole: s.whole, lid: s.lid, roof: s.roof, land: s.land, info: s.info, ...p, rim: rim(s.height, beyond), noise, ripple, W, far: horizon(beyond) }; },
   props(tell) {
     const o = { vapour: vapour(), leaves: leaves(), trees: {}, stones: {}, people: {} }; tell(0.15);
     for (const k in KINDS) o.trees[k] = tree(k, 4); o.flower = flower(5, 0.03, 0.012); o.wonder = wonder(); tell(0.25);

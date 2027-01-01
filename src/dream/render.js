@@ -3,6 +3,7 @@
 import { GL } from './gl.js';
 import * as G from './glsl.js';
 import { Ground, HALF, PLACE } from './land.js';
+import { PATCH } from './hollow.js';
 import { clamp, lerp, step, sub, add, mul, dot, cross, norm, len, mmul, perspective, lookAt, frustum, inside, ortho } from './math.js';
 
 // --- The hours ------------------------------------------------------------------------------------------------------------
@@ -31,7 +32,7 @@ export const LEVELS = [
   { name: 'high', scale: 1, samples: 4, far: 2048, wide: 2048, near: 1024, blades: 4096, full: 9, reach: 84, flowers: 60, cards: 34, view: 1, dome: 1536, puff: 14, motes: 200, bloom: 4, near1: 80 },
   { name: 'ultra', scale: 1, samples: 4, far: 4096, wide: 2048, near: 2048, blades: 5200, full: 14, reach: 110, flowers: 85, cards: 50, view: 1.3, dome: 2048, puff: 12, motes: 260, bloom: 5, near1: 110 },
 ];
-const CH = 32, PATCH = 8, COPY = 12;
+const CH = 32, TUFT = 8, COPY = 12, FIELD = [-HALF, -HALF, 2 * HALF, 1];
 /** From the world to what the sun sees: a box around `at`, `half` wide, in steps of whole dots so that edges stand still. */
 function cast(sun, at, half, deep, dots) {
   const up = Math.abs(sun[1]) > 0.98 ? [0, 0, 1] : [0, 1, 0], x = norm(cross(up, sun)), y = cross(sun, x), q = (2 * half) / dots, a = Math.round(dot(at, x) / q) * q, b = Math.round(dot(at, y) / q) * q, c = dot(at, sun), eye = add(add(mul(x, a), mul(y, b)), mul(sun, c));
@@ -53,17 +54,20 @@ export class View {
 
   // --- From the workshop to the card ---------------------------------------------------------------------------------
   land(L) {
-    const { gl } = this, { g } = gl, n = 513; this.ground = new Ground(L.H);
+    const { gl } = this, { g } = gl, n = 513; this.ground = new Ground(L.H, L.whole, L.roof.h);
     const half = (f) => { const o = new Uint16Array(f.length), fb = new Float32Array(1), ib = new Uint32Array(fb.buffer); for (let i = 0; i < f.length; i++) { fb[0] = f[i]; const x = ib[0], s = (x >> 16) & 0x8000, e = ((x >> 23) & 255) - 112, m = x & 0x7fffff; o[i] = e <= 0 ? (e < -10 ? s : s | ((m | 0x800000) >> (14 - e))) : s | (e << 10) | (m >> 13); } return o; };
-    this.T = { height: gl.smooth ? gl.tex({ w: n, h: n, inner: g.R32F, format: g.RED, type: g.FLOAT, data: L.H }) : gl.tex({ w: n, h: n, inner: g.R16F, format: g.RED, type: g.HALF_FLOAT, data: half(L.H) }), land: gl.tex({ w: 1024, h: 1024, data: L.land, mips: true, sharp: 4 }), info: gl.tex({ w: 512, h: 512, data: L.info }), noise: gl.tex({ w: L.W, h: L.W, data: L.noise, mips: true, wrap: true, sharp: 4 }), ripple: gl.tex({ w: L.W, h: L.W, data: L.ripple, mips: true, wrap: true, sharp: 4 }), rim: gl.tex({ w: 256, h: 1, data: L.rim, wrap: true }), cut: gl.tex({ w: 512, h: 512, inner: g.R32F, format: g.RED, type: g.FLOAT, data: new Float32Array(512 * 512).fill(-100), near: true, wrap: true }) };
+    const field = (H, n) => (gl.smooth ? gl.tex({ w: n, h: n, inner: g.R32F, format: g.RED, type: g.FLOAT, data: H }) : gl.tex({ w: n, h: n, inner: g.R16F, format: g.RED, type: g.HALF_FLOAT, data: half(H) })); this.T = { height: field(L.H, n), land: gl.tex({ w: 1024, h: 1024, data: L.land, mips: true, sharp: 4 }), info: gl.tex({ w: 512, h: 512, data: L.info }), noise: gl.tex({ w: L.W, h: L.W, data: L.noise, mips: true, wrap: true, sharp: 4 }), ripple: gl.tex({ w: L.W, h: L.W, data: L.ripple, mips: true, wrap: true, sharp: 4 }), rim: gl.tex({ w: 256, h: 1, data: L.rim, wrap: true }), cut: gl.tex({ w: 512, h: 512, inner: g.R32F, format: g.RED, type: g.FLOAT, data: new Float32Array(512 * 512).fill(-100), near: true, wrap: true }) };
     // Squares of land, in four finenesses, with a skirt around each so that no light shows through
     const V = [], I = [], at = new Map(), corner = (x, z, s) => { const k = `${x},${z},${s}`; if (!at.has(k)) { at.set(k, V.length / 3); V.push(x, s, z); } return at.get(k); }; this.lods = [];
     for (const s of [1, 2, 4, 8]) { const first = I.length; for (let z = 0; z < CH; z += s) for (let x = 0; x < CH; x += s) { const a = corner(x, z, 0), b = corner(x + s, z, 0), c = corner(x, z + s, 0), d = corner(x + s, z + s, 0); if (((x + z) / s) % 2) I.push(a, c, b, b, c, d); else I.push(a, c, d, a, d, b); }
-      for (let k = 0; k < CH; k += s) for (const [x0, z0, x1, z1] of [[k + s, 0, k, 0], [k, CH, k + s, CH], [0, k, 0, k + s], [CH, k + s, CH, k]]) { const a = corner(x0, z0, 0), b = corner(x1, z1, 0), c = corner(x0, z0, 1), d = corner(x1, z1, 1); I.push(a, b, c, b, d, c); } this.lods.push([first, I.length - first]); }
+      for (let k = 0; k < CH; k += s) for (const [x0, z0, x1, z1] of [[k + s, 0, k, 0], [k, CH, k + s, CH], [0, k, 0, k + s], [CH, k + s, CH, k]]) { const a = corner(x0, z0, 0), b = corner(x1, z1, 0), c = corner(x0, z0, 1), d = corner(x1, z1, 1); I.push(a, c, b, b, c, d); } this.lods.push([first, I.length - first]); }
     const vb = gl.buffer(new Float32Array(V)), ib = gl.buffer(new Uint16Array(I), g.ELEMENT_ARRAY_BUFFER); this.square = { vao: gl.vao([{ buf: vb, stride: 12, list: [[0, 3, g.FLOAT, false, 0]] }], ib), n: 0, type: g.UNSIGNED_SHORT };
-    this.chunks = []; for (let z = -HALF; z < HALF; z += CH) for (let x = -HALF; x < HALF; x += CH) { let lo = 1e9, hi = -1e9; for (let j = 0; j <= CH; j += 2) for (let i = 0; i <= CH; i += 2) { const h = L.H[(z + HALF + j) * n + x + HALF + i]; lo = Math.min(lo, h); hi = Math.max(hi, h); } this.chunks.push({ x, z, lo, hi, cx: x + CH / 2, cz: z + CH / 2, cy: (lo + hi) / 2, r: Math.hypot(CH * 0.71, (hi - lo) / 2) + 1, d: 0, lod: 0 }); }
+    this.chunks = []; for (let z = -HALF; z < HALF; z += CH) for (let x = -HALF; x < HALF; x += CH) { let lo = 1e9, hi = -1e9; for (let j = 0; j <= CH; j += 2) for (let i = 0; i <= CH; i += 2) { const h = L.H[(z + HALF + j) * n + x + HALF + i]; lo = Math.min(lo, h); hi = Math.max(hi, h); } let cave = false; for (let j = 0; j <= CH && !cave; j++) for (let i = 0; i <= CH && !cave; i++) { const k = (z + HALF + j) * n + x + HALF + i; cave = L.H[k] !== L.whole[k]; } this.chunks.push({ x, z, lo, hi, cave, cx: x + CH / 2, cz: z + CH / 2, cy: (lo + hi) / 2, r: Math.hypot(CH * 0.71, (hi - lo) / 2) + 1, d: 0, lod: 0 }); }
+    // The mountain over the cave, and the ceiling: two more pieces of land, with pictures of their own
+    { const m = PATCH.n + 1, grid = new Float32Array(m * m * 3); for (let j = 0, k = 0; j < m; j++) for (let i = 0; i < m; i++, k += 3) { grid[k] = i; grid[k + 2] = j; } const buf = gl.buffer(grid), b = { lo: 1e9, hi: -1e9, x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; for (const k of L.lid.cells) { const x = PATCH.x + (k % m), z = PATCH.z + Math.floor(k / m); b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.z0 = Math.min(b.z0, z); b.z1 = Math.max(b.z1, z); b.lo = Math.min(b.lo, L.roof.h[k]); b.hi = Math.max(b.hi, L.lid.h[k]); } this.cave = { at: [(b.x0 + b.x1) / 2, (b.lo + b.hi) / 2, (b.z0 + b.z1) / 2], r: Math.hypot(b.x1 - b.x0, b.z1 - b.z0, b.hi - b.lo) / 2 };
+      this.skins = [[L.lid, 1], [L.roof, -1]].map(([o, face]) => ({ n: o.cells.length, mesh: { vao: gl.vao([{ buf, stride: 12, list: [[0, 3, g.FLOAT, false, 0]] }], gl.buffer(o.cells, g.ELEMENT_ARRAY_BUFFER)), n: 0, type: g.UNSIGNED_SHORT }, field: [PATCH.x, PATCH.z, PATCH.n, face], height: field(o.h, m), land: gl.tex({ w: PATCH.n * 2, h: PATCH.n * 2, data: o.land, mips: true, sharp: 4 }), info: gl.tex({ w: PATCH.n, h: PATCH.n, data: o.info }) })); }
     // Where there is any grass at all
-    this.patches = []; for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { let m = 0; for (let b = 0; b < 16; b += 3) for (let a = 0; a < 16; a += 3) m = Math.max(m, L.land[((j * 16 + b) * 1024 + i * 16 + a) * 4 + 3]); if (m < 16) continue; const x = i * PATCH - HALF, z = j * PATCH - HALF; this.patches.push([x, z, this.ground.height(x + 4, z + 4)]); }
+    this.patches = []; for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { let m = 0; for (let b = 0; b < 16; b += 3) for (let a = 0; a < 16; a += 3) m = Math.max(m, L.land[((j * 16 + b) * 1024 + i * 16 + a) * 4 + 3]); if (m < 16) continue; const x = i * TUFT - HALF, z = j * TUFT - HALF; this.patches.push([x, z, this.ground.height(x + 4, z + 4)]); }
     const S = new Uint16Array(6000 * 4); let s = 77; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) | 0; return (s >>> 0) / 4294967296; }; for (let i = 0; i < 6000; i++) { S[i * 4] = ((0.5 + i * 0.7548776662) % 1) * 65535; S[i * 4 + 1] = ((0.5 + i * 0.5698402910) % 1) * 65535; S[i * 4 + 2] = rnd() * 65535; S[i * 4 + 3] = rnd() * 65535; }
     this.seeds = gl.vao([{ buf: gl.buffer(S), stride: 8, each: 1, list: [[0, 4, g.UNSIGNED_SHORT, true, 0]] }]); this.none = gl.vao([]);
     this.copies = L.copies; this.fl = { all: L.flowers, cells: L.cells, pick: new Float32Array(L.flowers.length) }; this.far = gl.mesh(L.far);
@@ -106,7 +110,7 @@ export class View {
       if (j.i >= steps.length) { [this[`${k}A`], this[`${k}B`]] = [this[`${k}B`], this[`${k}A`]]; b.at = j.at; b.sun = j.sun; b.m = j.C.pic; b.job = null; } else if (!now) break;
     }
   }
-  castLand(C, at, half, fine) { const { gl, T } = this; gl.use(this.P.groundShadow, { uHeight: T.height, uCast: C.clip }); gl.g.disable(gl.g.CULL_FACE); const [f, n] = this.lods[fine]; for (const c of this.chunks) if (Math.hypot(c.cx - at[0], c.cz - at[2]) < half * 1.42 + 190 * (half < 100 ? 1 : 0) + 23) { gl.set({ uChunk: [c.x, c.z, 3] }); gl.draw(this.square, 0, f, n); } }
+  castLand(C, at, half, fine) { const { gl, T } = this; gl.use(this.P.groundShadow, { uHeight: T.height, uCast: C.clip, uField: FIELD }); gl.g.disable(gl.g.CULL_FACE); for (const c of this.chunks) if (Math.hypot(c.cx - at[0], c.cz - at[2]) < half * 1.42 + 190 * (half < 100 ? 1 : 0) + 23) { const [f, n] = this.lods[c.cave ? 0 : fine]; gl.set({ uChunk: [c.x, c.z, 9] }); gl.draw(this.square, 0, f, n); } for (const o of this.skins) { gl.use(this.P.groundShadow, { uHeight: o.height, uCast: C.clip, uField: o.field, uChunk: [PATCH.x, PATCH.z, 0] }); gl.draw(o.mesh, 0, 0, o.n); } }
   castRocks(C, at, half, k) { const { gl } = this, { g } = gl; gl.use(this.P.stonesShadow, { uCast: C.clip }); g.disable(g.CULL_FACE); for (const o of this.rocks) { const { b, mesh } = o.sides[1], n = this.gather(o.list, b.data, (x, z, s) => Math.hypot(x - at[0], z - at[2]) < half * 1.5 + 8 && (k === 'far' || s * o.r > 1.6)); if (n) { this.send(b, n); gl.draw(mesh, n); } } }
   castTrees(C, at, half, t, k) {
     const { gl } = this, { g } = gl, wide = k === 'wide'; if (wide && t.k === 'bush') return; const R = t.rings[3], n = this.gather(t.list, R.b.data, (x, z) => Math.hypot(x - at[0], z - at[2]) < half * 1.5 + 8); if (!n) return; this.send(R.b, n); g.disable(g.CULL_FACE); const want = wide ? 0.16 : 0.5;
@@ -150,8 +154,9 @@ export class View {
     g.disable(g.BLEND); g.depthMask(true); this.develop(s, D, vp);
   }
   drawLand(light, sees, eye) {
-    const { gl, T, q } = this, seen = this.chunks.filter((c) => sees(c.cx, c.cy, c.cz, c.r)); for (const c of seen) c.d = Math.hypot(Math.max(0, Math.abs(c.cx - eye[0]) - 16), Math.max(0, c.lo - eye[1], eye[1] - c.hi), Math.max(0, Math.abs(c.cz - eye[2]) - 16)); seen.sort((a, b) => a.d - b.d); gl.use(this.P.ground, { ...light, uHeight: T.height, uLand: T.land, uInfo: T.info, uRipple: T.ripple });
-    for (const c of seen) { const l = c.d < q.near1 ? 0 : c.d < q.near1 * 2.2 ? 1 : c.d < q.near1 * 4.5 ? 2 : 3, [f, n] = this.lods[l]; gl.set({ uChunk: [c.x, c.z, 1.5 * 2 ** l] }); gl.draw(this.square, 0, f, n); }
+    const { gl, T, q } = this, seen = this.chunks.filter((c) => sees(c.cx, c.cy, c.cz, c.r)); for (const c of seen) c.d = Math.hypot(Math.max(0, Math.abs(c.cx - eye[0]) - 16), Math.max(0, c.lo - eye[1], eye[1] - c.hi), Math.max(0, Math.abs(c.cz - eye[2]) - 16)); seen.sort((a, b) => a.d - b.d); gl.use(this.P.ground, { ...light, uHeight: T.height, uLand: T.land, uInfo: T.info, uRipple: T.ripple, uField: FIELD });
+    for (const c of seen) { const l = c.cave || c.d < q.near1 ? 0 : c.d < q.near1 * 2.2 ? 1 : c.d < q.near1 * 4.5 ? 2 : 3, [f, n] = this.lods[l]; gl.set({ uChunk: [c.x, c.z, 9 + 1.5 * 2 ** l] }); gl.draw(this.square, 0, f, n); }
+    const { at, r } = this.cave; if (sees(...at, r)) for (const o of this.skins) { if (o.field[3] < 0 && Math.hypot(at[0] - eye[0], at[2] - eye[2]) > r + 60) continue; gl.use(this.P.ground, { ...light, uHeight: o.height, uLand: o.land, uInfo: o.info, uRipple: T.ripple, uField: o.field, uChunk: [PATCH.x, PATCH.z, 0] }); gl.draw(o.mesh, 0, 0, o.n); }
   }
   drawRocks(light, sees, eye, s) {
     const { gl, q } = this, d2 = (x, y, z) => (x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2; gl.use(this.P.stones, light);
@@ -176,7 +181,7 @@ export class View {
     const { gl, q, T } = this, { g } = gl; g.disable(g.CULL_FACE); gl.use(this.P.grass, { ...light, uHeight: T.height, uCut: T.cut, uLand: T.land, uInfo: T.info, uDens: [q.full, q.reach, q.blades, 0.46], uBurn: s.burn ?? [0.4, 1, 0.5] }); g.bindVertexArray(this.seeds); this.bladesDrawn = 0;
     for (const [x, z, h] of this.patches) {
       const dx = Math.max(0, Math.abs(x + 4 - eye[0]) - 4), dz = Math.max(0, Math.abs(z + 4 - eye[2]) - 4), d = Math.hypot(dx, dz); if (d > q.reach || !sees(x + 4, h + 0.3, z + 4, 6.4)) continue;
-      const want = Math.min(1, (q.full / Math.max(d, 0.1)) ** 1.35) * step(q.reach, q.reach * 0.72, d), n = Math.min(q.blades, Math.ceil(q.blades * want)), seg = d < q.full * 1.1 ? 4 : d < q.full * 2.9 ? 2 : 1; if (n < 1) continue; gl.set({ uPatch: [x, z, PATCH, seg] }); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, seg * 2 + 1, n); gl.calls++; gl.tris += n * (seg * 2 - 1); this.bladesDrawn += n;
+      const want = Math.min(1, (q.full / Math.max(d, 0.1)) ** 1.35) * step(q.reach, q.reach * 0.72, d), n = Math.min(q.blades, Math.ceil(q.blades * want)), seg = d < q.full * 1.1 ? 4 : d < q.full * 2.9 ? 2 : 1; if (n < 1) continue; gl.set({ uPatch: [x, z, TUFT, seg] }); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, seg * 2 + 1, n); gl.calls++; gl.tris += n * (seg * 2 - 1); this.bladesDrawn += n;
     }
     const f = this.fl; let n = 0; for (let i = 0; i < f.cells.length; i += 4) { const x = f.cells[i], z = f.cells[i + 1]; if (Math.hypot(x - eye[0], z - eye[2]) > q.flowers + 11 || !sees(x, this.ground.height(x, z), z, 13)) continue; const a = f.cells[i + 2] * 8, b = f.cells[i + 3] * 8; f.pick.set(f.all.subarray(a, a + b), n); n += b; }
     if (n) { g.bindBuffer(g.ARRAY_BUFFER, f.buf); g.bufferSubData(g.ARRAY_BUFFER, 0, f.pick, 0, n); gl.use(this.P.flowers, { ...light, uCut: T.cut }); gl.draw(f.mesh, n / 8); } g.enable(g.CULL_FACE);

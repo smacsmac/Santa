@@ -1,5 +1,7 @@
 // What the graphics card is told. Every picture shares one block of numbers, the
 // same sunlight, the same shadows and the same haze, so that all things belong together.
+import { LIMBS, MOUTH, SAND } from './hollow.js';
+
 export const FRAME = 164; // floats in the shared block, see Look.share()
 const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DShadow; precision highp sampler3D; precision mediump sampler2D;
@@ -38,14 +40,27 @@ vec3 tone(vec3 c) {
   return pow(max(c, 0.0), vec3(0.4545));
 }
 `;
+/** Red and cream, one layer on top of the other, like a stick of candy. */
+const CANDY = `
+float redrock(vec3 w) { return 1.0 - smoothstep(1.1, 1.4, length((w.xz - vec2(${SAND.mid.map((v) => v.toFixed(1)).join(', ')})) / vec2(${SAND.wide.map((v) => v.toFixed(1)).join(', ')}))); }
+vec3 candied(vec3 w, float bend) { float y = (w.y + bend) / 1.35, i = floor(y), f = y - i; vec4 h = fract(sin(vec4(i, i + 1.0, i + 40.0, i + 41.0) * 91.73) * 437.585); h = mix(h, 1.0 - h, step(0.5, fract(vec4(i, i + 1.0, i, i + 1.0) * 0.5)) * vec4(0.0)); vec2 c = mod(vec2(i, i + 1.0), 2.0) * 0.62 + h.xy * 0.38, g = h.zw; float k = smoothstep(0.86, 1.0, f); float t = mix(c.x, c.y, k), q = mix(g.x, g.y, k); return mix(mix(vec3(0.62, 0.12, 0.05), vec3(0.78, 0.25, 0.09), q), mix(vec3(0.9, 0.62, 0.36), vec3(0.96, 0.78, 0.55), q), t); }
+`;
+/** How dark it is inside the mountain, for everything that stands in there. The ground itself knows from its picture. */
+const V = (a) => `vec4(${a.map((v) => v.toFixed(3)).join(', ')})`, GLOOM = `
+float gloom(vec3 w) {
+  if (w.x > -99.0 || w.x < -166.0 || w.z < 126.0 || w.z > 192.0 || w.y > 15.5) return 1.0; float m = 1.0;
+  ${LIMBS.ROOFED.map(([a, b, ra, rb], i) => `{ vec4 a = ${V([a[0], a[1], b[0] - a[0], b[1] - a[1]])}; float t = clamp(dot(w.xz - a.xy, a.zw) / max(dot(a.zw, a.zw), 0.001), 0.0, 1.0); m = min(m, smoothstep(0.5, 2.0, length(w.xz - a.xy - a.zw * t) - ${Math.max(ra, rb).toFixed(2)})); }`).join('\n  ')}
+  return max(m, 1.0 - 0.72 * smoothstep(-0.5, 8.5, length(w.xz - vec2(${MOUTH[0].toFixed(2)}, ${MOUTH[1].toFixed(2)})) < 9.0 ? dot(w.xz - vec2(${MOUTH[0].toFixed(2)}, ${MOUTH[1].toFixed(2)}), vec2(${LIMBS.IN[0].toFixed(3)}, ${LIMBS.IN[1].toFixed(3)})) : 9.0));
+}`;
 /** Clay and cloth: a clear edge between light and shade, and a bright rim. mat: gloss, glow, fuzz. */
 const FIGURE = `
+${GLOOM}
 vec3 figure(vec3 base, vec3 n, vec3 v, vec3 w, float ao, vec3 mat, float sh) {
-  float nl = dot(n, uSun.xyz), f = mat.z, k = smoothstep(-0.05 - f * 0.28, 0.2 + f * 0.32, nl) * sh, up = n.y * 0.5 + 0.5, nv = sat(dot(n, v));
-  vec3 sun = uSunCol.rgb * 0.66, amb = mix(uEarth.rgb, uSky.rgb, up) * mix(0.35, 1.0, ao) * 1.12, c = base * (sun * k * mix(0.75, 1.0, ao) + amb + lamps(w, n, 0.3 + f * 0.4));
+  float nl = dot(n, uSun.xyz), f = mat.z, k = smoothstep(-0.05 - f * 0.28, 0.2 + f * 0.32, nl) * sh, up = n.y * 0.5 + 0.5, nv = sat(dot(n, v)), in2 = gloom(w);
+  vec3 sun = uSunCol.rgb * 0.66, amb = mix(uEarth.rgb, uSky.rgb, up) * mix(0.35, 1.0, ao) * 1.12 * in2, c = base * (sun * k * mix(0.75, 1.0, ao) + amb + lamps(w, n, 0.3 + f * 0.4));
   c += base * uSunCol.rgb * f * 0.14 * smoothstep(-0.55, 0.1, nl) * (1.0 - k) * sh;
-  float rim = pow(1.0 - nv, 3.2) * (0.35 + 0.65 * up); c += rim * ao * (uSky.rgb * 0.55 + uSunCol.rgb * 0.4 * sh * smoothstep(-0.35, 0.5, nl)) * (0.3 + 0.55 * f) * mix(vec3(1), base, 0.35);
-  if (mat.x > 0.01) { vec3 h = normalize(uSun.xyz + v); float s = pow(max(dot(n, h), 0.0), mix(10.0, 160.0, mat.x * mat.x)); c += uSunCol.rgb * smoothstep(0.25, 0.75, s) * mat.x * mat.x * 0.75 * sh; vec3 r = reflect(-v, n); c += mix(uEarth.rgb, mix(uHaze.rgb, uZenith.rgb, sat(r.y)), smoothstep(-0.15, 0.15, r.y)) * (0.04 + 0.5 * pow(1.0 - nv, 4.0)) * mat.x * ao * 0.8; }
+  float rim = pow(1.0 - nv, 3.2) * (0.35 + 0.65 * up); c += rim * in2 * ao * (uSky.rgb * 0.55 + uSunCol.rgb * 0.4 * sh * smoothstep(-0.35, 0.5, nl)) * (0.3 + 0.55 * f) * mix(vec3(1), base, 0.35);
+  if (mat.x > 0.01) { vec3 h = normalize(uSun.xyz + v); float s = pow(max(dot(n, h), 0.0), mix(10.0, 160.0, mat.x * mat.x)); c += uSunCol.rgb * smoothstep(0.25, 0.75, s) * mat.x * mat.x * 0.75 * sh; vec3 r = reflect(-v, n); c += mix(uEarth.rgb, mix(uHaze.rgb, uZenith.rgb, sat(r.y)), smoothstep(-0.15, 0.15, r.y)) * (0.04 + 0.5 * pow(1.0 - nv, 4.0)) * mat.x * ao * 0.8 * in2; }
   return c + base * mat.y * 1.6;
 }
 `;
@@ -82,15 +97,16 @@ vec3 meadow(vec3 base, vec3 n, vec3 v, float sh, float ao, float tip, float g) {
   return c + (uSunCol.rgb * sh * 0.5 + uSky.rgb * 0.5) * g * uWind.z * (0.028 + 0.05 * tip) * mix(vec3(1), base * 2.5, 0.5);
 }
 `;
-export const ground = { attribs: ['aGrid'], vs: VERT(`layout(location = 0) in vec3 aGrid; uniform highp sampler2D uHeight; uniform vec3 uChunk; out vec3 vW;
-void main() { vec2 p = uChunk.xy + aGrid.xz; float h = texelFetch(uHeight, ivec2(clamp(p + 256.0, 0.0, 512.0)), 0).r; vW = vec3(p.x, h - aGrid.y * uChunk.z, p.y); gl_Position = uVP * vec4(vW, 1.0); }`), fs: FRAG(`${WINDY}
-in vec3 vW; uniform sampler2D uLand, uInfo, uRipple;
+export const ground = { attribs: ['aGrid'], vs: VERT(`layout(location = 0) in vec3 aGrid; uniform highp sampler2D uHeight; uniform vec3 uChunk; uniform vec4 uField; out vec3 vW;
+void main() { vec2 p = uChunk.xy + aGrid.xz; float h = texelFetch(uHeight, ivec2(clamp(p - uField.xy, 0.0, uField.z)), 0).r; vW = vec3(p.x, h - aGrid.y * uChunk.z, p.y); gl_Position = uVP * vec4(vW, 1.0); }`), fs: FRAG(`${WINDY}${CANDY}
+in vec3 vW; uniform sampler2D uLand, uInfo, uRipple; uniform vec4 uField; // where this piece begins, how long it is, and which way it faces: a ceiling looks down
 /** Inside a branch, the card has to be told how large a dot is; otherwise some of them do all the work everywhere. */
 #define GRAIN(s, f) textureGrad(uNoise, vW.s * (f), X.s * (f), Y.s * (f))
 void main() {
-  vec3 X = dFdx(vW), Y = dFdy(vW); vec2 uv = (vW.xz + 256.0) / 512.0; vec4 land = texture(uLand, uv), info = texture(uInfo, uv); vec3 to = uEye.xyz - vW, v = normalize(to), n = vec3(info.r * 2.0 - 1.0, 0.0, info.g * 2.0 - 1.0); n.xz *= 1.004; n.y = sqrt(max(0.0, 1.0 - dot(n.xz, n.xz))); n = normalize(n);
+  vec3 X = dFdx(vW), Y = dFdy(vW); vec2 uv = (vW.xz - uField.xy) / uField.z; vec4 land = texture(uLand, uv), info = texture(uInfo, uv); vec3 to = uEye.xyz - vW, v = normalize(to), n = vec3(info.r * 2.0 - 1.0, 0.0, info.g * 2.0 - 1.0); n.xz *= 1.004; n.y = uField.w * sqrt(max(0.0, 1.0 - dot(n.xz, n.xz))); n = normalize(n);
   float d = length(to), near = sat(1.0 - d / 70.0); vec3 base = lin(land.rgb); vec4 a = texture(uNoise, vW.xz * 0.045), b = texture(uNoise, vW.xz * 0.31);
-  float rock = info.a, green = sat(land.a * 2.2) * (1.0 - rock);
+  float rock = info.a, green = sat(land.a * 2.2) * (1.0 - rock), red = rock > 0.02 ? redrock(vW) * smoothstep(0.38, 0.52, info.b) * (1.0 - smoothstep(34.0, 62.0, vW.y + a.r * 14.0)) : 0.0;
+  if (red > 0.0) base = mix(base, candied(vW, (a.r - 0.5) * 3.4 + (b.g - 0.5) * 0.5), red);
   if (rock > 0.02) { // stone: looked at from the side, with layers in it
     vec3 k = abs(n); k = k * k * k; k /= k.x + k.y + k.z; vec4 s = GRAIN(zy, vec2(0.019, 0.031)) * k.x + GRAIN(xy, vec2(0.019, 0.031)) * k.z + GRAIN(xz, 0.023) * k.y, t = GRAIN(zy, 0.19) * k.x + GRAIN(xy, 0.19) * k.z + GRAIN(xz, 0.19) * k.y;
     float side = k.x / max(k.x + k.z, 1e-3), bend = (GRAIN(xz, 0.0031).g - 0.5) * 16.0, y = vW.y + bend, sheet = y / 3.4, f = fract(sheet), id = fract(sin(floor(sheet) * 91.7) * 437.5), ledge = smoothstep(0.0, 0.3, f) * (1.0 - 0.55 * smoothstep(0.86, 1.0, f)), crack = mix(textureGrad(uNoise, vW.xy * vec2(0.017, 0.0043) + vec2(id * 0.3, 0.0), X.xy * vec2(0.017, 0.0043), Y.xy * vec2(0.017, 0.0043)).a, textureGrad(uNoise, vW.zy * vec2(0.017, 0.0043) + vec2(id * 0.3, 0.0), X.zy * vec2(0.017, 0.0043), Y.zy * vec2(0.017, 0.0043)).a, side), steep = 1.0 - k.y;
@@ -109,19 +125,19 @@ void main() {
   vec3 c = meadow(base, n, v, sh, ao, green * 0.55, g) + base * lamps(vW, n, 0.25);
   vec4 h = haze(vW); oCol = vec4(tone(mix(c, h.rgb, h.a)), 0.0); }`) };
 /** The same land for a machine without a graphics card: the light is worked out at the corners of the squares, and only the colour and the shadow of whoever walks there at every dot. */
-export const plainGround = { attribs: ['aGrid'], vs: VERT(`${SHADE}${AIR}${WINDY} layout(location = 0) in vec3 aGrid; uniform highp sampler2D uHeight; uniform sampler2D uInfo; uniform vec3 uChunk; out vec3 vW, vN, vS; out vec4 vL, vH;
+export const plainGround = { attribs: ['aGrid'], vs: VERT(`${SHADE}${AIR}${WINDY} layout(location = 0) in vec3 aGrid; uniform highp sampler2D uHeight; uniform sampler2D uInfo; uniform vec3 uChunk; uniform vec4 uField; out vec3 vW, vN, vS; out vec4 vL, vH; out float vD;
 void main() {
-  vec2 p = uChunk.xy + aGrid.xz; float h = texelFetch(uHeight, ivec2(clamp(p + 256.0, 0.0, 512.0)), 0).r; vW = vec3(p.x, h - aGrid.y * uChunk.z, p.y); gl_Position = uVP * vec4(vW, 1.0);
-  vec4 i = textureLod(uInfo, (p + 256.0) / 512.0, 0.0); vec3 n = vec3(i.r * 2.0 - 1.0, 0.0, i.g * 2.0 - 1.0); n.y = sqrt(max(0.05, 1.0 - dot(n.xz, n.xz))); float nl = sat(dot(n, uSun.xyz) * 1.15);
-  vS = uSunCol.rgb * (0.3 + 0.7 * nl) * clouds(p); vL = vec4(mix(uEarth.rgb, uSky.rgb, 0.5 + 0.5 * n.y) * i.b + lamps(vW, n, 0.25), i.a); vH = haze(vW); vN = n; }`), fs: FRAG(`
-in vec3 vW, vN, vS; in vec4 vL, vH; uniform sampler2D uLand;
+  vec2 p = uChunk.xy + aGrid.xz; float h = texelFetch(uHeight, ivec2(clamp(p - uField.xy, 0.0, uField.z)), 0).r; vW = vec3(p.x, h - aGrid.y * uChunk.z, p.y); gl_Position = uVP * vec4(vW, 1.0);
+  vec4 i = textureLod(uInfo, (p - uField.xy) / uField.z, 0.0); vec3 n = vec3(i.r * 2.0 - 1.0, 0.0, i.g * 2.0 - 1.0); n.y = uField.w * sqrt(max(0.05, 1.0 - dot(n.xz, n.xz))); float nl = sat(dot(n, uSun.xyz) * 1.15);
+  vS = uSunCol.rgb * (0.3 + 0.7 * nl) * clouds(p); vL = vec4(mix(uEarth.rgb, uSky.rgb, 0.5 + 0.5 * n.y) * i.b + lamps(vW, n, 0.25), i.a); vH = haze(vW); vN = n; vD = smoothstep(0.38, 0.52, i.b); }`), fs: FRAG(`${CANDY}
+in vec3 vW, vN, vS; in vec4 vL, vH; in float vD; uniform sampler2D uLand; uniform vec4 uField;
 void main() {
-  vec4 land = texture(uLand, (vW.xz + 256.0) / 512.0), a = texture(uNoise, vW.xz * 0.045), b = texture(uNoise, mix(vW.xz, vec2(vW.x + vW.z, vW.y * 3.0), vL.a) * 0.19); float near = sat(1.0 - length(uEye.xyz - vW) / 60.0); vec3 base = lin(land.rgb) * (0.7 + 0.36 * a.r + 0.5 * (b.g - 0.5) * (0.35 + 0.65 * near));
+  vec4 land = texture(uLand, (vW.xz - uField.xy) / uField.z), a = texture(uNoise, vW.xz * 0.045), b = texture(uNoise, (vL.a > 0.5 && abs(vN.y) < 0.72 ? vec2(vW.x + vW.z, vW.y * 3.0) : vW.xz) * 0.19); float near = sat(1.0 - length(uEye.xyz - vW) / 60.0); vec3 base = lin(land.rgb); if (vL.a > 0.05) base = mix(base, candied(vW, (a.r - 0.5) * 3.4), vL.a * redrock(vW) * vD * (1.0 - smoothstep(34.0, 62.0, vW.y + a.r * 14.0))); base *= 0.7 + 0.36 * a.r + 0.5 * (b.g - 0.5) * (0.35 + 0.65 * near);
   vec2 q = vW.xz - vec2(60.0, -120.0); float rd = length(q); if (rd < 24.0) { float lay = floor(rd / 2.3), e = abs(fract(rd / 2.3) - 0.5); base = mix(base, mix(vec3(0.36, 0.33, 0.29), vec3(0.43, 0.4, 0.35), fract(lay * 0.5)) * (0.8 + 0.4 * b.r) * mix(1.0, 0.45, smoothstep(0.44, 0.48, e)), smoothstep(23.0, 21.0, rd)); } // the old arena
   if (vW.y < 0.35) base *= mix(1.0, 0.62, 1.0 - smoothstep(0.0, 0.35, vW.y));
   oCol = vec4(tone(mix(base * (vS * shade(vW + vN * 0.05, 1.0) + vL.rgb), vH.rgb, vH.a)), 0.0); }`) };
-export const groundShadow = { attribs: ['aGrid'], vs: VERT(`layout(location = 0) in vec3 aGrid; uniform highp sampler2D uHeight; uniform vec3 uChunk; uniform mat4 uCast;
-void main() { vec2 p = uChunk.xy + aGrid.xz; gl_Position = uCast * vec4(p.x, texelFetch(uHeight, ivec2(clamp(p + 256.0, 0.0, 512.0)), 0).r - aGrid.y * uChunk.z, p.y, 1.0); }`), fs: personShadow.fs };
+export const groundShadow = { attribs: ['aGrid'], vs: VERT(`layout(location = 0) in vec3 aGrid; uniform highp sampler2D uHeight; uniform vec3 uChunk; uniform vec4 uField; uniform mat4 uCast;
+void main() { vec2 p = uChunk.xy + aGrid.xz; gl_Position = uCast * vec4(p.x, texelFetch(uHeight, ivec2(clamp(p - uField.xy, 0.0, uField.z)), 0).r - aGrid.y * uChunk.z, p.y, 1.0); }`), fs: personShadow.fs };
 /** Mountains behind the mountains. */
 export const range = { attribs: ['aPos', 'aNrm', 'aCol', 'aMat'], vs: VERT(`layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; layout(location = 2) in vec4 aCol; layout(location = 3) in vec4 aMat; uniform vec4 uAt; out vec3 vW, vN; out vec4 vC; out float vG;
 void main() { vW = aPos * uAt.w + uAt.xyz; vN = aNrm; vC = vec4(lin(aCol.rgb), aCol.a); vG = aMat.y; gl_Position = uVP * vec4(vW, 1.0); }`), fs: FRAG(`
