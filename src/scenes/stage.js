@@ -32,7 +32,7 @@ export class Stage {
     this.clock = 0;
     this.pending = { at, again };
     if (resume && saved().princess) { // the party may have changed since then, and she is not in her cell any more
-      const party = this.game.party, heroes = [...party.heroes], inside = STARTS[resume.at].zone === 'temple';
+      const party = this.game.party, heroes = [...party.heroes], inside = resume.quest.first && STARTS[resume.at].zone === 'temple';
       if (heroes.length < 2) heroes.push(partner(heroes[0]));
       resume = { ...resume, at: inside ? 'outside' : resume.at, quest: { ...resume.quest, players: party.players, heroes, saber: true } };
     }
@@ -78,6 +78,7 @@ export class Stage {
     } else if (this.zone === 'island') this.boat = this.add(boat(this.boatX));
     this.cam = clamp(p.x - 240, this.left, this.right - 640);
     if (at === 'cell') this.cam = 0;
+    if (!quest.first && this.people.some((h) => h.does.twice)) this.hint(tr('JUMP AGAIN IN THE AIR: A FLIP!'), 240);
     if (start.script && !(again && at === 'cell' && this.time > 600)) this.run(start.script);
     else if (at === 'cell') { this.gate = 999; this.right = this.full; this.music('cells'); for (const h of this.team) h.x = h.safe.x = 200; }
   }

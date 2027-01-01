@@ -2,8 +2,9 @@
 // other one after getting lost, and what a sabre does to whatever is in reach.
 import { sprite, exhaust } from './draw.js';
 import { SANTA } from '../art/santa.js';
+import { tr } from '../core/lang.js';
 import { FULL } from './player.js';
-import { bladeOf, next } from './heroes.js';
+import { HEROES, bladeOf, next } from './heroes.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -55,11 +56,12 @@ function leapIf(S, h, c, dir, moving) {
   const L = S.team.find((q) => q !== h), gap = S.pitAt(h.x + dir * 24) || S.pitAt(h.x + dir * 40), up = L.z > h.z + 34 && Math.abs(L.x - h.x) < 170;
   if (h.ground) {
     const edge = h.ground.w && (dir > 0 ? h.x > h.ground.x + h.ground.w - 18 : h.x < h.ground.x + 18);
-    if (moving && (gap && h.ground.floor || edge && gap || up)) c.press = c.jump = !h.jet || h.fuel > 80;
+    if (moving && (gap && h.ground.floor || edge && gap || up)) c.press = c.jump = !h.jet || h.fuel > 80 || !!h.does.twice;
     if (moving && gap && h.jet && h.fuel <= 80) c.x = 0;
   } else {
     const over = S.pitAt(h.x) || S.pitAt(h.x + dir * 30);
     c.jump = h.vz > 0 && h.rising || (h.jet && h.fuel > 0 && h.z < (up || over ? Math.max(L.z + 24, 44) : 0));
+    if (h.does.twice && (!h.spun || h.turbo) && h.vz < 0.8 && (over || (up && h.z < L.z + 12))) c.press = c.jump = true; // near the top: again!
     if (over && !c.x) c.x = dir * 0.7;
   }
   return c;
@@ -113,11 +115,13 @@ export function drawRide(g, S, h) {
 
 /** Whose colours a hero carries: somebody playing alone chooses for both. */
 export const seat = (S, h) => (S.quest.players > 1 && h.second ? 1 : 0);
+/** Does somebody of this kind wear a rocket here? The elf only where there is no ground at all. */
+const packs = (S, kind) => S.quest.jet && !(HEROES[kind].twice && S.zone !== 'flight');
 /** Dress a hero the way the story left them. */
 export function equip(S, h) {
   const { quest } = S;
-  h.jet = quest.jet;
-  h.fuel = h.jet ? 100 : 0;
+  h.jet = packs(S, h.kind);
+  h.fuel = quest.jet ? 100 : 0;
   h.saber = quest.saber ? bladeOf(h.kind, seat(S, h)) : null;
   h.hearts = FULL;
 }
@@ -131,12 +135,12 @@ export function trade(S, h) {
     if (!q || !look || q.kind === look) continue;
     q.kind = look;
     q.saber = quest.saber ? bladeOf(look, seat(S, q)) : null;
-    q.swing = q.guard = 0;
+    q.swing = q.guard = q.flip = 0; if (q.jet !== packs(S, look)) Object.assign(q, { jet: !q.jet, burn: 0, thrust: false, flying: false, spun: 0 });
     const f = flight?.fliers.find((o) => o.h === q), x = f ? f.x : q.x, y = f ? f.y : q.y - q.z - 34;
     if (f) S.puffAt(flight.fx, x, y, 8); else S.puff(x, y, 8);
     for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.28; (flight?.fx ?? S.fx).add({ kind: 'spark', x: x + Math.cos(a) * 16, y: y + Math.sin(a) * 22, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, r: 1.8, life: 30 }); }
   }
-  S.sound('pop'); S.sound('star');
+  S.sound('pop'); S.sound('star'); if (h.does.twice && !flight && !h.ai) S.hint(tr('JUMP AGAIN IN THE AIR: A FLIP!'), 200, true);
   quest.heroes = team.map((q) => q.kind);
   const { party } = S.game;
   if (party) party.heroes = quest.heroes.slice(0, party.heroes.length);

@@ -19,7 +19,7 @@ import { drawTrain, DRESSER } from '../town/cosy.js';
 import { fish, isRod, drift, drawShoal, drawDuck, drawFloat, drawReel, bang, dish, FISH } from '../town/fishing.js';
 import { TANK } from '../art/river.js';
 import { Farmer, FACE, ZOOMS } from '../town/farmer.js';
-import { FOLK, COLOUR, numberOf, nameOf as folkName, welcome, dyed, farms } from '../town/folk.js';
+import { FOLK, COLOUR, numberOf, nameOf as folkName, plain, welcome, dyed, farms } from '../town/folk.js';
 import { ITEMS, COLS, ROWS, FINDS, stow, room, count } from '../town/items.js';
 import { milking, standUp, watch, contents, links, drawPail, drawMilking, drawReady } from '../town/dairy.js';
 import { flutter, drawBird } from '../town/birds.js';
@@ -118,7 +118,7 @@ export class Town {
   }
   /** Who is who, for signs. */
   get looks() { return this.party?.heroes; }
-  regionOk(name) { return (['farm', 'beach', 'river', 'forest', 'town', 'shop', 'inn', 'stable', 'castle', 'cave'].includes(name) || /^home[0-5]$/.test(name)) && (!name.startsWith('home') || !!this.homes[name[4]]) && (name !== 'stable' || !!this.barn); }
+  regionOk(name) { return (['farm', 'beach', 'river', 'forest', 'town', 'shop', 'inn', 'stable', 'castle', 'cave'].includes(name) || /^home[0-7]$/.test(name)) && (!name.startsWith('home') || !!this.homes[name[4]]) && (name !== 'stable' || !!this.barn); }
   chest() { return [{ id: 'axe', n: 1 }, { id: 'pick', n: 1 }, { id: 'hoe', n: 1 }, { id: 'pail', n: 1 }, { id: 'seeds', n: 10 }, ...Array(COLS * ROWS - 5).fill(null)]; }
   /** One for everybody whose chest is older than the forest. */
   buckets() {
@@ -161,8 +161,8 @@ export class Town {
     if (p.place === 'beach' && !this.told.has('seafish') && p.bag.some((s) => s && isRod(s.id))) { this.told.add('seafish'); this.hint(p, 'YOU CAN FISH HERE TOO! OTHER FISH LIVE IN THE SEA.'); }
     this.save(); this.tune();
   }
-  /** Whoever nobody plays looks after the camp on the beach. */
-  crew() { const mine = this.team.map((p) => p.look), friends = HEROKINDS.filter((k) => !mine.includes(k) && (owned().includes(k) || this.people[numberOf(k)] || (this.team.length < 2 && k === partner(mine[0])))); return [...mine, ...friends]; }
+  /** Whoever nobody plays looks after the camp on the beach; only Plum would rather sit with the other elves. */
+  crew() { const mine = this.team.map((p) => p.look), friends = HEROKINDS.filter((k) => k !== 'elf' && !mine.includes(k) && (owned().includes(k) || this.people[numberOf(k)] || (this.team.length < 2 && k === partner(mine[0])))); return [...mine, ...friends]; }
   camp() {
     const R = this.regions.beach;
     if (!R) return;
@@ -257,7 +257,7 @@ export class Town {
     if (wild) { leapOn(this, R, p, wild); if (p.tame) return; } else if (act && !p.air) {
       const t = this.usable(p, R), d = !t && friendNear(this, p);
       if (t) this.interact(p, R, t); else if (d) { p.script = petting(this, p, d); p.act = null; } else p.hop(this, R);
-    } else if (!rode && input.hit('fly', seat)) p.hop(this, R);
+    } else if (!rode && (input.hit('fly', seat) || (act && p.air))) p.hop(this, R);
     if (p.busy && !p.going) { p.moving = false; return; }
     p.update(this, { ...input.stick(seat), up: input.down('act', seat) || input.down('fly', seat) || (!p.seat && input.touch.jump.size > 0) });
     if (p.going && this.team.length < 2) this.game.sound.hush();
@@ -285,7 +285,7 @@ export class Town {
     this.sound('confirm');
   }
   /** The next hero in line whom nobody is playing: friends made so far, and everybody who has lived here before. */
-  other(p) { for (let k = 1; k < FOLK.length; k++) { const i = (p.own + k) % FOLK.length; if ((i < 3 ? welcome(this, i) : this.people[i]) && !this.team.some((q) => q.own === i || q.going?.become === FOLK[i])) return FOLK[i]; } return null; }
+  other(p) { for (let k = 1; k < FOLK.length; k++) { const i = (p.own + k) % FOLK.length; if ((plain(i) ? welcome(this, i) : this.people[i]) && !this.team.some((q) => q.own === i || q.going?.become === FOLK[i])) return FOLK[i]; } return null; }
   /** Somebody else's turn. Everybody has a life of their own here, so the picture goes to wherever that hero is. */
   trade(p) {
     const look = this.other(p);

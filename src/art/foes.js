@@ -157,7 +157,7 @@ export const fishSet = () => ({
 });
 
 /** A Christmas elf: one of the friends locked up with Santa. */
-export function elfSet(color) {
+export function elfSet(color, skin = SKIN, hair = 0xc87030) {
   const E = (mode, a = 0) => {
     const { p, M, S } = studio(40, 52), run = mode === 'run', c = tone(color), b = run ? -Math.abs(Math.sin(a)) * 2 : mode === 'cheer' ? -Math.abs(Math.sin(a)) * 3 : 0, x = 20, y = 48;
     for (const ph of [Math.PI, 0]) { const s = run ? Math.sin(a + ph) * 5 : ph ? -2 : 2, l = run ? Math.max(0, Math.cos(a + ph)) * 3 : 0; S(M().capsule(x, y - 11 + b, 2, x + s, y - 3 - l, 1.8), tone(0xf0e8e0), { R: 2 }); S(M().ellipse(x + s + 1.5, y - 1.6 - l, 3.6, 2), tone(0x7c4828), { R: 2 }); }
@@ -165,12 +165,12 @@ export function elfSet(color) {
     S(M().capsule(x + 2, y - 20 + b, 1.9, x + (up ? 9 : 5 - w), y + (up ? -29 : -14) + b, 1.6), c, { bias: -0.15 });
     S(M().poly([[x - 4, y - 21 + b], [x + 4, y - 21 + b], [x + 6.6, y - 9 + b], [x - 6.6, y - 9 + b]]), c);
     p.rect(x - 5, y - 14 + b, 11, 2, 0x5c3420).rect(x, y - 14 + b, 2, 2, 0xffe070);
-    S(M().poly([[x - 5, y - 28 + b], [x - 13, y - 31 + b], [x - 5, y - 24 + b]]), SKIN, { R: 2, bias: 0.05 });
-    S(M().ellipse(x + 0.6, y - 27 + b, 6.8, 6.6), SKIN, { R: 6, bias: 0.1 });
-    S(M().ellipse(x - 4, y - 28 + b, 2.6, 4.4), tone(0xc87030), { R: 2 });
+    S(M().poly([[x - 5, y - 28 + b], [x - 13, y - 31 + b], [x - 5, y - 24 + b]]), skin, { R: 2, bias: 0.05 });
+    S(M().ellipse(x + 0.6, y - 27 + b, 6.8, 6.6), skin, { R: 6, bias: 0.1 });
+    S(M().ellipse(x - 4, y - 28 + b, 2.6, 4.4), tone(hair), { R: 2 });
     const e = y - 28 + b;
     if (up) p.rect(x + 1, e, 2, 1, INK).rect(x + 5, e, 2, 1, INK).rect(x + 2, e + 4, 4, 2, 0x8c2030); else p.rect(x + 1, e - 1, 2, 3, INK).rect(x + 5, e - 1, 2, 3, INK).rect(x + 3, e + 4, 3, 1, mode === 'sad' ? 0x9c5450 : 0x8c2030);
-    p.rect(x, e + 3, 2, 1, 0xf8909c).rect(x + 6, e + 3, 1, 1, 0xf8909c);
+    const c2 = skin === SKIN ? 0xf8909c : 0xf48c78; p.rect(x, e + 3, 2, 1, c2).rect(x + 6, e + 3, 1, 1, c2);
     S(M().poly([[x - 7, y - 31 + b], [x + 7, y - 32 + b], [x + 2, y - 40 + b], [x - 9, y - 45 + b], [x - 6, y - 38 + b]]), c, { R: 4 });
     S(M().stroke([[x - 7, y - 31 + b], [x + 7, y - 32 + b]], 1.7), FUR, { R: 2 });
     S(M().ellipse(x - 10, y - 45 + b, 2), BRASS, { R: 2 });

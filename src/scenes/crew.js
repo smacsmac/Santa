@@ -4,7 +4,7 @@ import { drawText } from '../core/font.js';
 import { tr } from '../core/lang.js';
 import { Particles, glow } from '../core/fx.js';
 import { sprite } from '../stage/draw.js';
-import { HEROES, bladeOf } from '../stage/heroes.js';
+import { HEROES, bladeOf, suit } from '../stage/heroes.js';
 import { drawSaber } from '../stage/saber.js';
 import { SANTA } from '../art/santa.js';
 import { WALKER } from '../art/walkers.js';
@@ -133,11 +133,11 @@ export class Crew {
     const { t } = this, { side } = art, X = job ? 134 : 20, Y = (job ? 100 : 92) + Math.round(Math.sin(t * 0.05)), at = ([u, v]) => [X + u - SIDE.cx, Y + v - SIDE.wl];
     g.save(); g.scale(2, 2);
     g.drawImage(side.back, X - SIDE.cx, Y - SIDE.wl);
-    if (look && !job) { const [x, y] = at(SIDE.helm), list = art[`${look}Jet`].idle; sprite(g, list[Math.floor(t / 9) % list.length], x, y, false, SANTA.cx, SANTA.foot); }
+    if (look && !job) { const [x, y] = at(SIDE.helm), list = suit(art, look).idle; sprite(g, list[Math.floor(t / 9) % list.length], x, y, false, SANTA.cx, SANTA.foot); }
     if (job) {
       const beat = t % 90, [x, y] = at(SIDE.guard), age = beat - 44, swing = look && age >= 0 && age < 16;
       if (look) {
-        const set = art[`${look}Jet`], name = swing ? 'cut' : HEROES[look].shield ? 'guard' : 'idle', n = swing ? (age < 3 ? 0 : age < 5 ? 1 : age < 8 ? 2 : 3) : Math.floor(t / 9), list = set[name], i = n % list.length, hand = set.hands[name]?.[i];
+        const set = suit(art, look), name = swing ? 'cut' : HEROES[look].shield ? 'guard' : 'idle', n = swing ? (age < 3 ? 0 : age < 5 ? 1 : age < 8 ? 2 : 3) : Math.floor(t / 9), list = set[name], i = n % list.length, hand = set.hands[name]?.[i];
         sprite(g, list[i], x, y, true, SANTA.cx, SANTA.foot);
         if (hand) drawSaber(g, { t, art }, { face: -1, blade: 1, swing: swing ? 16 - age : 0, stroke: 1, saber: bladeOf(look, player), x, y, z: 0 }, x - (hand[0] - SANTA.cx), y + hand[1] - SANTA.foot, hand[2], swing ? age : 0);
         const k = beat < 48 ? beat / 48 : 1 - (beat - 48) / 26; if (k > 0) g.drawImage(art.props.snowball, x - 20 - (1 - k) * 46 - 6, y - 40 - Math.sin(k * 3.14) * 16 - 6, 12, 12);

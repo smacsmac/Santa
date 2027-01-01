@@ -6,8 +6,10 @@ import { HEROES, base, owned } from '../stage/heroes.js';
 import { saved, keep } from '../core/save.js';
 
 /** A saved farm knows everybody by their number in this list. Old farms knew "player one" and "player two": those are the first two now. */
-export const FOLK = ['princess', 'santa', 'knight', 'princess2', 'santa2', 'knight2'];
+export const FOLK = ['princess', 'santa', 'knight', 'princess2', 'santa2', 'knight2', 'elf', 'elf2'];
 export const numberOf = (look) => FOLK.indexOf(look);
+/** In their usual clothes? */
+export const plain = (i) => HEROES[FOLK[i]].base === FOLK[i];
 /** May this one be chosen here? Friends made so far, and whoever has lived on this farm before. */
 export const welcome = (farm, i) => owned().includes(base(FOLK[i])) || !!farm?.people?.[i];
 export const nameOf = (i) => HEROES[FOLK[i]].name;
@@ -15,9 +17,10 @@ export const nameOf = (i) => HEROES[FOLK[i]].name;
 // --- Colours: every flag, ribbon, rug and saddle comes in red and is dyed for the others ------------------------
 export const DYE = [null,
   ramp([0x101c50, 0x24409c, 0x3c70d8, 0x6ca4f4, 0xacd4fc, 0xe8f8ff], 9), ramp([0x0c2c28, 0x14603c, 0x28984c, 0x58c868, 0xa4ec94, 0xe4fcd0], 9),
-  ramp([0x3c1048, 0x8c2878, 0xd850a8, 0xf488c8, 0xfcc0e4, 0xfff0fa], 9), ramp([0x4c2808, 0x946010, 0xd89c20, 0xf8c83c, 0xfce88c, 0xfffcdc], 9), ramp([0x24144c, 0x4c2c94, 0x7c4cd4, 0xa880f0, 0xd4b8fc, 0xf4ecff], 9)];
+  ramp([0x3c1048, 0x8c2878, 0xd850a8, 0xf488c8, 0xfcc0e4, 0xfff0fa], 9), ramp([0x4c2808, 0x946010, 0xd89c20, 0xf8c83c, 0xfce88c, 0xfffcdc], 9), ramp([0x24144c, 0x4c2c94, 0x7c4cd4, 0xa880f0, 0xd4b8fc, 0xf4ecff], 9),
+  ramp([0x0c2c38, 0x10585c, 0x1c9088, 0x54c8b0, 0xa4f0d0, 0xe4fff0], 9), ramp([0x4c1c0c, 0x944010, 0xdc701c, 0xfc9c48, 0xfcd0a0, 0xfff2e0], 9)];
 /** One colour for signs and maps. */
-export const COLOUR = ['#e04250', '#3c70d8', '#28984c', '#e868b8', '#e0a828', '#8c5ce0'];
+export const COLOUR = ['#e04250', '#3c70d8', '#28984c', '#e868b8', '#e0a828', '#8c5ce0', '#1c9c90', '#e87828'];
 const pots = new WeakMap();
 /** The same picture in the colours of somebody else. */
 export function dyed(img, i) {

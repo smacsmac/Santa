@@ -2,6 +2,8 @@
 // sabre, vines, crystals that open doors, and the cell at the far end.
 import { sprite, spot } from './draw.js';
 import { glow } from '../core/fx.js';
+import { drawText } from '../core/font.js';
+import { tr } from '../core/lang.js';
 import { hilt } from './saber.js';
 import { LANE } from './player.js';
 import { SANTA } from '../art/santa.js';
@@ -93,19 +95,29 @@ export const altar = (x, empty) => ({
   },
 });
 /** Behind these bars somebody is waiting. */
-export const cell = (x) => ({
-  kind: 'cell', x, y: 280, z: 0, key: 280, lift: 0, shut: true, pose: 'sit', face: -1, t: 0,
+/** thief: nobody had expected that one in there. */
+export const cell = (x, thief = false) => ({
+  kind: 'cell', x, y: 280, z: 0, key: 280, lift: 0, shut: true, pose: thief ? 'walk' : 'sit', face: -1, t: 0, thief,
   head() { return { x: this.x, y: this.pose === 'sit' ? 214 : 200 }; },
   update() { this.t++; },
   draw(g, S) {
-    const set = S.art.princess, list = set[this.pose] ?? set.idle;
-    if (this.shut !== 'empty') { spot(g, x, 284, 34, 0.4); sprite(g, list[Math.floor(this.t / 14) % list.length], x, 284, this.face < 0, SANTA.cx, SANTA.foot); }
+    const set = S.art[thief ? 'digger' : 'princess'], list = set[this.pose] ?? set.idle;
+    if (this.shut !== 'empty' && thief) { spot(g, x, 284, 30, 0.4); sprite(g, list[this.pose === 'walk' ? (this.t % 160 < 40 ? Math.floor(this.t / 6) % list.length : 0) : Math.floor(this.t / 10) % list.length], x, 287, this.face < 0); } else if (this.shut !== 'empty') { spot(g, x, 284, 34, 0.4); sprite(g, list[Math.floor(this.t / 14) % list.length], x, 284, this.face < 0, SANTA.cx, SANTA.foot); }
     if (this.lift < 166) { // the gate slides up into the arch
       const img = S.art.props.jail, cut = Math.max(0, Math.round(this.lift) - 4);
       g.drawImage(img, 0, cut, img.width, img.height - cut, x - 65, 292 - img.height - Math.round(this.lift) + cut, img.width, img.height - cut);
     }
     if (this.shut === true) { glow(g, x - 46, 240, 24, 0xffd060, 0.35 + 0.2 * Math.sin(S.t * 0.1)); sprite(g, S.art.props.lock, x - 46, 262); }
   },
+});
+/** An open door: whoever stands in front of it and pushes up goes in. */
+export const gateway = (x, go) => ({
+  kind: 'gateway', x, y: 264, z: 0, key: LANE + 40, near: 0,
+  update(S) {
+    const who = S.script ? null : S.people.find((h) => Math.abs(h.x - x) < 36 && h.ground && !h.stun); this.near = who ? Math.min(1, this.near + 0.08) : Math.max(0, this.near - 0.08);
+    if (who && (who.second ? S.ctl2 : S.ctl).y < -0.6) { this.gone = true; go(); }
+  },
+  draw(g, S) { if (this.near < 0.05 || S.script) return; const y = 232 - 60 * this.near + Math.round(Math.sin(S.t * 0.14) * 2); g.globalAlpha = this.near; drawText(g, tr('UP: GO IN'), x, y, { style: 'gold' }); g.fillStyle = '#ffd048'; for (let i = 0; i < 7; i++) g.fillRect(x - i, y - 14 + i, i * 2 + 1, 1); g.globalAlpha = 1; },
 });
 /** Daylight at the end. */
 export const wayOut = (x) => ({

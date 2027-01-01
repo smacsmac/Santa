@@ -3,6 +3,7 @@
 import { SIDE, DOME } from '../art/deck.js';
 import { SANTA } from '../art/santa.js';
 import { sprite } from '../stage/draw.js';
+import { suit } from '../stage/heroes.js';
 import { glow } from '../core/fx.js';
 import { BX, DEEP, clamp } from './view.js';
 
@@ -67,7 +68,7 @@ export class Raft {
     glow(g, tx - 14, ty, 30 + size * 10, 0xff8030, this.h < -20 ? 0.3 : 0.5);
     g.save(); g.translate(tx + 1, ty); g.rotate(Math.PI / 2); g.drawImage(fl.canvas, -fl.x, -fl.y); g.restore();
     g.drawImage(side.back, -SIDE.cx, -SIDE.wl);
-    const one = art[`${heroes[0]}Jet`], pose = hurt ? 'hurt' : this.cheer ? 'cheer' : this.h > 10 ? (this.vh > 0 ? 'rise' : 'fall') : this.dome > 0.5 ? 'crouch' : 'idle', list = one[pose], [hx, hy] = at(SIDE.helm);
+    const one = suit(art, heroes[0]), pose = hurt ? 'hurt' : this.cheer ? 'cheer' : this.h > 10 ? (this.vh > 0 ? 'rise' : 'fall') : this.dome > 0.5 ? 'crouch' : 'idle', list = one[pose], [hx, hy] = at(SIDE.helm);
     if (S.mate) { const set = art[S.mate], p = set[this.cheer || this.h > 30 ? 'cheer' : 'idle'], [mx, my] = at(SIDE.mate); sprite(g, p[Math.floor(t / 9 + 3) % p.length], mx, my, false, SANTA.cx, SANTA.foot); }
     S.guard.draw(g, S, ...at(SIDE.guard));
     sprite(g, list[Math.floor(t / (pose === 'idle' ? 9 : 7)) % (pose === 'crouch' ? 1 : list.length)], hx, hy, false, SANTA.cx, SANTA.foot);

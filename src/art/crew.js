@@ -6,6 +6,7 @@ import { pen, frame, star, rocket, CRIMSON, GOLD, HAIR, GOWN, ROSE, MINT } from 
 import { HEAD, cycle } from './santa.js';
 import { GOWNED } from './princess.js';
 import { GALLANT, TUNIC, BLOND, shield } from './knight.js';
+import { VETERAN, GRAPE, MOSS, HONEY, RAVEN, SILVER, RUNE } from './elf.js';
 import { DYES } from './outfits.js';
 import { LIFT, DEEP } from '../voyage/view.js';
 
@@ -95,21 +96,33 @@ function knightNape(q, X, Y, o) {
   S(M().stroke(path(P([[-2, -28], [-10, -28 - sw * 8], [-17, -18 - sw * 17], [-18, -5 - sw * 25]])), (t) => (7.4 - t * 5.4) * k), TUNIC, { R: 6, bias: -0.06 });
   S(M().stroke(path(P([[-22, -4], [-11, -1], [0, 0], [11, -1], [22, -4]])), 3.7 * k), TUNIC, { R: 6, bias: 0.16 });
 }
-const NAPES = { santa: santaNape, princess: princessNape, knight: knightNape };
+function elfNape(q, X, Y, o) {
+  const { M, S, shape, path, p, k } = q, at = frame(X, Y, k, o.tilt ?? 0), P = units(at), sw = o.hat ?? 0;
+  for (const s of [-1, 1]) { S(shape(P([[s * 16, 6], [s * 18, -2], [s * 27, -8 - sw * 2], [s * 36, -12 - sw * 4, 1], [s * 30, -3 - sw * 2], [s * 20, 7]])), HONEY, { R: 5, bias: 0.04 }); p.fill(M().ellipse(...at(s * 24, 2), 1.5 * k), GOLD[4]); }
+  S(shape(P([[-19, -4], [-22, 6], [-16, 13], [0, 17], [16, 13], [22, 6], [19, -4]])), RAVEN, { R: 9, bias: 0.03 });
+  const plait = path(P([[0, 9], [-2 - sw * 4, 16 - sw * 4], [-1 - sw * 10, 24 - sw * 13], [-4 - sw * 14, 31 - sw * 24]])), n = plait.length - 1;
+  for (let i = 0; i <= n; i += 4) S(M().ellipse(plait[i][0] + (i % 8 ? 1 : -1) * k, plait[i][1], (5.2 - i * 0.07) * k, (4.5 - i * 0.05) * k), i % 24 === 8 ? SILVER : RAVEN, { R: 5, bias: i % 8 ? 0.08 : 0 });
+  S(M().stroke(path([plait[n], [plait[n][0] + 1, plait[n][1] + 6 * k]]), (t) => (2 + t * 1.6) * k), CRIMSON, { R: 3 }); S(M().ellipse(...plait[n], 3.8 * k, 2.2 * k), CRIMSON, { R: 2, bias: 0.1 });
+  S(shape(P([[-21, -2], [-21, -13], [-12, -26], [0, -30], [12, -26], [21, -13], [21, -2]])), GRAPE, { R: 15 });
+  S(M().stroke(path(P([[3, -26], [14, -28 - sw * 8], [22, -20 - sw * 17], [24, -9 - sw * 25]])), (t) => (7.2 - t * 4.6) * k), GRAPE, { R: 7, bias: -0.06 }); S(M().ellipse(...at(24.4, -5 - sw * 26), 3.6 * k), GOLD, { R: 4 });
+  S(shape(P([[-13, -20, 1], [-5, -22, 1], [-4, -14, 1], [-12, -12, 1]]), 2), MOSS, { R: 4, w: 0 });
+  S(M().stroke(path(P([[-21, -2], [-11, 0.6], [0, 1.4], [11, 0.6], [21, -2]])), 3.6 * k), VETERAN.trim, { R: 6, bias: 0.06 });
+}
+const NAPES = { santa: santaNape, princess: princessNape, knight: knightNape, elf: elfNape };
 
 // --- Bodies ------------------------------------------------------------------------------------
 export const BACK = { w: 84, h: 84, cx: 42, foot: 78 };
 /** o: hands [[x, y], [x, y]] from the feet, tilt, hat, air (feet off the deck), breath. */
 function seen(kind, o) {
-  const q = pen(BACK.w, BACK.h), { p, M, S, shape, path } = q, X = BACK.cx, Y = BACK.foot - (o.air ? 5 : 0), lady = kind === 'princess', gallant = kind === 'knight', look = lady ? GOWNED : gallant ? GALLANT : { coat: CRIMSON, trim: FUR, boot: BLACK, glove: LEATHER };
+  const q = pen(BACK.w, BACK.h), { p, M, S, shape, path } = q, X = BACK.cx, Y = BACK.foot - (o.air ? 5 : 0), lady = kind === 'princess', gallant = kind === 'knight', elf = kind === 'elf', look = lady ? GOWNED : gallant ? GALLANT : elf ? VETERAN : { coat: CRIMSON, trim: FUR, boot: BLACK, glove: LEATHER };
   const b = o.breath ?? 0, lx = (o.tilt ?? 0) * 16, S2 = (i) => [X + (i ? 7.6 : -7.6) + lx * 0.7, Y - 19 - b];
   for (const s of [-1, 1]) { S(M().capsule(X + s * 4.6, Y - 9, 4.4, X + s * (o.air ? 6 : 5), Y - 3 + (o.air ? 3 : 0), 4), look.boot, { R: 4 }); S(M().stroke([[X + s * 5 - 4, Y - 6 + (o.air ? 3 : 0)], [X + s * 5 + 4, Y - 6 + (o.air ? 3 : 0)]], 1.7), look.trim, { R: 3 }); }
   const arm = (i) => {
     const [sx, sy] = S2(i), hx = X + o.hands[i][0] + lx * 0.4, hy = Y + o.hands[i][1], c = i ? 1 : -1, mx = (sx + hx) / 2 + c * 2.6, my = (sy + hy) / 2 + 2;
-    S(M().stroke(path([[sx, sy], [mx, my], [hx, hy]]), 4), look.coat, { R: 5, bias: i ? -0.06 : 0.03 });
+    S(M().stroke(path([[sx, sy], [mx, my], [hx, hy]]), 4), look.sleeve ?? look.coat, { R: 5, bias: i ? -0.06 : 0.03 });
     S(M().ellipse(hx + (hx - mx) * 0.25, hy + (hy - my) * 0.25, 3.6), look.glove, { R: 4, bias: 0.06 });
     const d = Math.hypot(hx - mx, hy - my) || 1, nx = -(hy - my) / d, ny = (hx - mx) / d;
-    S(M().stroke([[hx - nx * 2.6, hy - ny * 2.6], [hx + nx * 2.6, hy + ny * 2.6]], 1.9), look.trim, { R: 3 });
+    S(M().stroke([[hx - nx * 2.6, hy - ny * 2.6], [hx + nx * 2.6, hy + ny * 2.6]], 1.9), look.trim, { R: 3 }); if (elf) p.path([[mx - nx * 3, my - ny * 3], [mx + nx * 3, my + ny * 3]], RUNE);
   };
   const high = o.hands.map(([, y]) => y < -30);
   for (const i of [0, 1]) if (!high[i]) arm(i);
@@ -121,6 +134,9 @@ function seen(kind, o) {
     S(shape([[X - 6 + lx * 0.6, Y - 20, 1], [X + 6 + lx * 0.6, Y - 20, 1], [X + 9, Y - 12], [X + 12, Y - 4, 1], [X, Y - 2], [X - 12, Y - 4, 1], [X - 9, Y - 12]]), TUNIC, { R: 9 });
     S(M().stroke(path([[X - 12, Y - 4.4], [X, Y - 2.2], [X + 12, Y - 4.4]]), 1.7), GOLD, { R: 2 });
     shield({ ...q, k: 1 }, X + lx * 0.3, Y - 13 - b, 10, 10); // carried on the back while there is work to do
+  } else if (elf) {
+    S(shape([[X - 6 + lx * 0.6, Y - 20, 1], [X + 6 + lx * 0.6, Y - 20, 1], [X + 9, Y - 11], [X + 11, Y - 4, 1], [X + 5, Y - 6, 1], [X + 1, Y - 1, 1], [X - 5, Y - 6, 1], [X - 11, Y - 3, 1], [X - 9, Y - 11]]), MOSS, { R: 9 });
+    S(M().stroke(path([[X - 9.6, Y - 10], [X, Y - 8.6], [X + 9.6, Y - 10]]), 1.7), LEATHER, { R: 3 }); S(M().stroke([[X - 6, Y - 19], [X + 7, Y - 10]], 1.5), VETERAN.trim, { R: 2 });
   } else {
     S(M().capsule(X, Y - 9, 10, X + lx * 0.6, Y - 20 - b, 8), CRIMSON, { R: 10, bias: -0.02 });
     p.shade(M().stroke(path([[X - 12, Y - 11], [X, Y - 9.6], [X + 12, Y - 11]]), 1.7).and(M().capsule(X, Y - 9, 10, X, Y - 20, 8)), LEATHER, { R: 3 });
@@ -164,7 +180,7 @@ function launcher(i, kick) {
 export const MOUNT = { x: 55, y: 68 };
 /** The jetpack works as an outboard motor. */
 function outboard(kind) {
-  const q = pen(48, 66), look = { princess: GOWNED, knight: GALLANT }[kind] ?? { body: MINT, tip: CRIMSON };
+  const q = pen(48, 66), look = { princess: GOWNED, knight: GALLANT, elf: VETERAN }[kind] ?? { body: MINT, tip: CRIMSON };
   q.S(q.M().poly([[12, 20], [36, 20], [33, 34], [15, 34]]), STEEL, { R: 4, bias: -0.14 });
   rocket(q, [24, 58], [24, 5], 13, look);
   q.S(q.M().stroke([[10, 31], [24, 33.6], [38, 31]], 2.4), LEATHER, { R: 3 });

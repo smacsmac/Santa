@@ -6,10 +6,10 @@ import { saved, paint } from '../core/save.js';
 import { Particles, glow } from '../core/fx.js';
 import { PANEL } from '../art/roster.js';
 import { SABERS, rod } from '../stage/saber.js';
-import { KINDS, HEROES, dress } from '../stage/heroes.js';
+import { KINDS, HEROES, dress, owned } from '../stage/heroes.js';
 
-const X0 = 12, Y0 = 52, GEM = [49, 62, 78];
-const ABOUT = { santa: 'JETPACK - LIGHT SABRE', princess: 'JUMPS HIGHER', knight: 'SHIELD STOPS SNOWBALLS' }, FIRST = { princess: 'SAVE THE PRINCESS FIRST!', knight: 'SAVE THE KNIGHT AT SEA!' };
+const X0 = 12, Y0 = 52, GEM = [49, 62, 78, 46];
+const ABOUT = { santa: 'JETPACK - LIGHT SABRE', princess: 'JUMPS HIGHER', knight: 'SHIELD STOPS SNOWBALLS', elf: 'NO JETPACK - JUMPS TWICE' }, FIRST = { princess: 'SAVE THE PRINCESS FIRST!', knight: 'SAVE THE KNIGHT AT SEA!', elf: 'LOST, FAR AWAY IN A DREAM...' };
 const px = (i) => X0 + i * PANEL.w;
 /** Which panel is under a point? */
 const at = (x, y) => {
@@ -17,7 +17,7 @@ const at = (x, y) => {
   const i = Math.floor((x - X0 - 3 - PANEL.skew * (1 - (y - Y0) / PANEL.h)) / PANEL.w);
   return i >= 0 && i < 6 ? i : -1;
 };
-const open = (i) => i === 0 || !!saved()[KINDS[i]];
+const open = (i) => owned().includes(KINDS[i]);
 
 export class Select {
   constructor(game) {
@@ -82,7 +82,7 @@ export class Select {
     c.ready = 1;
     sound.duck(0.35, 1.6);
     sound.play('confirm');
-    sound.play(['laugh', 'star', 'swish'][c.at]);
+    sound.play(['laugh', 'star', 'swish', 'force'][c.at]);
   }
   draw(g) {
     const { t, cursors } = this, { panels, bars } = this.game.art, duo = this.players > 1;

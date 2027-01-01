@@ -166,6 +166,9 @@ export function buildLevelSamples() {
   // At sea: water along the hull, a lane change, the snow launcher, pirates and their ducks
   s.surf = { loop: [0, 1], data: seam(filter(make(1.15, (t) => white() * (0.7 + 0.3 * sin(2, t) * sin(3, t))), 'low', 1250, 0.7)) };
   s.swish = { data: normalise(filter(make(0.3, (t) => white() * Math.sin((Math.PI * t) / 0.3) ** 1.6), 'band', (t) => 2600 - 5200 * t, 0.9)) };
+  // A push without hands: the air rings, and then it gives way. And stone on stone
+  s.force = { data: normalise(filter(make(1, (t) => { const q = Math.min(1, t / 0.07), d = Math.exp(-Math.max(0, t - 0.07) * 5); return (Math.tanh(2 * wave(54 * t + 1.6 * Math.exp(-t * 9))) * 0.9 + 0.3 * sin(432, t + 0.0006 * sin(7, t)) + 0.22 * sin(649, t) + white() * 0.4 * Math.exp(-t * 12)) * q * d; }), 'low', (t) => 420 + 5200 * Math.exp(-(((t - 0.09) / 0.1) ** 2)), 1.1)) };
+  s.grind = { data: normalise(filter(make(0.7, (t) => white() * (0.4 + 0.6 * Math.abs(sin(11, t) * sin(7.3, t))) * fade(t, 0.7) * Math.sin(Math.PI * Math.min(1, t / 0.7)) ** 0.5 + 0.4 * sin(47, t) * Math.exp(-t * 3)), 'low', 640, 0.9)) };
   // Weather, and a boat that thinks it is a submarine
   s.thunder = { data: normalise(filter(make(2.2, (t) => white() * (Math.exp(-t * 2) * (0.55 + 0.45 * sin(3.1, t) * sin(5.3, t)) + 0.8 * Math.exp(-t * 24))), 'low', (t) => 160 + 900 * Math.exp(-t * 7))) };
   s.surge = { data: normalise(filter(make(0.9, (t) => white() * Math.sin((Math.PI * t) / 0.9) ** 1.5), 'low', (t) => 500 + 2400 * Math.sin((Math.PI * t) / 0.9), 0.8)) };

@@ -8,6 +8,7 @@ import { placeSteps } from './places.js';
 import { templeSteps } from './temple.js';
 import { princessFrames } from './princess.js';
 import { knightFrames, GALLANT } from './knight.js';
+import { elfFrames, elfFlights, HONEY } from './elf.js';
 import { DYES } from './outfits.js';
 import { crewSteps } from './crew.js';
 import { pirateSteps, shipSteps } from './pirates.js';
@@ -32,8 +33,9 @@ export const steps = [
   (a) => { [a.santaJet, a.santa2Jet] = santaFrames(true, DYES.santa); },
   (a) => { a.princess = princessFrames(false); [a.princessJet, a.princess2Jet] = princessFrames(true, DYES.princess); },
   (a) => { a.knight = heroFrames(GALLANT, false, ['idle', 'sit', 'cheer']); [a.knightJet, a.knight2Jet] = knightFrames(true, DYES.knight); },
+  (a) => { [a.elf, a.elf2] = elfFrames(DYES.elf); [a.elfJet, a.elf2Jet] = elfFlights(DYES.elf); },
   (a) => { for (const g of ['guard', 'spike', 'thrower', 'flyer', 'beach', 'digger']) a[g] = penguinSet(g); a.warden = penguinSet('warden', 2.7); },
-  (a) => { a.crab = crabSet(); a.fish = fishSet(); a.mouse = mouseSet(); a.elves = [0x38a058, 0xe05890, 0x4088d8, 0xe08830, 0x9058c8].map(elfSet); },
+  (a) => { a.crab = crabSet(); a.fish = fishSet(); a.mouse = mouseSet(); a.elves = [0x38a058, 0xe05890, 0x4088d8, 0xe08830, 0x9058c8].map((c, i) => (i === 4 ? elfSet(c, HONEY, 0x2c2a48) : elfSet(c))); },
   ...walkerSteps, ...townSteps, ...riverSteps, ...reindeerSteps, ...forestSteps, ...homeSteps, ...citySteps, ...courtSteps, ...caveSteps,
   scenery, ...placeSteps, ...templeSteps, crewSteps, pirateSteps, shipSteps, ...waterSteps, ...deckSteps, ...deepSteps,
   (a) => { a.samples = buildLevelSamples(); },

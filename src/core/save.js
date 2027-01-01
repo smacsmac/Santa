@@ -3,8 +3,8 @@
 // every farm in Christmas Town.
 import { note, oops } from './log.js';
 
-const KEY = 'santa.save', SABERS = [{ santa: 5, princess: 7 }, { santa: 3, princess: 6 }];
-const fresh = () => ({ princess: false, knight: false, done: false, sabers: SABERS.map((c) => ({ ...c })), resume: null, voyage: null, boat: false, hard: false, level: 0, farms: [], farm: 0 });
+const KEY = 'santa.save', SABERS = [{ santa: 5, princess: 7, elf: 4 }, { santa: 3, princess: 6, elf: 2 }];
+const fresh = () => ({ princess: false, knight: false, elf: false, done: false, sabers: SABERS.map((c) => ({ ...c })), resume: null, voyage: null, boat: false, hard: false, level: 0, farms: [], farm: 0 });
 let data = fresh(), mine; // mine: what this page has read or written last; undefined when it could not
 /** Yesterday's farms, and those of the day before, in case anything ever happens to them. */
 function spare(text) {
@@ -39,5 +39,5 @@ export function keepFarm(i, farm) { keep((d) => { const farms = [...d.farms]; if
 /** One farm becomes another: a new name, or somebody else in the igloo. */
 export function changeFarm(i, how) { keep((d) => ({ farms: d.farms.map((f, k) => (k === i ? how(f) : f)) })); }
 export function dropFarm(i) { const gone = data.farms[i]?.seed; note('a farm is thrown away', i + 1); keep((d) => ({ farms: d.farms.filter((f, k) => k !== i || f.seed !== gone), farm: 0 })); }
-/** The story begins again; the farms stay. */
-export function forget() { data = { ...fresh(), farms: data.farms }; keep({}); }
+/** The story begins again; the farms stay, and so does whoever came home from the dream. */
+export function forget() { data = { ...fresh(), farms: data.farms, elf: data.elf }; keep({}); }

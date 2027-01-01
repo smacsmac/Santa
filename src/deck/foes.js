@@ -164,9 +164,9 @@ export function prison(S) {
       this.wait = (S2.hard ? 30 : 56) + Math.random() * 24;
     },
     draw(g, S2) {
-      const { jail, lock, knight } = S2.art, x = Math.round(this.x + (this.shook ? Math.sin(this.shook * 1.4) * this.shook * 0.16 : 0)), y = Math.round(S2.y(this.h - this.sink)), dx = x - JAIL.cx, dy = y - JAIL.wl, open = this.out > 0;
+      const { jail, lock } = S2.art, x = Math.round(this.x + (this.shook ? Math.sin(this.shook * 1.4) * this.shook * 0.16 : 0)), y = Math.round(S2.y(this.h - this.sink)), dx = x - JAIL.cx, dy = y - JAIL.wl, open = this.out > 0;
       g.drawImage(jail[0], dx, dy);
-      if (this.knight) { const set = knight[this.glee || S2.script ? 'cheer' : 'idle']; sprite(g, set[Math.floor(this.age / 9) % set.length], dx + 62, dy + JAIL.floor, false, SANTA.cx, SANTA.foot); }
+      if (this.knight) { const set = S2.art[S2.third][this.glee || S2.script ? 'cheer' : 'idle']; sprite(g, set[Math.floor(this.age / 9) % set.length], dx + 62, dy + JAIL.floor, false, SANTA.cx, SANTA.foot); }
       g.drawImage(jail[open ? 2 : 1], dx, dy);
       if (!open) { const n = Math.min(3, Math.round(((this.full - this.hp) / this.full) * 3.4)); g.drawImage(lock[n], dx + JAIL.lock[0] - 26, dy + JAIL.lock[1] - 20); if (S2.t % 60 < 30) glow(g, dx + JAIL.lock[0] - 6, dy + JAIL.lock[1], 24, 0xffe080, 0.4); }
       if (this.flash > 0) { this.flash--; glow(g, dx + JAIL.lock[0], dy + JAIL.lock[1], 46, 0xffffff, 0.8); }

@@ -45,7 +45,7 @@ export function drawHero(look, pose, jet) {
   };
   const arm = (i) => {
     const { sx, sy, ex, ey, wx, wy, b } = limb(i), opt = i ? { bias: -0.18 } : { bias: 0.04 }, c = Math.cos(b), s = Math.sin(b);
-    S(M().capsule(sx, sy, 4.4, ex, ey, 4.2).capsule(ex, ey, 4.2, wx, wy, 3.8), look.coat, { R: 5, ...opt });
+    S(M().capsule(sx, sy, 4.4, ex, ey, 4.2).capsule(ex, ey, 4.2, wx, wy, 3.8), look.sleeve ?? look.coat, { R: 5, ...opt }); look.marks?.(q, [sx, sy], [ex, ey], [wx, wy], i > 0);
     S(M().ellipse(wx + 4 * s, wy + 4 * c, 3.6), look.glove, { R: 4, bias: i ? -0.1 : 0.1 });
     S(M().stroke([[wx - 2.6 * c, wy + 2.6 * s], [wx + 2.6 * c, wy - 2.6 * s]], 2), look.trim, { R: 3, ...opt });
     if (i && !o.guard) { const n = 1 / o.reach; look.shield?.(q, sx + (wx - sx) * n + 4 * s, sy + (wy - sy) * n + 4 * c, false); }
@@ -129,7 +129,7 @@ export function drawRoll(look, a, jet) {
   S(M().stroke(q.path([at(-13, 5), at(-7, 13), at(3, 14)]), 2.4), look.trim, { R: 3 });
   look.face({ ...q, k: 0.56, line: 1 }, ...at(2, -4), { tilt: a, face: 'blink', hat: -0.7 });
   S(M().capsule(...at(3, 14), 4, ...at(10, 12), 3.6), look.boot, { R: 4, bias: 0.08 });
-  S(M().capsule(...at(-6, 7), 3.8, ...at(4, 9), 3.4), look.coat, { R: 4, bias: 0.06 });
+  S(M().capsule(...at(-6, 7), 3.8, ...at(4, 9), 3.4), look.sleeve ?? look.coat, { R: 4, bias: 0.06 });
   S(M().ellipse(...at(8, 8), 3.4), look.glove, { R: 3, bias: 0.1 });
   return q.p;
 }

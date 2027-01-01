@@ -6,6 +6,7 @@ import { MEALS, ITEMS, stow, room } from './items.js';
 import { DRINKS } from './drinks.js';
 import { HOUSES } from '../art/city.js';
 import { tr } from '../core/lang.js';
+import { base } from '../stage/heroes.js';
 import { say, wait } from './talk.js';
 
 export const CITY = { fox: 'CLEMENTINE', albert: 'ALBERT', rose: 'GRANDMA ROSE', amelie: 'AMELIE', leo: 'LEO', owl: 'PROFESSOR HOOT', pierrot: 'PIERROT', praline: 'PRALINE', guard: 'NUTCRACKER', choir: 'THE CHOIR' };
@@ -72,7 +73,7 @@ export const CITY_TALKS = {
     const R = S.region(p), { x, y } = p, k = yield* say(S, p, null, 'THE THRONE. IT LOOKS VERY COMFORTABLE...', ['SIT DOWN', 'BETTER NOT']); if (k !== 0) return;
     const X = 14 * T, Y = 6 * T; for (let i = 1; i <= 16; i++) { const e = i / 16; p.x = x + (X - x) * e; p.y = y + (Y - y) * e; p.z = 17 * e + Math.sin(e * Math.PI) * 12; yield; }
     p.dir = 'd'; p.throned = true; S.sting('found'); yield* wait(26); confetti(S, R, X, Y); applaud(S, R); yield* wait(50);
-    yield* say(S, p, 'albert', { santa: 'LONG LIVE SANTA!', princess: 'LONG LIVE THE PRINCESS!' }[p.look] ?? 'LONG LIVE ROBIN!'); yield* say(S, p, p.look, some(['FROM UP HERE, I CAN SEE EVERYBODY!', 'I ORDER... HOT CHOCOLATE FOR EVERYONE!', 'IT IS SOFT! CAN I STAY HERE FOREVER?']));
+    yield* say(S, p, 'albert', { santa: 'LONG LIVE SANTA!', princess: 'LONG LIVE THE PRINCESS!', elf: 'LONG LIVE PLUM!' }[base(p.look)] ?? 'LONG LIVE ROBIN!'); yield* say(S, p, p.look, some(['FROM UP HERE, I CAN SEE EVERYBODY!', 'I ORDER... HOT CHOCOLATE FOR EVERYONE!', 'IT IS SOFT! CAN I STAY HERE FOREVER?']));
     for (let i = 1; i <= 14; i++) { const e = i / 14; p.y = Y + 17 * e; p.z = 17 * (1 - e) + Math.sin(e * Math.PI) * 9; yield; } p.z = 0; p.throned = false;
   },
   *fireplace(S, p) { p.hearts = 5; S.sound('heal'); yield* say(S, p, p.look, 'AAAH, NICE AND WARM! ALL MY HEARTS ARE BACK.'); },

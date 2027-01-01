@@ -6,6 +6,7 @@ import { CRIMSON, PEACH, GOLD, ROSE, pen, star } from './chibi.js';
 import { stand, FACE } from './walkers.js';
 import { T, BARK, LEAF, WOOD, ICE, ROCK, BERRY, pick, icon, still } from './town.js';
 import { YELLOW, BRICK } from './river.js';
+import { HONEY, RAVEN } from './elf.js';
 
 const DARK = 0x1c1020, WALL = [0x140c28, 0x20163c, 0x302252, 0x443268, 0x5a4480, 0x745c9c, 0x9078b4], FLOOR = [0x4c3c64, 0x5c4a76, 0x6c5886, 0x7c6896, 0x8c78a6, 0xa08cb8, 0xb4a2c8], OCHRE = 0xd88440, CHALK = 0xf0dcc4, BLOOD = 0xb44830;
 const BLUE = ramp([0x142458, 0x2c4c9c, 0x4c7cd0, 0x80acf0, 0xc0dcff], 8), AMBER = ramp([0x6c2c10, 0xb85c18, 0xf09030, 0xffc060, 0xffe8a8], 8), GRAPE = ramp([0x2c1450, 0x54308c, 0x8454c0, 0xb48ce4, 0xe4d0fc], 8), ASH = ramp([0x2c2440, 0x4c4064, 0x786c90, 0xa89cbc, 0xd8d0e4], 8), GEM = ramp([0x3c2c90, 0x6858d0, 0xa094f4, 0xd8d4ff, 0xffffff], 7);
@@ -108,19 +109,21 @@ const things = {
 // --- The five of them ---------------------------------------------------------------------------------------------------------
 /** Colour of the clothes and of the hair, and which side of the fire: d: behind it, r: looking right, l: looking left. */
 export const ELVES = { basil: { side: 'r', stick: true }, rosie: { side: 'r' }, plum: { side: 'd' }, berry: { side: 'd', stick: true }, ginger: { side: 'l', stick: true } };
-const LOOKS = { basil: [LEAF, BRICK], rosie: [ROSE, YELLOW], plum: [GRAPE, ramp([0x2c1814, 0x5c3424, 0x8c5838, 0xb88458], 7)], berry: [BLUE, YELLOW], ginger: [AMBER, BRICK] };
+const LOOKS = { basil: [LEAF, BRICK], rosie: [ROSE, YELLOW], plum: [GRAPE, RAVEN], berry: [BLUE, YELLOW], ginger: [AMBER, BRICK] };
+/** Everybody has a colour of their own. */
+const skinOf = (who) => (who === 'plum' ? HONEY : PEACH), blush = (who) => (who === 'plum' ? 0xf48c78 : 0xf88c94);
 const see = (d, spots, face) => { for (const [x, y] of spots) { if (face === 'blink') d.dot(x, y + 1, 4, 1, DARK); else if (face === 'joy') { d.dot(x, y - 0.5, 3, 1, DARK); d.dot(x - 1.5, y + 0.6, 1, 1, DARK); d.dot(x + 1.5, y + 0.6, 1, 1, DARK); } else { d.dot(x, y, 3, 5, DARK); d.dot(x - 0.6, y - 1, 1, 2, 0xffffff); } } };
 /** On a log by the fire. */
 function sitter(who, { face = 'open' } = {}) {
-  const [col, hair] = LOOKS[who], { side, stick } = ELVES[who], joy = face === 'joy', say = face === 'talk' || joy, log = (a, b) => { d.limb([a, -4], [b, -4], 4.2, BARK); d.blob(b + 1, -4, 2.4, 4.2, WOOD); d.dot(b + 1, -4, 2, 3, 0x8c5c38); };
+  const [col, hair] = LOOKS[who], SKIN = skinOf(who), { side, stick } = ELVES[who], joy = face === 'joy', say = face === 'talk' || joy, log = (a, b) => { d.limb([a, -4], [b, -4], 4.2, BARK); d.blob(b + 1, -4, 2.4, 4.2, WOOD); d.dot(b + 1, -4, 2, 3, 0x8c5c38); };
   const d = stand(66, 58, 26, 53);
   if (side === 'd') {
     const y = -27; log(-12, 11);
     d.form([[-5, -20], [5, -20], [7.4, -9], [0, -7], [-7.4, -9]], col, { R: 6 }); for (const s of [-1, 1]) { d.limb([s * 3.4, -8], [s * 4.6, -3.4], 2.5, col); d.blob(s * 5, -1.4, 3.4, 2.3, BARK); } d.dot(0, -12.4, 12, 2, 0x3c2018); d.dot(0, -12.4, 3, 3, 0xffd040);
-    for (const s of [-1, 1]) { if (joy) { d.limb([s * 5, -18], [s * 11.4, -28], 2.1, col); d.blob(s * 12, -29.6, 2.2, 2.2, PEACH); } else if (stick && s > 0) { d.limb([5, -17], [10, -12], 2.1, col); d.blob(10.6, -11, 2.1, 2.1, PEACH); } else { d.limb([s * 5, -17], [s * 7.6, -11], 2.1, col); d.blob(s * 6.6, -9.4, 2.1, 2.1, PEACH); } }
+    for (const s of [-1, 1]) { if (joy) { d.limb([s * 5, -18], [s * 11.4, -28], 2.1, col); d.blob(s * 12, -29.6, 2.2, 2.2, SKIN); } else if (stick && s > 0) { d.limb([5, -17], [10, -12], 2.1, col); d.blob(10.6, -11, 2.1, 2.1, SKIN); } else { d.limb([s * 5, -17], [s * 7.6, -11], 2.1, col); d.blob(s * 6.6, -9.4, 2.1, 2.1, SKIN); } }
     if (stick && !joy) { d.limb([10, -11], [21, -3], 0.8, BARK); d.form([[19, -6], [24, -6], [24, -1], [19, -1]], FUR, { R: 2 }); d.dot(22, -2, 4, 1, 0xd09458); }
-    for (const s of [-1, 1]) d.form([[s * 7, y - 2], [s * 14, y - 5, 1], [s * 8, y + 3]], PEACH, { R: 2 });
-    d.blob(0, y, 8.8, 7.8, PEACH, { R: 7, bias: 0.12 }); see(d, [[-3.6, y + 1], [3.6, y + 1]], face); for (const s of [-1, 1]) d.dot(s * 6, y + 4, 2, 1, 0xf88c94); if (say) { d.dot(0, y + 5, 4, 3, DARK); d.dot(0, y + 6, 2, 1, 0xf47c80); } else d.dot(0, y + 5, 3, 1, 0xb04050);
+    for (const s of [-1, 1]) d.form([[s * 7, y - 2], [s * 14, y - 5, 1], [s * 8, y + 3]], SKIN, { R: 2 });
+    d.blob(0, y, 8.8, 7.8, SKIN, { R: 7, bias: 0.12 }); see(d, [[-3.6, y + 1], [3.6, y + 1]], face); for (const s of [-1, 1]) d.dot(s * 6, y + 4, 2, 1, blush(who)); if (say) { d.dot(0, y + 5, 4, 3, DARK); d.dot(0, y + 6, 2, 1, 0xf47c80); } else d.dot(0, y + 5, 3, 1, 0xb04050);
     d.form([[-8.6, y + 2, 1], [-9, y - 4], [0, y - 7], [9, y - 4], [8.6, y + 2, 1], [5, y - 3], [0, y - 2], [-5, y - 3]], hair, { R: 3 });
     d.form([[-9, y - 4], [-6, y - 11], [2, y - 17], [9, y - 14], [6, y - 11], [9, y - 4]], col, { R: 6 }); d.band([[-9, y - 4], [0, y - 5.6], [9, y - 4]], 1.8, FUR); d.blob(10, y - 13, 2.2, 2.2, GOLD);
     return d.p;
@@ -128,22 +131,22 @@ function sitter(who, { face = 'open' } = {}) {
   // From the side, always drawn looking right
   const y = -27; log(-12, 4);
   d.limb([-1, -9], [7, -9.6], 2.5, col, { bias: -0.14 }); d.limb([7, -9.6], [8, -4], 2.2, col, { bias: -0.14 }); d.blob(10.4, -2, 3.4, 2.2, BARK);
-  if (joy) { d.limb([-3, -18], [-9, -27], 2, col, { bias: -0.14 }); d.blob(-9.6, -28.6, 2, 2, PEACH); }
+  if (joy) { d.limb([-3, -18], [-9, -27], 2, col, { bias: -0.14 }); d.blob(-9.6, -28.6, 2, 2, SKIN); }
   d.form([[-6, -20], [3, -20], [5.4, -9], [-1, -7], [-7.4, -9]], col, { R: 6 }); d.limb([-2, -8], [6, -8], 2.7, col); d.limb([6, -8], [6.4, -3.4], 2.3, col); d.blob(8.6, -1.4, 3.5, 2.3, BARK); d.dot(-1, -12.4, 11, 2, 0x3c2018); d.dot(2.6, -12.4, 3, 3, 0xffd040);
-  if (joy) { d.limb([1, -17], [9, -27], 2.1, col); d.blob(9.8, -28.6, 2.2, 2.2, PEACH); } else { if (stick) { d.limb([9, -14], [27, -20], 0.8, BARK); d.form([[26, -24], [31, -23], [30, -18], [25, -19]], FUR, { R: 2 }); d.dot(29, -19, 4, 1, 0xd09458); } d.limb([0, -17], [8.4, -14], 2.1, col); d.blob(9.6, -13.8, 2.2, 2.2, PEACH); }
-  d.form([[-4, y - 2], [-11, y - 6, 1], [-5, y + 3]], PEACH, { R: 2 });
-  d.blob(1, y, 8.8, 7.8, PEACH, { R: 7, bias: 0.12 }); see(d, [[1.4, y + 1], [7, y + 1]], face); d.dot(-1, y + 4, 2, 1, 0xf88c94); d.dot(9, y + 4, 1, 1, 0xf88c94); if (say) { d.dot(4.6, y + 5, 3, 3, DARK); d.dot(4.6, y + 6, 1, 1, 0xf47c80); } else d.dot(4.6, y + 5, 3, 1, 0xb04050);
+  if (joy) { d.limb([1, -17], [9, -27], 2.1, col); d.blob(9.8, -28.6, 2.2, 2.2, SKIN); } else { if (stick) { d.limb([9, -14], [27, -20], 0.8, BARK); d.form([[26, -24], [31, -23], [30, -18], [25, -19]], FUR, { R: 2 }); d.dot(29, -19, 4, 1, 0xd09458); } d.limb([0, -17], [8.4, -14], 2.1, col); d.blob(9.6, -13.8, 2.2, 2.2, SKIN); }
+  d.form([[-4, y - 2], [-11, y - 6, 1], [-5, y + 3]], SKIN, { R: 2 });
+  d.blob(1, y, 8.8, 7.8, SKIN, { R: 7, bias: 0.12 }); see(d, [[1.4, y + 1], [7, y + 1]], face); d.dot(-1, y + 4, 2, 1, blush(who)); d.dot(9, y + 4, 1, 1, blush(who)); if (say) { d.dot(4.6, y + 5, 3, 3, DARK); d.dot(4.6, y + 6, 1, 1, 0xf47c80); } else d.dot(4.6, y + 5, 3, 1, 0xb04050);
   d.form([[-7.6, y + 3, 1], [-8, y - 4], [0, y - 7], [9.6, y - 4], [9, y - 1, 1], [5, y - 3], [-1, y - 2], [-3.6, y + 2]], hair, { R: 3 });
   d.form([[-8, y - 4], [-8, y - 11], [-14, y - 13], [-9, y - 17], [0, y - 16], [7, y - 10], [9.8, y - 4]], col, { R: 6 }); d.band([[-8, y - 4], [1, y - 5.8], [9.8, y - 4]], 1.8, FUR); d.blob(-14.6, y - 11.4, 2.2, 2.2, GOLD);
   return d.p;
 }
 /** Close up, for the box they talk in. */
 function portrait(who, face) {
-  const [col, hair] = LOOKS[who], q = pen(FACE, FACE, { k: 1.06 }), k = q.k, X = 29, Y = 32, at = (l) => l.map(([x, y, z]) => (z ? [X + x * k, Y + y * k, 1] : [X + x * k, Y + y * k])), B = (x, y, rx, ry, c, o = {}) => q.S(q.M().ellipse(X + x * k, Y + y * k, rx * k, ry * k), c, { R: Math.min(rx, ry), ...o }), dark = (x, y, rx, ry, c = DARK) => q.p.fill(q.M().ellipse(X + x * k, Y + y * k, rx * k, ry * k), c), F = (pts, c, o) => q.S(q.shape(at(pts)), c, { R: 5, ...o }), L = (pts, r, c) => q.S(q.M().stroke(q.path(at(pts)), r * k), c, { R: r }), line = (pts, c) => q.p.path(at(pts).map((v) => v.map(Math.round)), c);
-  F([[-13, 20], [0, 17], [13, 20], [17, 30, 1], [-17, 30, 1]], col); for (const s of [-1, 1]) F([[s * 15, 0], [s * 27, -7, 1], [s * 17, 11]], PEACH, { R: 3 });
+  const [col, hair] = LOOKS[who], SKIN = skinOf(who), q = pen(FACE, FACE, { k: 1.06 }), k = q.k, X = 29, Y = 32, at = (l) => l.map(([x, y, z]) => (z ? [X + x * k, Y + y * k, 1] : [X + x * k, Y + y * k])), B = (x, y, rx, ry, c, o = {}) => q.S(q.M().ellipse(X + x * k, Y + y * k, rx * k, ry * k), c, { R: Math.min(rx, ry), ...o }), dark = (x, y, rx, ry, c = DARK) => q.p.fill(q.M().ellipse(X + x * k, Y + y * k, rx * k, ry * k), c), F = (pts, c, o) => q.S(q.shape(at(pts)), c, { R: 5, ...o }), L = (pts, r, c) => q.S(q.M().stroke(q.path(at(pts)), r * k), c, { R: r }), line = (pts, c) => q.p.path(at(pts).map((v) => v.map(Math.round)), c);
+  F([[-13, 20], [0, 17], [13, 20], [17, 30, 1], [-17, 30, 1]], col); for (const s of [-1, 1]) F([[s * 15, 0], [s * 27, -7, 1], [s * 17, 11]], SKIN, { R: 3 });
   if (who === 'rosie') for (const s of [-1, 1]) { L([[s * 17, 6], [s * 21, 14], [s * 18, 23]], 4.4, hair); B(s * 19.6, 12, 3, 2.4, CRIMSON); }
-  B(0, 5, 18, 15.6, PEACH, { R: 14, bias: 0.12 });
-  for (const s of [-1, 1]) { if (face === 'blink') dark(s * 7.4, 6, 3.4, 1); else { dark(s * 7.4, 5, 3.4, 4.8); dark(s * 7.4, 7.6, 2.3, 1.6, { basil: 0x3c8c50, rosie: 0xa04888, plum: 0x7c50c0, berry: 0x3c78d0, ginger: 0xa86024 }[who]); dark(s * 7.4 - 1.1, 3, 1.5, 1.7, 0xffffff); dark(s * 7.4 + 1.2, 7.4, 0.9, 0.9, 0xe8f0ff); } dark(s * 12.4, 12, 3, 2, 0xffa8a8); }
+  B(0, 5, 18, 15.6, SKIN, { R: 14, bias: 0.12 });
+  for (const s of [-1, 1]) { if (face === 'blink') dark(s * 7.4, 6, 3.4, 1); else { dark(s * 7.4, 5, 3.4, 4.8); dark(s * 7.4, 7.6, 2.3, 1.6, { basil: 0x3c8c50, rosie: 0xa04888, plum: 0x7c4820, berry: 0x3c78d0, ginger: 0xa86024 }[who]); dark(s * 7.4 - 1.1, 3, 1.5, 1.7, 0xffffff); dark(s * 7.4 + 1.2, 7.4, 0.9, 0.9, 0xe8f0ff); } dark(s * 12.4, 12, 3, 2, who === 'plum' ? 0xffa890 : 0xffa8a8); }
   if (who === 'ginger' || who === 'basil') for (const [x, y] of [[-10, 9], [-7, 10.4], [7, 10.4], [10, 9]]) dark(x, y, 0.8, 0.8, 0xd08060);
   if (face === 'talk') { dark(0, 15, 3.6, 3); dark(0, 16.2, 2.2, 1.4, 0xf47c80); } else line([[-3.6, 14], [0, 15.6], [3.6, 14]], DARK);
   F([[-18, 9, 1], [-19, -5], [0, -12], [19, -5], [18, 9, 1], [13, -2], [6, 1, 1], [1, -4], [-6, 1, 1], [-13, -2]], hair, { R: 6 });

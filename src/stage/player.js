@@ -17,6 +17,7 @@ const GRAVITY = 0.36;
 const BURN = 1.1, FILL = 1.7, SETTLE = 10, BREATH = 1.2, PAUSE = 7, TIRE = 1;
 const KICK = 1, KICK_COST = 3; // an engine that has had its rest starts with a jolt
 const ROLL = 27, REST = 15; // ticks rolling, then ticks before the next one
+const FLIP = 24; // ticks once round in mid-air
 const SWING = 17; // ticks one stroke of the sabre takes
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const GROUND = { floor: true, z: 0 };
@@ -27,7 +28,7 @@ export class Player {
       kind, x, y: LANE, z: 0, vx: 0, vz: 0, face: 1, ground: GROUND, hearts: FULL, ache: 0, ctl: {},
       jet: false, fuel: 0, cap: 100, idle: 99, burn: 0, spark: 0, breathing: false, turbo: 0, still: 0, thrust: false, flying: false, rising: false,
       saber: null, swing: 0, stroke: 0, lit: 0, blade: 0, guard: 0, block: 0,
-      inv: 0, stun: 0, hold: 0, mute: 0, muted: 0, squat: 0, soft: 0, buffer: 0, coyote: 0, step: 0, roll: 0, way: 1, rest: 0, want: 0, leap: 0, pose: null, t: 0,
+      inv: 0, stun: 0, hold: 0, mute: 0, muted: 0, squat: 0, soft: 0, buffer: 0, coyote: 0, step: 0, roll: 0, way: 1, rest: 0, want: 0, leap: 0, spun: 0, flip: 0, pose: null, t: 0,
     });
   }
   /** How high they reach: rolling, they fit under things. */
@@ -56,6 +57,7 @@ export class Player {
     if (c.slash && this.saber === null) c = { ...c, roll: true }; // nothing to swing yet
     this.want = c.roll ? 9 : Math.max(0, this.want - 1);
     this.buffer = c.press ? 9 : Math.max(0, this.buffer - 1);
+    if (this.flip > 0) this.flip--;
     if (!c.jump) this.flying = false; else if (c.press && !this.ground && !this.coyote) this.flying = true;
 
     // The shield comes up while they hold down, and everything else has to wait
@@ -106,7 +108,7 @@ export class Player {
         if (this.jet && ++this.still > SETTLE) { this.cap = 100; this.fuel = Math.min(100, this.fuel + FILL); }
       }
     }
-    if (!this.ground) this.still = 0;
+    if (!this.ground) this.still = 0; else this.spun = 0;
     this.coyote = this.ground ? 7 : Math.max(0, this.coyote - 1);
 
     // Knees bend for a moment, then up they go
@@ -123,6 +125,7 @@ export class Player {
     const z0 = this.z;
     if (this.rising && !c.jump && this.vz > 2.8 && !this.leap) this.vz = 2.8; // short tap, short hop
     if (this.vz <= 0) this.rising = false;
+    if (this.does.twice && !this.jet && this.buffer === 9 && !this.coyote && !this.leap && !this.stun && (this.turbo || !this.spun)) this.again(S);
     if (this.jet && c.jump && this.vz < 1.6) this.flying = true;
     if (this.jet && c.jump && this.flying) {
       if (this.fuel > 0) {
@@ -164,6 +167,15 @@ export class Player {
     }
     if (this.z < S.depth) S.fell(this);
   }
+  /** Another jump where there is nothing to jump from. Once; or, full of cocoa, as often as they like. */
+  again(S) {
+    this.spun++; this.buffer = 0;
+    Object.assign(this, { vz: this.does.twice, rising: true, flip: FLIP, roll: 0 });
+    S.sound('jump'); S.sound('swish');
+    const x = this.x, y = this.y - this.z - 4;
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; S.fx.add({ kind: 'spark', x: x + Math.cos(a) * 12, y: y + Math.sin(a) * 4, vx: Math.cos(a) * 2.4, vy: Math.sin(a) * 0.7 + 0.5, r: 1.6, life: 22 }); }
+    S.dust(x, y + 2, 4);
+  }
   /** Does the shield take it? Only from the front, and not in the middle of something else. */
   blocks(S, x) {
     if (!this.does.shield || this.roll || this.swing || this.stun > 0 || this.globe || Math.sign(x - this.x) === -this.face) return false;
@@ -172,7 +184,7 @@ export class Player {
     for (let i = 0; i < 5; i++) S.twinkle(this.x + this.face * 24, this.y - this.z - 34 + (Math.random() - 0.5) * 24);
     return true;
   }
-  bounce(v) { this.vz = v; this.ground = null; this.rising = true; this.squat = 0; this.coyote = 0; this.leap = 0; }
+  bounce(v) { this.vz = v; this.ground = null; this.rising = true; this.squat = 0; this.coyote = 0; this.leap = 0; this.spun = 0; }
   /** Kick off something big: a somersault that lands well clear of it. */
   vault(dir, far = 4, up = 7.6) {
     this.bounce(up);
@@ -182,7 +194,7 @@ export class Player {
     const v = Math.abs(this.vx);
     let name = 'idle', f = this.t / 9;
     if (this.stun > 0) name = 'hurt';
-    else if (this.guard || this.block > 4) { name = 'guard'; f = this.t / 20; } else if (this.leap > 0 && !this.ground && this.vz > -5.4) { name = 'roll'; f = 800 - this.t * 0.36; } else if (this.swing) { name = this.stroke % 2 ? 'cut' : 'lift'; f = Math.min(3, (SWING - this.swing) / 3.4); } else if (this.roll) { name = 'roll'; f = ((ROLL - this.roll) * 8 * 1.5) / ROLL; } else if (this.squat) { name = 'crouch'; f = this.squat > 2 ? 0 : 1; } else if (!this.ground) {
+    else if (this.guard || this.block > 4) { name = 'guard'; f = this.t / 20; } else if (this.leap > 0 && !this.ground && this.vz > -5.4) { name = 'roll'; f = 800 - this.t * 0.36; } else if (this.flip && !this.ground && !this.swing) { name = 'roll'; f = ((FLIP - this.flip) * 8) / FLIP; } else if (this.swing) { name = this.stroke % 2 ? 'cut' : 'lift'; f = Math.min(3, (SWING - this.swing) / 3.4); } else if (this.roll) { name = 'roll'; f = ((ROLL - this.roll) * 8 * 1.5) / ROLL; } else if (this.squat) { name = 'crouch'; f = this.squat > 2 ? 0 : 1; } else if (!this.ground) {
       if (this.thrust || (this.burn > 0.3 && this.vz > -2)) { name = v > 2.1 && Math.sign(this.vx) === this.face ? 'dash' : 'jet'; f = this.t / 4; } else if (this.vz > 1.2) { name = 'rise'; f = this.vz > 4 ? 0 : 1; } else if (this.vz > -1.8) name = 'apex'; else { name = 'fall'; f = this.vz > -4.6 ? 0 : 1; }
     } else if (this.soft) { name = 'crouch'; f = this.soft > 4 ? 1 : 0; } else if (v > 1.9) { name = 'run'; this.step += v / 6.4; f = this.step; } else if (v > 0.25) { name = 'walk'; this.step += v / 4.6; f = this.step; }
     if (this.roll === 1 && !this.stun) f = this.t / 3;
@@ -198,7 +210,7 @@ export class Player {
     if (!this.hidden) this.paint(g, S);
   }
   paint(g, S) {
-    const below = S.support(this.x, 999, -999, this.z), Y = this.y - this.z;
+    const below = S.support(this.x, 999, -999, this.z), Y = this.y - this.z - (this.flip && this.anim?.[0] === 'roll' ? 14 * Math.sin((this.flip / FLIP) * Math.PI) ** 0.5 : 0);
     if (below && !this.noShadow) spot(g, this.x, this.y - below.z, 34, 0.42 - Math.min(0.26, (this.z - below.z) / 500));
     if (!this.second) S.flame.draw(g);
     const { img, hand, set, name, i } = this.frame(S);

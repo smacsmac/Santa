@@ -18,6 +18,7 @@ import { drawBubble, surprise } from './drinks.js';
 import { feeds, toss } from './cave.js';
 import { shove } from './toolbox.js';
 
+const SPIN = 20; // ticks one somersault takes
 const WALK = 1.7, FLY = 2.9, HOVER = 27, SOAR = 34, TANK = 150, SWING = 22, STRIKE = 10;
 export const FACE = { d: [0, 1], u: [0, -1], l: [-1, 0], r: [1, 0] };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (t) => t * t * (3 - 2 * t);
@@ -43,7 +44,7 @@ export class Farmer {
   constructor(seat, look, from = {}) {
     Object.assign(this, { seat, look, place: 'beach', x: 0, y: 0, dir: 'd', hearts: 5, sel: 0, row: 0, quest: 0, zoom: 0, theme: 0, folk: false, bag: Array(COLS * ROWS).fill(null), fx: {} }, from);
     this.fx = { ...from.fx }; // meals that still work: what they do, and for how many ticks
-    Object.assign(this, { seat, look, own: numberOf(look), zoomed: 0, step: 0, moving: false, z: 0, vz: 0, air: false, fuel: TANK, burn: 0, act: null, inv: 0, slip: [0, 0], fade: 0, going: null, script: null, box: null, ui: null, plot: null, asleep: false, cam: null, hints: [], tick: 0, way: null, veer: 0, cheer: 0, show: 0, hidden: false, got: [], rescue: null, shove: null, last: null, line: null, ride: null, tame: null, milk: null, hopped: 0, trail: [], lit: 0, girth: 1 });
+    Object.assign(this, { seat, look, own: numberOf(look), zoomed: 0, step: 0, moving: false, z: 0, vz: 0, air: false, fuel: TANK, burn: 0, act: null, inv: 0, slip: [0, 0], fade: 0, going: null, script: null, box: null, ui: null, plot: null, asleep: false, cam: null, hints: [], tick: 0, way: null, veer: 0, cheer: 0, show: 0, hidden: false, got: [], rescue: null, shove: null, last: null, line: null, ride: null, tame: null, milk: null, spun: 0, flip: 0, hopped: 0, trail: [], lit: 0, girth: 1 });
   }
   pack() { const { place, x, y, dir, hearts, sel, row, quest, bag, look, fx, zoom, theme, folk } = this; return { place, x: Math.round(x), y: Math.round(y), dir, hearts, sel, row, quest, bag, look, fx: { ...fx }, zoom, theme, folk }; }
   get held() { return this.bag[this.row * COLS + this.sel]; }
@@ -56,7 +57,7 @@ export class Farmer {
     const R = S.region(this);
     this.tick++;
     this.lit = clamp(this.lit + (this.held?.id === 'saber' && !this.line && !this.asleep ? 0.09 : -0.14), 0, 1); // the blade slides out, and in again
-    for (const k of ['inv', 'cheer', 'show', 'hopped', 'zoomed']) if (this[k] > 0) this[k]--;
+    for (const k of ['flip', 'inv', 'cheer', 'show', 'hopped', 'zoomed']) if (this[k] > 0) this[k]--;
     for (const k in this.fx) if (--this.fx[k] <= 0) { delete this.fx[k]; S.sound('squeak'); }
     if (this.going) { this.travel(S); return; }
     if (this.asleep || this.hidden) return;
@@ -147,13 +148,19 @@ export class Farmer {
   }
 
   // --- The jetpack ----------------------------------------------------------------------------------------------
-  hop(S, R) { if (this.air || this.act) return; this.air = true; this.vz = this.ride ? 2.8 : 2.3; this.since = 0; S.sound('jump'); if (this.ride) S.sound('bells'); R.bits.push(...S.puff(this.x, this.y, 5, '#f4f8ff')); }
+  hop(S, R) {
+    if (this.act) return; const legs = HEROES[this.look].twice && !this.ride;
+    if (this.air) { // no rocket, but another jump where there is nothing to jump from
+      if (!legs || (this.spun && !this.fx.jet) || this.since < 5) return; this.spun = 1; this.flip = SPIN; this.vz = 2.5; S.sound('jump'); S.sound('swish'); for (let i = 0; i < 8; i++) { const a = i * 0.785; R.bits.push({ x: this.x + Math.cos(a) * 8, y: this.y + Math.sin(a) * 4, z: this.z + 2, vx: Math.cos(a) * 1.1, vy: Math.sin(a) * 0.6, vz: -0.2, t: 0, life: 18, c: i % 2 ? '#ffffff' : '#b4f0ff', r: 2 }); } return;
+    }
+    this.spun = 0; this.air = true; this.vz = this.ride ? 2.8 : legs ? 2.6 : 2.3; this.since = 0; S.sound('jump'); if (this.ride) S.sound('bells'); R.bits.push(...S.puff(this.x, this.y, 5, '#f4f8ff'));
+  }
   fly(S, R, c) {
     this.since++;
-    const { ride } = this, low = R.inside ? 0 : this.fuel, over = this.z < 9 && this.vz <= 0 && !this.landing(R);
+    const { ride } = this, low = R.inside || (HEROES[this.look].twice && !ride) ? 0 : this.fuel, over = this.z < 9 && this.vz <= 0 && !this.landing(R);
     this.burn = 0;
     if (c.up && low > 0 && this.since > 7) { this.vz += clamp(((ride ? SOAR : HOVER) - this.z) * 0.12, -0.6, 1.1) * 0.3; this.vz *= 0.86; if (!this.fx.jet) this.fuel -= ride ? 0.6 : 1; this.burn = 2; } else this.vz = Math.max(-2.4, this.vz - 0.17);
-    if (over) { this.rescue ??= R.refuge(this.x, this.y); this.vz = 0.5; this.burn = 1; } else if (this.landing(R)) this.rescue = null;
+    if (over) { this.rescue ??= R.refuge(this.x, this.y); this.vz = 0.5; this.burn = HEROES[this.look].twice ? 0 : 1; if (HEROES[this.look].twice && !this.flip) this.flip = SPIN; } else if (this.landing(R)) this.rescue = null;
     if (ride) { this.burn = 0; if (ride.trail) stream(R, this); else if (this.tick % 4 === 0) R.bits.push({ x: this.x - this.slip[0] * 5 + (Math.random() - 0.5) * 12, y: this.y + 2, z: this.z + 8, vx: 0, vy: 0, vz: 0.4, t: 0, life: 30, c: ['#ffe070', '#ffffff', '#ffb0d0'][this.tick % 3], r: 2 }); } // stardust instead of flames
     if (this.burn && this.since === 8) S.sound('puff');
     this.z += this.vz;
@@ -198,7 +205,7 @@ export class Farmer {
     const m = MEALS[id === 'mystery' ? surprise() : id], { fx } = this;
     this.hearts = Math.min(5, this.hearts + m.hearts); fx[m.fx] = Math.max(fx[m.fx] ?? 0, m.hours * HOUR); if (m.fx === 'jet') this.fuel = TANK;
     if (m.fx === 'tiny') delete fx.giant; if (m.fx === 'giant') delete fx.tiny; // one size at a time
-    if (!this.ride) this.cheer = 50; S.sound('heal'); if (m.fx !== 'swift') S.sound('star'); if (m.fx === 'tiny') S.sound('squeak'); if (m.fx === 'giant') S.sound('slam'); S.hint(this, m.says);
+    if (!this.ride) this.cheer = 50; S.sound('heal'); if (m.fx !== 'swift') S.sound('star'); if (m.fx === 'tiny') S.sound('squeak'); if (m.fx === 'giant') S.sound('slam'); S.hint(this, m.fx === 'jet' && HEROES[this.look].twice ? 'YOUR LEGS NEVER GET TIRED! FLIP AS OFTEN AS YOU LIKE.' : m.says);
   }
   /** The blue button is still down: is there anything left to do with what this player holds? */
   again(R) {
@@ -267,7 +274,7 @@ export class Farmer {
     if (this.fx.sly) g.globalAlpha = 0.6;
     if (!away) flame();
     if (tool && (a?.id ? this.dir === 'u' : away)) tool();
-    sprite(g, img, x, y - (this.cheer ? Math.abs(Math.sin(this.cheer * 0.2)) * 5 : 0), flip && !this.cheer, WALKER.cx, WALKER.foot);
+    if (this.flip && this.air) { g.save(); g.translate(Math.round(x), Math.round(y - 19)); g.rotate((1 - this.flip / SPIN) * 6.283 * (flip ? -1 : 1)); g.scale(flip ? -1 : 1, 1); g.drawImage(img, -WALKER.cx, 19 - WALKER.foot); g.restore(); } else sprite(g, img, x, y - (this.cheer ? Math.abs(Math.sin(this.cheer * 0.2)) * 5 : 0), flip && !this.cheer, WALKER.cx, WALKER.foot);
     if (away) flame();
     if (tool && (a?.id ? this.dir !== 'u' : !away)) tool();
     g.globalAlpha = 1;

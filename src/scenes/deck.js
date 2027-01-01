@@ -5,7 +5,7 @@ import { Voyage } from './voyage.js';
 import { drawText } from '../core/font.js';
 import { Particles, glow } from '../core/fx.js';
 import { tr } from '../core/lang.js';
-import { keep, saved } from '../core/save.js';
+import { keep } from '../core/save.js';
 import { bubble, bigText, sprite } from '../stage/draw.js';
 import { drawMessages, drawPause } from '../stage/hud.js';
 import { drawTally } from '../voyage/hud.js';
@@ -49,7 +49,7 @@ export class Deck extends Voyage {
       art: this.game.levelArt.art, ready: true, t: 0, section: at, far: 0, items: [], foes: [], balls: [], bits: [], bubbles: [], pops: [], hints: [], falling: [], fx: new Particles(),
       script: null, bubble: null, card: null, shout: null, boss: null, bossOn: false, lost: 0, flash: 0, dark: 0, next: false, held: {}, idle: 0, quiet: 0, heave: 0, cam: 0, tilt: 0, whip: 0, look: 0, aurora: at === 3 ? 0.8 : 0, drift: false, wish: false, leaper: null, over: false, thumb: null, pitched: 0, spiked: false,
     });
-    this.aboard = at > 1 || saved().knight; // the third sailor, once there is one
+    this.aboard = at > 1; // the third sailor sits in a cage until somebody opens it, on every journey
     this.guard = new Guard();
     this.boat = new Raft(this);
     this.solo = this.players < 2;
@@ -66,7 +66,9 @@ export class Deck extends Voyage {
   chapter(n) { this.section = n; this.from = this.far; const { list, end } = lay(n, this.hard, this.far); this.items2 = list; this.end = end; this.over = false; }
   get cruise() { return (this.hard ? 3.9 : 3.2) * (1 + this.section * 0.03); }
   /** The third sailor stays in the picture as whoever nobody is playing. */
-  get mate() { if (!this.aboard) return null; const used = this.heroes.map(base); return KINDS.find((k) => !used.includes(k)) ?? null; }
+  get mate() { return this.aboard ? this.third : null; }
+  /** The knight, or somebody else when he is at the helm himself. */
+  get third() { const used = this.heroes.map(base); return ['knight', ...KINDS].find((k) => !used.includes(k)); }
   /** How much of this stretch is behind us, 0 to 1. */
   get progress() { return this.section === 1 ? (this.cage ? 0.5 + 0.5 * (1 - this.cage.hp / this.cage.full) : 0.5 * clamp((this.far - this.from) / 3000, 0, 1)) : clamp((this.far - this.from) / (this.end - this.from), 0, 1); }
   get cage() { return this.foes.find((f) => f.kind === 'prison'); }
@@ -241,7 +243,7 @@ export class Deck extends Voyage {
     for (const i of this.items) if (back(i.name)) i.draw(g, this);
     for (const f of late) if (f.air) f.draw(g, this);
     boat.draw(g, this);
-    if (this.leaper) { const { x, h, a } = this.leaper, set = art.knightJet.roll; sprite(g, set[Math.floor(a / 3) % set.length], x, this.y(h), false, SANTA.cx, SANTA.foot); }
+    if (this.leaper) { const { x, h, a } = this.leaper, set = art[`${this.third}Jet`].roll; sprite(g, set[Math.floor(a / 3) % set.length], x, this.y(h), false, SANTA.cx, SANTA.foot); }
     for (const i of this.items) if (!back(i.name)) i.draw(g, this);
     for (const f of this.foes) if (f.kind === 'duck') f.draw(g, this);
     this.drawBits(g);

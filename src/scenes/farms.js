@@ -13,7 +13,8 @@ import { naming, drawNaming } from '../town/panel.js';
 import { NAME_DONE } from '../town/talk.js';
 
 const CARD = { w: 146, h: 158, y: 46, gap: 10 }, SHOT = { w: 138, h: 98 }, LONGEST = 12;
-const BOX = { w: 200, h: 118, x: 10, y: 44, dx: 210, dy: 126 };
+const BOX = { w: 148, h: 118, x: 10, y: 44, dx: 157, dy: 126 }, ROW = [0, 1, 2, 6, 3, 4, 5, 7]; // the same hero twice, one above the other
+const boxX = (i) => BOX.x + (ROW.indexOf(i) % 4) * BOX.dx, boxY = (i) => BOX.y + Math.floor(ROW.indexOf(i) / 4) * BOX.dy;
 const IDEAS = { en: ['SNOWFLAKE', 'STARLIGHT', 'CANDY HILL', 'FROSTY FARM', 'PINE HOLLOW', 'GINGERBREAD', 'MERRY FIELDS'], fr: ['FLOCON', 'LES SAPINS', 'BELLE ÉTOILE', 'PETIT NOËL', 'GRAND NORD', 'DOUCE NEIGE', 'BOULE DE GUI'] };
 const inside = (p, x, y, w, h) => p.x >= x && p.x < x + w && p.y >= y && p.y < y + h;
 const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
@@ -99,11 +100,12 @@ export class Farms {
   }
   // --- Who is playing? ---------------------------------------------------------------------------------------------------
   /** Where is the pointer? */
-  boxAt(p) { return FOLK.findIndex((_, i) => inside(p, BOX.x + (i % 3) * BOX.dx, BOX.y + Math.floor(i / 3) * BOX.dy, BOX.w, BOX.h)); }
+  boxAt(p) { return FOLK.findIndex((_, i) => inside(p, boxX(i), boxY(i), BOX.w, BOX.h)); }
   move(c, m) {
-    const was = c.at;
-    if (m.dx) c.at = Math.floor(c.at / 3) * 3 + ((c.at % 3) + m.dx + 3) % 3;
-    if (m.dy) c.at = (c.at + 3) % 6;
+    const was = c.at; let k = ROW.indexOf(was);
+    if (m.dx) k = Math.floor(k / 4) * 4 + ((k % 4) + m.dx + 4) % 4;
+    if (m.dy) k = (k + 4) % 8;
+    c.at = ROW[k];
     if (c.at !== was) { c.deny = 0; this.sound('move'); }
   }
   no(c, why) { note('farms:', FOLK[c.at], why); c.deny = 60; c.why = why; this.sound('deny'); }
@@ -195,7 +197,7 @@ export class Farms {
     const { t, cursors, art, farm } = this, swap = this.step === 'swap', duo = !swap && this.players > 1;
     drawText(g, tr(swap ? 'WHO SWAPS WITH WHOM?' : duo ? 'WHO IS PLAYING?' : 'WHO ARE YOU TODAY?'), 320, 12, { size: 2, style: 'fire' });
     FOLK.forEach((look, i) => {
-      const x = BOX.x + (i % 3) * BOX.dx, y = BOX.y + Math.floor(i / 3) * BOX.dy, open = welcome(farm, i), here = cursors.filter((c) => c.at === i), life = farm?.people?.[i], home = farm?.homes?.[i], pack = farm?.herd?.filter((d) => d.owner === i) ?? [], deer = pack.find((d) => d.main) ?? pack[0];
+      const x = boxX(i), y = boxY(i), open = welcome(farm, i), here = cursors.filter((c) => c.at === i), life = farm?.people?.[i], home = farm?.homes?.[i], pack = farm?.herd?.filter((d) => d.owner === i) ?? [], deer = pack.find((d) => d.main) ?? pack[0];
       const jolt = here.some((c) => c.deny > 46) ? Math.round(Math.sin(t * 1.9) * 3) : 0, X = x + jolt;
       g.fillStyle = '#08041a'; g.fillRect(X - 4, y - 4, BOX.w + 8, BOX.h + 8);
       // Red and gold for the first cursor, blue for the second; both of them when they meet
@@ -208,17 +210,17 @@ export class Farms {
       g.save(); g.beginPath(); g.rect(X, y + 16, BOX.w, BOX.h - 16); g.clip();
       const pose = art.walk[look].d, act = here.some((c) => c.ready) ? pose.cheer ?? pose.stand : here.length ? pose[['a', 'stand', 'b', 'stand'][Math.floor(t / 9) % 4]] : pose.stand;
       if (!open) g.filter = 'brightness(0)'; if (!open) g.globalAlpha = 0.5;
-      g.drawImage(act, X + 42 - WALKER.cx * 2, y + 110 - WALKER.foot * 2, act.width * 2, act.height * 2);
+      g.drawImage(act, X + 34 - WALKER.cx * 2, y + 110 - WALKER.foot * 2, act.width * 2, act.height * 2);
       g.filter = 'none'; g.globalAlpha = 1;
-      if (!open) { g.drawImage(this.game.art.panels.lock, X + 124, y + 52); g.restore(); return; }
-      if (home) { const f = i === 1 ? art.town.flag[1].img : dyed(art.town.flag[0].img, i), q = home.big ? art.town.igloo2 : art.town.igloo, k = home.big ? 0.66 : 0.8; g.drawImage(q.img, X + 120 - q.x * k, y + 104 - q.y * k, q.img.width * k, q.img.height * k); g.drawImage(f, X + 121 - art.town.flag[0].x * 0.8, y + 104 - (home.big ? 87 : 57) * k - art.town.flag[0].y * 0.8, f.width * 0.8, f.height * 0.8); }
-      if (deer) { const d = suit({ art }, deer).d.stand; g.drawImage(d, X + 170 - DEER.cx, y + 108 - DEER.foot); }
+      if (!open) { g.drawImage(this.game.art.panels.lock, X + 92, y + 52); g.restore(); return; }
+      if (home) { const f = i === 1 ? art.town.flag[1].img : dyed(art.town.flag[0].img, i), q = home.big ? art.town.igloo2 : art.town.igloo, k = home.big ? 0.56 : 0.68; g.drawImage(q.img, X + 94 - q.x * k, y + 104 - q.y * k, q.img.width * k, q.img.height * k); g.drawImage(f, X + 95 - art.town.flag[0].x * 0.8, y + 104 - (home.big ? 87 : 57) * k - art.town.flag[0].y * 0.8, f.width * 0.8, f.height * 0.8); }
+      if (deer) { const d = suit({ art }, deer).d.stand; g.drawImage(d, X + 124 - DEER.cx, y + 108 - DEER.foot); }
       g.restore();
       if (deer) drawText(g, deerName(deer).slice(0, 10), X + BOX.w - 5, y + 21, { align: 'right', style: 'gold' }); // its name
-      if (!home && !deer && !here.some((c) => c.ready || c.deny)) drawText(g, tr(life ? 'LIVES IN A TENT' : farm ? 'NEW HERE!' : 'READY TO GO!'), X + 138, y + 62, { style: life ? 'steel' : 'gold' });
+      if (!home && !deer && !here.some((c) => c.ready || c.deny)) drawText(g, tr(life ? 'LIVES IN A TENT' : farm ? 'NEW HERE!' : 'READY TO GO!'), X + BOX.w - 5, y + 20, { align: 'right', style: life ? 'steel' : 'gold' });
     });
     cursors.forEach((c, i) => {
-      const x = BOX.x + (c.at % 3) * BOX.dx, y = BOX.y + Math.floor(c.at / 3) * BOX.dy;
+      const x = boxX(c.at), y = boxY(c.at);
       if (duo) { const X = i ? x + BOX.w - 30 : x + 2; g.fillStyle = i ? '#58b8ff' : '#ffc020'; g.fillRect(X, y + BOX.h - 16, 28, 14); drawText(g, `${i + 1}P`, X + 14, y + BOX.h - 13, { style: 'ink' }); }
       if (c.ready || c.deny) { const s = tr(c.deny ? c.why : 'READY!'), W = s.length * 8 + 12; g.fillStyle = 'rgba(8,4,26,0.85)'; g.fillRect(x + BOX.w / 2 - W / 2, y + 54, W, 17); drawText(g, s, x + BOX.w / 2, y + 59, { style: c.deny ? 'red' : 'gold' }); }
     });

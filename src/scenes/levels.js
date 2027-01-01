@@ -10,7 +10,7 @@ import { Gunner } from '../voyage/gunner.js';
 import { Sea } from '../voyage/sea.js';
 import { View } from '../voyage/view.js';
 import { stamp } from '../voyage/stamp.js';
-import { partner } from '../stage/heroes.js';
+import { partner, suit } from '../stage/heroes.js';
 import { FIRST } from './deck.js';
 import { WALKER } from '../art/walkers.js';
 
@@ -93,7 +93,7 @@ export class Levels {
       const names = ['cells', 'hall', 'gears', 'frozen'], w = 480, cam = (t * 0.7) % (w * names.length);
       for (let k = 0; k <= names.length; k++) { const X = k * w - cam; if (X > -w && X < CARD.w) g.drawImage(art.rooms[names[k % names.length]], Math.round(x + X), y - 172); }
       glow(g, x + 130, y + 120, 90, 0xffb050, 0.25);
-      party.heroes.forEach((kind, k) => { const set = art[`${kind}Jet`]; sprite(g, set.run[Math.floor(t / 6 + k * 3) % set.run.length], x + 150 - k * 54, y + 138, false, SANTA.cx, SANTA.foot); });
+      party.heroes.forEach((kind, k) => { const set = suit(art, kind); sprite(g, set.run[Math.floor(t / 6 + k * 3) % set.run.length], x + 150 - k * 54, y + 138, false, SANTA.cx, SANTA.foot); });
     } else if (i === 2) this.town(g, art, x, y, party); else { // the boat, weaving down its three lanes
       const T = (this.trip ??= this.cast(art, party)), q = this.glass.getContext('2d'), { boat } = T;
       T.t++; T.far += 7;

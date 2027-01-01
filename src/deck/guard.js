@@ -4,7 +4,7 @@
 // stops a sea urchin: those have to be jumped, by the guard or by the whole boat.
 import { SANTA } from '../art/santa.js';
 import { SIDE } from '../art/deck.js';
-import { HEROES, bladeOf } from '../stage/heroes.js';
+import { HEROES, bladeOf, suit } from '../stage/heroes.js';
 import { drawSaber, tint } from '../stage/saber.js';
 import { sprite } from '../stage/draw.js';
 import { glow } from '../core/fx.js';
@@ -85,7 +85,7 @@ export class Guard {
     return false;
   }
   draw(g, S, x, y) {
-    const look = S.heroes[1], set = S.art[`${look}Jet`], { boat, t } = S, knight = HEROES[look].shield, age = SWING - this.swing;
+    const look = S.heroes[1], set = suit(S.art, look), { boat, t } = S, knight = HEROES[look].shield, age = SWING - this.swing;
     let name = knight ? 'guard' : 'idle', i = Math.floor(t / 9);
     if (boat.sore > 6) name = 'hurt'; else if (this.swing) { name = this.stroke % 2 ? 'cut' : 'lift'; i = age < 3 ? 0 : age < 5 ? 1 : age < 8 ? 2 : 3; } else if (this.up) name = this.vu > 0 ? 'rise' : 'fall'; else if (this.puffed) { name = 'crouch'; i = 0; } else if (boat.cheer) name = 'cheer';
     y -= Math.round(this.up);

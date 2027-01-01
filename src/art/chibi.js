@@ -173,7 +173,7 @@ export function riding(q, X, Y, look, o = {}) {
   S(M().capsule(...at(-8, 48 + kick), 4 * k, ...at(-4.6, 48.6 + kick), 3.6 * k), boot, { R: 5, bias: 0.06 });
   S(M().stroke(P([[-12.6, 45.4 + kick], [-4.6, 44 + kick]]), 2 * k), trim, { R: 3 });
   head(q, X, Y, o);
-  S(M().capsule(...at(-15, 23), 5.4 * k, ...at(-7, 25.6), 4.6 * k), coat, { R: 6, bias: 0.04 });
+  S(M().capsule(...at(-15, 23), 5.4 * k, ...at(-7, 25.6), 4.6 * k), look.sleeve ?? coat, { R: 6, bias: 0.04 });
   S(M().ellipse(...at(1.6, 24), 4 * k, 3.6 * k), glove, { R: 4, bias: 0.06 });
   S(M().stroke(P([[-4.6, 21], [-3.6, 28]]), 2.7 * k), trim, { R: 3 });
 }

@@ -3,6 +3,7 @@ import { pen, santaHead, princessHead, riding, flame, star, RIDE_JET } from './c
 import { SUIT } from './santa.js';
 import { GOWNED } from './princess.js';
 import { GALLANT, knightHead, shield } from './knight.js';
+import { leaping } from './elf.js';
 
 export const PORTRAIT_W = 132, PORTRAIT_H = 210;
 const K = 2.1;
@@ -18,3 +19,5 @@ function portrait(look, head, X, Y, sack, extra) {
 export const santaPortrait = () => portrait(SUIT, santaHead, 62, 84, true);
 export const princessPortrait = () => portrait(GOWNED, princessHead, 61, 92, false);
 export const knightPortrait = () => portrait(GALLANT, knightHead, 63, 92, false, (q) => { shield(q, 34, 158, 22, 23); });
+/** She has never needed a rocket. */
+export const elfPortrait = () => { const q = pen(PORTRAIT_W, PORTRAIT_H, { k: K }); for (const [x, y, r] of [[112, 22, 7], [16, 184, 6], [100, 196, 5]]) star(q, x, y, r); leaping(q, 65, 84); return q.p; };

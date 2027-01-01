@@ -4,7 +4,7 @@
 // the hard way has many more of them (see `crowd`).
 import { candy, cocoa, crate, platform, star, cage, button, parasol, faller, press, grate, bar, decor } from './things.js';
 import { guard, spiky, lounger, digger, slider, thrower, pitcher, flyer, crab, fish, idol, warden } from './foes.js';
-import { facade, altar, vines, crystal, slabDoor, cell, wayOut, torch, spikes } from './relics.js';
+import { facade, gateway, altar, vines, crystal, slabDoor, cell, wayOut, torch, spikes } from './relics.js';
 import { sprite } from './draw.js';
 import { glow } from '../core/fx.js';
 import { tr } from '../core/lang.js';
@@ -117,7 +117,7 @@ function fortress(S) {
 function crowd(S, things, left, list) { if (S.quest.hard) for (const [i, [who, dx, range, ...more]] of Object.entries(list)) things.push(who(left(+i) + dx, range, ...more)); }
 
 function island(S) {
-  const rooms = [], pits = [], things = [], put = (...t) => things.push(...t.flat()), inside = S.quest.first && !S.quest.saber; // still to be explored
+  const rooms = [], pits = [], things = [], put = (...t) => things.push(...t.flat()), inside = S.quest.first && !S.quest.saber, again = !S.quest.first && !S.quest.been; // still to be explored, or open for another visit
   for (let i = 0; i < 13; i++) rooms.push({ name: i % 2 ? 'beach2' : 'beach', x: ISLAND + i * ROOM, w: ROOM, theme: 'beach' });
   let o = 0;
   const at = (i) => { o = ISLAND + i * ROOM; }, hole = (x, w) => pits.push({ x, w, theme: 'beach' });
@@ -128,8 +128,9 @@ function island(S) {
   at(3); put(lounger(o + 170, 60), palm(o + 60, 0), palm(o + 330, 2), nuts(o + 330, 196), row(o + 230, 5));
   at(4); hole(o + 90, 450); put(star('lagoon', o + 36), platform('dock', o + 150, 100, 10), candy(o + 184, 24), candy(o + 210, 24), platform('dock', o + 295, 100, 34, { z: 20, period: 260 }), fish(o + 272, 70), cocoa(o + 345, 120), platform('dock', o + 435, 70, 14), arc(o + 240, 200, 6, 40, 70));
   at(5); put(grate(o + 150, 'bamboo', 0, 0, 150), palm(o + 130, 1), crate(o + 250), palm(o + 390, 0), nuts(o + 380), row(o + 290, 5));
-  // The temple. It opens once, for the one who needs it
-  at(6); put(star('door', DOOR - 230), facade(DOOR, inside), palm(o - 10, 2));
+  // The temple. It opens for the one who needs it; on later journeys, for whoever feels like it
+  at(6); put(star('door', DOOR - 230), facade(DOOR, inside || again), palm(o - 10, 2));
+  if (again) put(gateway(DOOR, () => S.run('enter')));
   if (inside) put(cue(DOOR - 60, () => S.run('enter')));
   at(7); put(crab(o + 150), platform('leafy', o + 230, 90, 72), candy(o + 256, 86), candy(o + 282, 86), platform('leafy', o + 350, 130, 146), button(4, o + 420, 146), cage(4, o + 560), palm(o + 330, 0));
   at(8); hole(o + 150, 420); put(star('bay', o + 36), parasol(o + 220), parasol(o + 350), parasol(o + 480), arc(o + 220, 130, 5, 70, 110), arc(o + 350, 130, 5, 70, 110));
@@ -157,14 +158,14 @@ function temple(S) {
   at(2); put(star('idols', o + 44), row(o + 150, 5), idol(o + 420, -1, 170, 60)); say(70, tr('ROLL UNDER THE SNOWBALLS'));
   at(3); hole(o + 130, 260); put(platform('float', o + 170, 84, 30, { z: 26, period: 260 }), platform('float', o + 280, 84, 60, { z: 24, period: 260, phase: 0.5 }), arc(o + 150, 220, 7, 50, 90), row(o + 420, 2));
   // ---- The altar
-  at(4); S.altar = altar(ALTAR, armed); put(S.altar); if (!armed) put(slabDoor(o + 610, 'altar'), cue(ALTAR - 150, () => S.run('sabre'))); else S.unlocked = true;
+  at(4); S.altar = altar(ALTAR, armed); put(S.altar); if (!armed) put(slabDoor(o + 610, 'altar'), cue(ALTAR - 150, () => S.run('sabre'))); else { S.unlocked = true; put(arc(ALTAR - 110, 220, 9, 40, 70)); }
   // ---- After: the same dangers, but now you can answer back
   at(5); put(star('saber', o + 44), vines(o + 190), row(o + 220, 4), digger(o + 370, 40)); say(60, () => S.how('slash'));
   at(6); put(vines(o + 60), row(o + 110, 4), pitcher(o + 400, 'digger')); say(80, tr('SEND THE SNOWBALLS BACK!'));
   at(7); hole(o + 110, 270); put(platform('float', o + 205, 84, 40, { x: 40, period: 250 }), cocoa(o + 246, 120), arc(o + 130, 230, 7, 50, 90));
   at(8); put(star('crystals', o + 44), crystal('hall', o + 170, 40), platform('stone', o + 250, 90, 92), crystal('hall', o + 295, 118), row(o + 262, 3, 104), slabDoor(o + 430, 'hall', 2)); say(60, tr('STRIKE THE CRYSTALS'));
   at(9); put(vines(o + 80), digger(o + 230, 40), digger(o + 350, 40), row(o + 130, 3), crate(o + 440));
-  at(10); S.jail = cell(CELL); put(S.jail, wayOut(o + 586), cue(CELL - 190, () => S.run('meet')));
+  at(10); S.jail = cell(CELL, !S.quest.first); put(S.jail, wayOut(o + 586), cue(CELL - 190, () => S.run('meet')));
   crowd(S, things, (i) => rooms[i].x, { 0: [digger, 280, 50], 1: [digger, 425, 34], 2: [digger, 260, 60], 5: [digger, 290, 40], 6: [digger, 230, 50], 9: [digger, 170, 30] });
   return { rooms, pits, things, left: TEMPLE, right: x };
 }

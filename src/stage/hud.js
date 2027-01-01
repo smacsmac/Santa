@@ -40,13 +40,13 @@ export function drawHud(g, S) {
     g.drawImage(art.elves[i].idle[0], 6, 2, 24, 26, 176 + i * 20, 3, 24, 26);
     g.globalAlpha = 1;
   }
-  if (p.jet) tank(g, S, p, 3);
+  if (p.jet || p.turbo > 0) tank(g, S, p, 3);
   if (pair) {
     const touch = S.game.input.device === 'touch' ? 34 : 0;
     plate(g, 495 - touch, 3, 142, 26, 0.5);
     drawText(g, '2P', 509 - touch, 13, { style: 'gold' });
     hearts(g, S, two, 530 - touch);
-    if (two.jet) tank(g, S, two, 495 - touch);
+    if (two.jet || two.turbo > 0) tank(g, S, two, 495 - touch);
   } else if (two && !two.globe && !S.flight && t % 900 < 200 && !S.script && S.quest.first === false) drawText(g, tr('PLAYER 2: PRESS A BUTTON'), S.game.input.device === 'touch' ? 590 : 630, 13, { align: 'right', style: 'dim' });
   if (S.bossOn && S.boss) bossBar(g, S);
   // Player tags, so nobody loses sight of who is who

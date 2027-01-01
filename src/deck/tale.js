@@ -1,7 +1,8 @@
 // The scenes of the second half: the world tips over, a knight comes aboard,
 // and everybody looks at the stars.
 import { tr } from '../core/lang.js';
-import { keep } from '../core/save.js';
+import { keep, saved } from '../core/save.js';
+import { HEROES } from '../stage/heroes.js';
 import { BX, clamp } from './view.js';
 
 const wait = function* (n) { for (let i = 0; i < n; i++) yield; };
@@ -45,14 +46,15 @@ export const TALE = {
     for (let i = 0; i <= 44; i++) { const k = i / 44; S.leaper = { x: x0 + (BX - 18 - x0) * k, h: h0 + (28 - h0) * k + 4 * 118 * k * (1 - k), a: i }; yield; }
     S.leaper = null; S.aboard = true;
     S.sound('land'); S.sound('star'); S.heave = 4; cage.away = true;
+    const who = S.third, robin = who === 'knight'; S.met = !saved().knight; // somebody else sits in there when Robin himself came to the rescue
     keep({ knight: true });
     S.sting('princess');
     b.cheer = 120;
     yield* wait(70);
-    yield* say(S, 'mate', 'THANK YOU! I AM ROBIN, KNIGHT OF THE NORTH!');
-    yield* say(S, 'mate', 'NO SNOWBALL GETS PAST MY SHIELD!');
-    yield* say(S, 'helm', 'WELCOME ABOARD, ROBIN!');
-    S.card = { t: 0, over: tr('ROBIN'), title: tr('JOINS THE CREW!'), under: S.how('swap'), life: 200, up: 34 };
+    yield* say(S, 'mate', robin ? 'THANK YOU! I AM ROBIN, KNIGHT OF THE NORTH!' : 'THANK YOU! THEY CAUGHT ME WHILE I WAS NAPPING!');
+    yield* say(S, 'mate', robin ? 'NO SNOWBALL GETS PAST MY SHIELD!' : 'DID YOU KEEP A SEAT FOR ME?');
+    yield* say(S, 'helm', robin ? 'WELCOME ABOARD, ROBIN!' : 'WELCOME ABOARD!');
+    S.card = { t: 0, over: tr(who === 'princess' ? 'THE PRINCESS' : HEROES[who].name), title: tr('JOINS THE CREW!'), under: S.how('swap'), life: 200, up: 34 };
     S.sting('found');
     b.cheer = 170;
     for (let i = 0; i < 190; i++) { yield; if (S.next && i > 50) break; }
@@ -83,7 +85,7 @@ export const TALE = {
     b.cheer = 9999;
     S.sting('found');
     S.card = { t: 0, title: tr('WE MADE IT!'), up: 14, x: 418, rows: [['CANDY', S.sweets], ['PIRATES', S.tally.pirate], ['SENT BACK', S.tally.back], ['JUMPED OVER', S.tally.hop], ['PRESENTS', S.tally.gift], ['TIME', S.clockText]] };
-    for (let i = 0; ; i++) { if (i === 250) S.card.under = tr('ROBIN UNLOCKED!'); if (i > 250 && S.next) break; yield; }
+    for (let i = 0; ; i++) { if (i === 250 && S.met) S.card.under = tr('ROBIN UNLOCKED!'); if (i > (S.met ? 250 : 60) && S.next) break; yield; }
     S.sound('confirm');
     S.card = { t: 0, title: tr('TO BE CONTINUED...'), life: 9999 };
     for (let i = 0; i < 200; i++) { S.dark = Math.min(1, i / 130); if (S.next && i > 40) break; yield; }

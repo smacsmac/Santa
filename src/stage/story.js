@@ -30,6 +30,20 @@ function* walk(S, x, speed = 0.62) {
 /** Whoever is speaking: a bubble needs to know where their head is. */
 const voice = (p) => ({ head: () => ({ x: p.x + p.face * 4, y: p.y - p.z - (p.pose === 'sit' ? 58 : 74) }) }), santa = (S) => voice(S.p);
 
+/** The wall opens on the beach. */
+function* away(S) {
+  const out = S.things.find((t) => t.on === 0 && t.kind === 'decor');
+  S.sound('door');
+  for (let i = 0; i < 50; i++) { out.on = i / 50; S.shakeSoft = 1; yield; }
+  S.shakeSoft = 0;
+  S.right = S.full;
+  S.lock = null;
+  yield* walk(S, out.x, 0.9);
+  S.music(null);
+  for (let i = 0; i < 30; i++) { S.flash = i / 30; yield; }
+  S.goto('outside');
+}
+
 export const STORY = {
   *intro(S) {
     const p = S.p, me = santa(S);
@@ -172,7 +186,8 @@ export const STORY = {
     yield* walk(S, WINDOW.x - 150);
     p.face = 1;
     yield* say(S, me, 'AND NOW... THE WINDOW!');
-    // Straight through the glass
+    // Straight through the glass. There is no ground out there, so nobody goes without a rocket
+    for (const h of S.team) if (h.does.twice) { yield* say(S, voice(h), 'A ROCKET? NO THANKS. ...OH. THAT IS HIGH. JUST THIS ONCE, THEN!'); S.sound('pop'); S.puff(h.x, h.y - h.z - 34, 8); h.jet = true; }
     p.fuel = 100;
     S.ctl = { x: 0, jump: true, press: true }; yield;
     for (let i = 0; i < 46; i++) { S.ctl = { x: i < 12 ? -0.3 : 0.2, jump: p.y - p.z > 176 }; yield; }
@@ -210,10 +225,12 @@ export const STORY = {
   *enter(S) {
     const p = S.p, me = santa(S);
     S.lock = DOOR - 320;
-    yield* walk(S, DOOR - 90);
-    yield* wait(24);
-    yield* say(S, me, 'A TEMPLE? ON A BEACH?');
-    yield* say(S, me, 'I HEAR SOMEONE CALLING IN THERE.');
+    if (S.quest.first) {
+      yield* walk(S, DOOR - 90);
+      yield* wait(24);
+      yield* say(S, me, 'A TEMPLE? ON A BEACH?');
+      yield* say(S, me, 'I HEAR SOMEONE CALLING IN THERE.');
+    }
     yield* walk(S, DOOR);
     S.music(null);
     for (let i = 0; i < 46; i++) { p.manual = true; p.y = LANE - i * 0.7; p.anim = ['walk', Math.floor(i / 6)]; S.dark = i / 46; yield; }
@@ -263,6 +280,7 @@ export const STORY = {
   /** Somebody else has been waiting to go home. */
   *meet(S) {
     const p = S.p, me = santa(S), c = S.jail;
+    if (c.thief) { yield* STORY.thief(S); return; }
     S.left = CELL - 330;
     S.lock = CELL - 320;
     yield* walk(S, CELL - 130);
@@ -314,17 +332,44 @@ export const STORY = {
     yield* say(S, me, 'HO HO! THEN LET US FIND A BOAT.');
     q.pose = null;
     q.manual = false;
-    // The wall opens on the beach
-    const out = S.things.find((t) => t.on === 0 && t.kind === 'decor');
+    yield* away(S);
+  },
+  /** On later visits there is somebody else in the cell, and he has only himself to blame. */
+  *thief(S) {
+    const p = S.p, me = santa(S), c = S.jail, him = { head: () => ({ x: CELL - 4, y: 226 }) };
+    S.left = CELL - 330;
+    S.lock = CELL - 320;
+    yield* walk(S, CELL - 130);
+    p.face = 1;
+    yield* wait(20);
+    S.sound('honk');
+    yield* say(S, him, 'PSST! LET ME OUT! I LOCKED MYSELF IN.');
+    yield* say(S, me, 'HO HO! WHERE IS YOUR KEY?');
+    yield* say(S, him, 'I ATE IT. I THOUGHT IT WAS A FISH.');
+    yield* walk(S, CELL - 84);
+    p.face = 1;
+    S.ctl = { x: 0, slash: true }; yield;
+    S.ctl = {};
+    yield* wait(7);
+    S.sound('zap'); S.sound('crack');
+    S.shake(8);
+    for (let i = 0; i < 26; i++) S.fx.add({ kind: 'spark', x: CELL - 46 + (Math.random() - 0.5) * 14, y: 246, vx: (Math.random() - 0.5) * 6, vy: -Math.random() * 5, r: 2, life: 40 });
+    c.shut = 'open';
+    S.bit(S.art.props.lock, CELL - 46, 242, 1.6, -4, 0);
+    yield* wait(24);
     S.sound('door');
-    for (let i = 0; i < 50; i++) { out.on = i / 50; S.shakeSoft = 1; yield; }
-    S.shakeSoft = 0;
-    S.right = S.full;
-    S.lock = null;
-    yield* walk(S, out.x, 0.9);
-    S.music(null);
-    for (let i = 0; i < 30; i++) { S.flash = i / 30; yield; }
-    S.goto('outside');
+    while (c.lift < 166) { c.lift += 2.6 + c.lift * 0.03; yield; }
+    c.pose = 'cheer';
+    S.sting('found');
+    yield* say(S, him, 'THANK YOU! HERE, THESE ARE MY CANDIES. ALL OF THEM!');
+    for (let i = 0; i < 24; i++) { S.candy(1); if (i % 3 === 0) S.sound('candy'); S.bit(S.art.props.candy[i % 6], CELL, 240, (Math.random() - 0.5) * 5 - 1.5, -4 - Math.random() * 3, i); yield; yield; }
+    for (const h of S.team) h.hearts = Math.max(h.hearts, 3);
+    c.shut = 'empty';
+    const run = S.add({ kind: 'decor', x: CELL, y: LANE, key: LANE + 1, t: 0, update() { this.t++; this.x += 3.4; if (this.x > S.full) this.gone = true; }, draw(g, S2) { const w = S2.art.digger.walk; sprite(g, w[Math.floor(this.t / 3) % w.length], this.x, this.y + 3); } });
+    S.quest.been = true;
+    yield* wait(40);
+    yield* away(S);
+    run.gone = true;
   },
   /** Back on the beach, and the door shuts behind them for good. */
   *outside(S) {
@@ -353,6 +398,7 @@ export const STORY = {
     yield* say(S, voice(q), 'FRESH AIR AT LAST!');
     S.lock = null;
     S.reach('outside');
+    if (S.quest.been) return;
     S.hint(tr('PLAYER 2 CAN JOIN AT ANY TIME!'), 300);
     S.hint(tr('2ND GAMEPAD OR NUMPAD'), 260);
     S.hint(S.how('swap'), 300);
@@ -382,8 +428,8 @@ export const STORY = {
     b.heroes.push(p.kind);
     if (two) { // she takes the short way up
       const x1 = two.x;
-      S.sound('jump'); S.sound('jet');
-      for (let i = 0; i < 40; i++) { const k = i / 40; two.x = x1 + (b.x - 50 - x1) * k; two.y = LANE + 18 * k; two.z = 52 * k + Math.sin(k * Math.PI) * 90; two.anim = ['jet', i >> 2]; two.burn = 1; yield; }
+      S.sound('jump'); S.sound(two.jet ? 'jet' : 'swish');
+      for (let i = 0; i < 40; i++) { const k = i / 40; two.x = x1 + (b.x - 50 - x1) * k; two.y = LANE + 18 * k; two.z = 52 * k + Math.sin(k * Math.PI) * 90; two.anim = [two.jet ? 'jet' : 'roll', two.jet ? i >> 2 : i * 0.4 | 0]; two.burn = 1; yield; }
       S.sound('land');
       two.hidden = true;
       b.heroes.push(two.kind);
