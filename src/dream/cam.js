@@ -1,0 +1,25 @@
+// Where one looks from. Follows gently, never through a hill, and keeps both fighters in the picture.
+import { clamp, lerp, damp, turn, dampAngle, add, sub, mul, mad, mix3, norm, len, flat, step } from './math.js';
+
+export class Cam {
+  constructor(W) { this.W = W; this.yaw = 0; this.pitch = 0.2; this.dist = 4.8; this.reach = 4.8; this.at = [0, 0, 0]; this.eye = [0, 0, 0]; this.to = [0, 0, 0]; this.fov = 0.86; this.jolt = 0; this.bars = 0; this.cine = null; this.mix = 1; this.calm = 9; this.zoom = 1; this.clock = 0; this.side = 1; }
+  shake(n) { if (!this.W.still) this.jolt = Math.min(0.8, Math.max(this.jolt, n)); }
+  behind(hero) { this.yaw = hero.yaw + Math.PI; this.pitch = 0.16; this.at = add(hero.p, [0, 1.15, 0]); this.dist = this.reach = 4.8; }
+  /** Show a scene: f(seconds) gives { eye, to, fov }. Without one, glide back to whoever is playing. */
+  play(f, cut = false) { if (!f && this.cine) { this.back = { eye: [...this.eye], to: [...this.to], fov: this.fov }; this.mix = cut ? 1 : 0; } this.cine = f; this.t = 0; }
+  step(dt, look, hero, foe, o = {}) {
+    const W = this.W, moved = Math.hypot(look[0], look[1]) > 1e-4; this.clock += dt; this.calm = moved ? 0 : this.calm + dt; this.yaw -= look[0]; this.pitch = clamp(this.pitch + look[1], -0.5, 1.25);
+    const u = Math.hypot(hero.v[0], hero.v[2]), soar = hero.state === 'soar', head = [hero.p[0], hero.p[1] + (hero.state === 'swim' ? 0.85 : 1.18), hero.p[2]]; let want = (soar ? 6 : 4.7) * this.zoom + clamp((u - 5.4) * 0.22, 0, 0.7), aim = head, fov = soar ? 1.0 : 0.86 + 0.1 * step(5.6, 8, u);
+    if (foe) { // keep both of them in sight, him in front and the other one behind
+      const d = sub(foe.p, hero.p), n = Math.hypot(d[0], d[2]), a = Math.atan2(-d[0], -d[2]); if (Math.abs(turn(a + 0.3 - this.yaw)) + 0.05 < Math.abs(turn(a - 0.3 - this.yaw))) this.side = 1; else if (Math.abs(turn(a - 0.3 - this.yaw)) + 0.05 < Math.abs(turn(a + 0.3 - this.yaw))) this.side = -1;
+      this.yaw = dampAngle(this.yaw, a + this.side * lerp(0.42, 0.2, clamp(n / 7)), 5.5, dt); this.pitch = damp(this.pitch, 0.2 + clamp((3 - n) * 0.07, 0, 0.16) + foe.tall * 0.012, 4, dt); want = clamp(3.9 + n * 0.28 + foe.tall * 0.35, 4, 8.4); aim = [lerp(head[0], foe.p[0], 0.4), lerp(head[1], foe.p[1] + foe.tall * 0.55, 0.4), lerp(head[2], foe.p[2], 0.4)]; fov = 0.84;
+    } else if (o.guard) { this.yaw = dampAngle(this.yaw, hero.yaw + Math.PI, 7, dt); this.pitch = damp(this.pitch, 0.18, 5, dt); want = 4.1; } else if (this.calm > 1.1 && u > 1) { const d = turn(hero.yaw + Math.PI - this.yaw); this.yaw += Math.sin(d) * (soar ? 1.5 : 0.85) * clamp(u / 5) * (Math.abs(d) > 2.6 ? 0.25 : 1) * dt; const down = W.ground.normal(hero.p[0], hero.p[2], 2), f = hero.fwd, slope = down[0] * f[0] + down[2] * f[2]; this.pitch = damp(this.pitch, soar ? 0.36 : clamp(0.15 + slope * 0.45, 0.02, 0.42), 1.1, dt); }
+    this.aimed = this.aimed ? mix3(this.aimed, aim, 1 - Math.exp(-(foe ? 7 : 16) * dt)) : aim; const airy = ['air', 'hop', 'flip'].includes(hero.state); this.at[0] = damp(this.at[0], aim[0], foe ? 8 : 18, dt); this.at[2] = damp(this.at[2], aim[2], foe ? 8 : 18, dt); this.at[1] = damp(this.at[1], aim[1], airy ? 4.5 : soar ? 9 : 10, dt); if (Math.abs(this.at[1] - aim[1]) > 2.4) this.at[1] = aim[1] + Math.sign(this.at[1] - aim[1]) * 2.4;
+    this.dist = damp(this.dist, want, 4, dt); const cp = Math.cos(this.pitch), dir = [Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp]; let free = this.dist;
+    for (let d = 0.5; d <= this.dist + 0.3; d += 0.25) { const q = mad(this.at, dir, d); if (q[1] < Math.max(W.ground.height(q[0], q[2]), W.ground.height(q[0], q[2]) < 0 ? 0 : -9) + 0.28) { free = Math.max(1.1, d - 0.35); break; } let hit = false; for (const [x, z, r, top] of W.solid.at(q[0], q[2])) if (r > 0.45 && q[1] < top + 0.1 && Math.hypot(q[0] - x, q[2] - z) < r + 0.18) { hit = true; break; } if (hit) { free = Math.max(1.1, d - 0.4); break; } }
+    this.reach = free < this.reach ? damp(this.reach, free, 22, dt) : damp(this.reach, free, 3.2, dt); let eye = mad(this.at, dir, this.reach), to = this.at, f = fov; const low = Math.max(W.ground.height(eye[0], eye[2]), W.ground.height(eye[0], eye[2]) < 0 ? 0.05 : -99) + 0.24; if (eye[1] < low) eye = [eye[0], low, eye[2]];
+    this.view = damp(this.view ?? fov, f, 4, dt); f = this.view; if (this.cine) { this.t += dt; const s = this.cine(this.t); eye = s.eye; to = s.to; f = s.fov ?? 0.8; } else if (this.mix < 1) { this.mix = Math.min(1, this.mix + dt / 1.3); const k = step(0, 1, this.mix); eye = mix3(this.back.eye, eye, k); to = mix3(this.back.to, to, k); f = lerp(this.back.fov, f, k); }
+    this.bars = damp(this.bars, foe || this.cine ? 1 : 0, 7, dt); this.eye = eye; this.to = to; this.fov = f; this.jolt = Math.max(0, this.jolt - dt * 2.2); const j = this.jolt * this.jolt * 0.55, c = this.clock * 43; this.shown = { eye: add(eye, [Math.sin(c) * j, Math.cos(c * 1.3) * j, Math.sin(c * 0.8) * j]), to: add(to, [Math.sin(c * 1.1 + 2) * j, Math.cos(c * 0.9) * j, 0]), fov: f };
+  }
+  get flatForward() { const d = sub(this.to, this.eye), n = Math.hypot(d[0], d[2]) || 1; return [d[0] / n, 0, d[2] / n]; }
+}
