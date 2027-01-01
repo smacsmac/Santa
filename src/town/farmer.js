@@ -41,7 +41,7 @@ export class Farmer {
   constructor(seat, look, from = {}) {
     Object.assign(this, { seat, look, place: 'beach', x: 0, y: 0, dir: 'd', hearts: 5, sel: 0, row: 0, quest: 0, zoom: 0, theme: 0, folk: false, bag: Array(COLS * ROWS).fill(null), fx: {} }, from);
     this.fx = { ...from.fx }; // meals that still work: what they do, and for how many ticks
-    Object.assign(this, { seat, look, own: numberOf(look), zoomed: 0, step: 0, moving: false, z: 0, vz: 0, air: false, fuel: TANK, burn: 0, act: null, inv: 0, slip: [0, 0], fade: 0, going: null, script: null, box: null, ui: null, plot: null, asleep: false, cam: null, hints: [], tick: 0, way: null, veer: 0, cheer: 0, show: 0, hidden: false, got: [], rescue: null, shove: null, line: null, ride: null, tame: null, milk: null, hopped: 0, trail: [], lit: 0, girth: 1 });
+    Object.assign(this, { seat, look, own: numberOf(look), zoomed: 0, step: 0, moving: false, z: 0, vz: 0, air: false, fuel: TANK, burn: 0, act: null, inv: 0, slip: [0, 0], fade: 0, going: null, script: null, box: null, ui: null, plot: null, asleep: false, cam: null, hints: [], tick: 0, way: null, veer: 0, cheer: 0, show: 0, hidden: false, got: [], rescue: null, shove: null, last: null, line: null, ride: null, tame: null, milk: null, hopped: 0, trail: [], lit: 0, girth: 1 });
   }
   pack() { const { place, x, y, dir, hearts, sel, row, quest, bag, look, fx, zoom, theme, folk } = this; return { place, x: Math.round(x), y: Math.round(y), dir, hearts, sel, row, quest, bag, look, fx: { ...fx }, zoom, theme, folk }; }
   get held() { return this.bag[this.row * COLS + this.sel]; }
@@ -197,6 +197,15 @@ export class Farmer {
     if (m.fx === 'tiny') delete fx.giant; if (m.fx === 'giant') delete fx.tiny; // one size at a time
     if (!this.ride) this.cheer = 50; S.sound('heal'); if (m.fx !== 'swift') S.sound('star'); if (m.fx === 'tiny') S.sound('squeak'); if (m.fx === 'giant') S.sound('slam'); S.hint(this, m.says);
   }
+  /** The blue button is still down: is there anything left to do with what this player holds? */
+  again(R) {
+    const id = this.held?.id, [x, y] = this.target(), [a, b] = FACE[this.dir];
+    if (this.act || this.ride || this.air || !['axe', 'pick', 'saber', 'shovel', 'hoe'].includes(id)) return false;
+    const fit = (t) => { const k = t && KINDS[t.kind]; return !!k?.hp && !t.fixed && !(t.grow > 0) && k.tools.includes(id) && (!k.back || t === this.last); }; // what Nougat has built only comes down when somebody means it
+    if ((id === 'saber' ? [[x, y], [x + b, y + a], [x - b, y - a]] : [[x, y]]).some(([i, j]) => { const t = R.thing(i, j); return fit(t) || (id === 'saber' && t?.kind === 'crop' && ripe(t)); })) return true;
+    if (R.thing(x, y)) return false;
+    const g = R.at(x, y); return id === 'shovel' ? g === SNOW && room(this.bag, 'snow') : id === 'hoe' && (g === SNOW || (g === EARTH && R.name === 'farm'));
+  }
   swing(S, R) {
     const a = this.act;
     if (a.t === 3) S.sound(a.id === 'saber' ? 'swing' : 'swish');
@@ -216,7 +225,7 @@ export class Farmer {
         if (heavy) continue; heavy = true;
         const c = bladeOf(this.look, this.seat); R.bits.push(...S.puff((t.x + 0.5) * T, (t.y + 0.5) * T, 7, c === 'steel' ? '#ffffff' : css(tint(c, S.t)), 18)); S.sound('parry');
       }
-      S.chip(R, t, this, id);
+      this.last = t; S.chip(R, t, this, id);
     }
     if (done || id === 'saber' || R.thing(x, y)) return;
     const g = R.at(x, y), at = [(x + 0.5) * T, (y + 0.7) * T];

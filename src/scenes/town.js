@@ -215,11 +215,13 @@ export class Town {
       const x = mouse.x - v.x, i = x >= 0 && x < v.w ? slotAt(v.w, x, mouse.y) : -1;
       if (i >= 0) p.pick(this, { digit: i }); else if (mouse.mouse && x >= 0 && x < v.w && p.cam) { // a click in the world: turn there, then use whatever makes sense
         this.turn(p, x, mouse.y);
-        if (this.over2(mouse.x, mouse.y)) p.ui = openBag(p); else if (this.usable(p, R) || wildNear(this, p) || friendNear(this, p)) act = true; else use = true;
+        if (this.over2(mouse.x, mouse.y)) p.ui = openBag(p); else if (p.press < 14 && (this.usable(p, R) || wildNear(this, p) || friendNear(this, p))) act = true; else use = p.press < 14;
       } else if (this.over2(mouse.x, mouse.y)) { p.ui = openBag(p); this.sound('move'); return; }
     }
     // A mouse button that stays down next to the water winds up for a long throw
-    if (mouse?.mouse && mouse.down && !mouse.tapped && p.held && isRod(p.held.id) && !p.act && !p.air && !p.ride) { if (++p.press === 10 && p.cam && !this.over2(mouse.x, mouse.y) && mouse.x < v.x + v.w) { this.turn(p, mouse.x - v.x, mouse.y); use = !(this.usable(p, R) || friendNear(this, p)); } } else p.press = 0;
+    if (mouse?.mouse && mouse.down && !mouse.tapped && p.held && !p.act && !p.air && !p.ride) { const reel = isRod(p.held.id); if (++p.press > 9 && (!reel || p.press === 10) && p.cam && !this.over2(mouse.x, mouse.y) && mouse.x < v.x + v.w) { this.turn(p, mouse.x - v.x, mouse.y); use = !(this.usable(p, R) || friendNear(this, p)) && (reel || p.again(R)); } } else if (!mouse?.down) p.press = 0;
+    // Nobody has to press again and again to fell a tree: it goes on for as long as the button is down
+    if (!use && !act && !rode && input.down('tool', seat) && p.again(R)) use = true;
     if (use) p.use(this, R);
     const wild = act && (!p.ride || roomFor(this, p)) && wildNear(this, p);
     if (wild) { leapOn(this, R, p, wild); if (p.tame) return; } else if (act && !p.air) {
@@ -286,7 +288,7 @@ export class Town {
     if (tree) R.bits.push(...this.puff(x, y - 40, 6, '#ffffff', 14));
     const strong = p.fx.power || p.fx.giant;
     if (strong) R.bits.push(...this.puff(x, y - 12, 8, '#ff9030', 16));
-    if ((t.hp -= strong ? 2 : 1) > 0) return;
+    if ((t.hp -= strong ? 2 : 1) > 0) { if (!this.told.has('keepon')) { this.told.add('keepon'); this.hint(p, this.how('keepon', p)); } return; }
     if (k.back) { // Nougat's work comes apart as neatly as it was put together
       R.drop(t); this.sound('crack'); delete this.trunks[t.kind === 'trunk' ? t.v : -1];
       for (const [what, n] of [...Object.entries(PLANS[t.kind].cost), ...(t.kind === 'press' ? contents(t) : [])]) this.drop(R, what, n, x, y);
@@ -437,6 +439,7 @@ export class Town {
       press: { keys: 'GO TO THE MACHINE AND PRESS SPACE: IN GOES THE MILK!', pad: 'GO TO THE MACHINE AND PRESS THE GREEN BUTTON: IN GOES THE MILK!', numpad: 'GO TO THE MACHINE AND PRESS 0: IN GOES THE MILK!', touch: 'GO TO THE MACHINE AND TOUCH THE GREEN BUTTON: IN GOES THE MILK!' }[d],
       ride: { keys: 'SPACE: BIG LEAP - V: GET ON, GET OFF, OR WHISTLE', pad: 'GREEN: BIG LEAP - YELLOW: GET ON, GET OFF, OR WHISTLE', numpad: '0: BIG LEAP - PLUS: GET ON, GET OFF, OR WHISTLE', touch: 'GREEN: BIG LEAP - RED: GET ON, GET OFF, OR WHISTLE' }[d],
       saddle: { keys: 'NEW: V GETS YOU STRAIGHT ONTO YOUR REINDEER!', pad: 'NEW: THE YELLOW BUTTON GETS YOU STRAIGHT ONTO YOUR REINDEER!', numpad: 'NEW: PLUS GETS YOU STRAIGHT ONTO YOUR REINDEER!', touch: 'THE RED BUTTON GETS YOU STRAIGHT ONTO YOUR REINDEER!' }[d],
+      keepon: { keys: 'NEW: HOLD X, AND YOU KEEP GOING UNTIL IT FALLS!', pad: 'NEW: HOLD THE BLUE BUTTON, AND YOU KEEP GOING UNTIL IT FALLS!', numpad: 'NEW: HOLD ENTER, AND YOU KEEP GOING UNTIL IT FALLS!', touch: 'NEW: HOLD THE BLUE BUTTON, AND YOU KEEP GOING UNTIL IT FALLS!' }[d],
       zoom: { keys: 'B: SEE MORE OF THE FARM, OR LESS', pad: 'RIGHT STICK, UP OR DOWN: SEE MORE OF THE FARM, OR LESS', numpad: 'SLASH: SEE MORE OF THE FARM, OR LESS', touch: 'IN THE BAG: ZOOM, TO SEE MORE OF THE FARM' }[d],
       map: { keys: 'SPACE: TICK THE BOX - ESC: CLOSE', pad: 'GREEN: TICK THE BOX - RED: CLOSE', numpad: '0: TICK THE BOX - .: CLOSE', touch: 'TAP THE BOX TO TICK IT' }[d],
       look: { keys: 'ARROWS: CHOOSE - SPACE: READY', pad: 'STICK: CHOOSE - GREEN: READY', numpad: '8456: CHOOSE - 0: READY', touch: 'TAP WHAT YOU LIKE' }[d],
