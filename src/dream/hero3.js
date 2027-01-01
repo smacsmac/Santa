@@ -36,6 +36,7 @@ export class Hero {
     const W = this.W; this.t += dt; this.clock += dt; this.safe -= dt; this.blink = Math.max(0, (this.blink ?? 0) - dt); this.flash = Math.max(0, this.flash - dt * 5); this.wait -= dt; this.guardAge = c.guard ? this.guardAge + dt : 9; if (c.block) this.guardAge = 0; if (c.guard || this.busy) this.wait = Math.max(this.wait, 4); this.lit = clamp(this.lit + (this.wait > 0 ? dt * 7 : -dt * 4)); if (this.wait <= 0 && this.lit > 0 && this.lit + dt * 4 >= 1) W.say('dark', this.p);
     const m = Math.hypot(c.mx, c.mz), floor = W.solid.floor(this.p[0], this.p[2], this.p[1]), deep = W.ground.height(this.p[0], this.p[2]) < -0.62 && floor < -0.62; this.floor = floor;
     if (c.hit) this.want = 0.28; else this.want = (this.want ?? 0) - dt; if (c.jump) this.hopWant = 0.14; else this.hopWant = (this.hopWant ?? 0) - dt;
+    this.sway = (this.sway ?? 9) + dt; if (this.state === 'stand' && this.sway > 0.34 && this.behind(c, m)) { this.sway = 0; this.faced = this.yaw; }
     this[`_${this.state}`]?.(dt, c, m, floor); if (deep && this.p[1] < -0.3 && !['swim', 'scene', 'down'].includes(this.state)) { this.to('swim'); W.say('splash', this.p); W.fx.splash(this.p, 16); }
     this.move(dt, c); this.dress(dt, c, m);
   }
@@ -44,12 +45,16 @@ export class Hero {
   face(a, rate, dt) { const d = turn(a - this.yaw); this.lean = damp(this.lean, clamp(d * 26, -16, 16), 9, dt); this.yaw = dampAngle(this.yaw, a, rate, dt); }
   grounded() { return this.p[1] <= this.floor + 0.04; }
   common(c, m) { // whatever can be begun while standing or running
-    const W = this.W; if (this.hopWant > 0) { this.hopWant = 0; if (c.guard && m > 0.35) return this.dodge(c); return this.leap(c, m); }
+    if (this.hopWant > 0) { this.hopWant = 0; if (c.guard ? m > 0.35 : this.thrown(c, m)) return this.dodge(c); return this.leap(c, m); }
     if (c.roll) return this.tumble(c, m); if (this.want > 0) { this.want = 0; this.cut(0, c); return true; } return false;
   }
+  /** Does the stick point behind him? */
+  behind(c, m, yaw = this.yaw) { const s = Math.sin(yaw), k = Math.cos(yaw), a = c.mx * s + c.mz * k; return m > 0.55 && a < -0.35 * m && -a >= Math.abs(c.mx * k - c.mz * s) * 0.9; }
+  /** Backwards and jump, both at once: he has hardly begun to turn round, so he goes head over heels instead. */
+  thrown(c, m) { if (this.sway > 0.26 || !this.behind(c, m, this.faced)) return false; this.yaw = this.faced; return true; }
   leap(c, m) { const W = this.W; this.v[1] = c.guard ? 6.6 : 7.5; this.to('air', { jump: true }); W.say('jump', this.p); W.fx.dust(this.p, 7, [0, 0, 0]); return true; }
   dodge(c) { // seen from him: sideways is a hop, backwards a somersault, forwards a leap with the sabre ready
-    const f = this.fwd, a = c.mx * f[0] + c.mz * f[2], l = c.mx * f[2] - c.mz * f[0]; this.draw(); if (a > 0.5 && a > Math.abs(l)) { this.v = [f[0] * 5.6, 6.4, f[2] * 5.6]; this.to('air', { jump: true }); this.W.say('jump', this.p); return true; }
+    const f = this.fwd, a = c.mx * f[0] + c.mz * f[2], l = c.mx * f[2] - c.mz * f[0]; if (c.guard || this.W.fight || this.W.arena) this.draw(); if (a > 0.5 && a > Math.abs(l)) { this.v = [f[0] * 5.6, 6.4, f[2] * 5.6]; this.to('air', { jump: true, sprung: true }); this.W.say('jump', this.p); return true; }
     if (a < -0.35 && -a >= Math.abs(l) * 0.9) { this.to('flip'); this.v = [-f[0] * 5.8, 5.7, -f[2] * 5.8]; } else { const s = Math.sign(l); this.to('hop', { s }); this.v = [f[2] * s * 6.9, 3.5, -f[0] * s * 6.9]; } this.W.say('hop', this.p); this.W.fx.dust(this.p, 8, [0, 0, 0]); this.W.dodged?.(); return true;
   }
   tumble(c, m) { if (m > 0.2) this.yaw = Math.atan2(c.mx, c.mz); const f = this.fwd; this.to('roll'); this.v[0] = f[0] * 8.6; this.v[2] = f[2] * 8.6; this.W.say('roll', this.p); this.W.fx.dust(this.p, 9, [0, 0, 0]); return true; }
@@ -65,7 +70,8 @@ export class Hero {
     this.dir = u > 0.1 ? [(this.v[0] * f[2] - this.v[2] * f[0]) / u, (this.v[0] * f[0] + this.v[2] * f[2]) / u] : [0, 1]; this.u = u;
   }
   _air(dt, c, m, floor) {
-    const W = this.W; this.air += dt; this.coyote = (this.coyote ?? 0) - dt; if (this.hopWant > 0 && this.coyote > 0) { this.hopWant = 0; this.coyote = 0; this.leap(c, m); return; }
+    const W = this.W; this.air += dt; if (this.o.jump && !this.o.sprung && this.t < 0.12 && m > 0.55 && (c.guard || this.behind(c, m))) { this.dodge(c); return; } // the thumb was a little ahead of the stick
+    this.coyote = (this.coyote ?? 0) - dt; if (this.hopWant > 0 && this.coyote > 0) { this.hopWant = 0; this.coyote = 0; this.leap(c, m); return; }
     const u = Math.max(4.6, Math.min(8, Math.hypot(this.v[0], this.v[2]))); if (m > 0.1) this.go((c.mx / m) * u, (c.mz / m) * u, 15, dt); else this.go(0, 0, 4, dt); this.v[1] -= FALLING * (this.v[1] > 0 && !c.hold && this.o.jump ? 1.7 : this.v[1] < 0 ? 1.15 : 1) * dt; if (c.guard) this.face(W.aimAt(this), 10, dt); else if (m > 0.1) this.face(Math.atan2(c.mx, c.mz), 7, dt);
     if (this.want > 0 && this.p[1] > floor + 0.5) { this.want = 0; this.draw(); this.to('plunge'); this.v[1] = Math.max(this.v[1], 3.2); W.say('swing', this.p, 0.7); return; }
     const high = this.p[1] - Math.max(floor, 0); if ((c.hold && this.v[1] < -0.6 && high > 1.1 && (this.hopWant > 0 || this.t > 0.34)) || (this.hopWant > 0 && high > 0.9)) { this.hopWant = 0; this.to('soar', { from: this.p[1] }); W.say('jet', this.p); return; }
@@ -73,13 +79,13 @@ export class Hero {
   }
   touch(hard) { this.air = 0; this.p[1] = this.floor; this.v[1] = 0; this.squat = clamp(hard / 13, 0.25, 1); if (this.floor > -0.3) { this.W.say('land', this.p, this.squat); this.W.fx.dust(this.p, 4 + Math.round(this.squat * 8), [0, 0, 0]); } this.to('stand'); }
   _soar(dt, c, m, floor) { // the rocket on his back holds him up
-    const W = this.W, f = this.fwd; if (!c.hold) { this.to('air', {}); W.say('jetoff', this.p); return; } if (this.want > 0) { this.want = 0; this.draw(); this.to('plunge'); this.v[1] = 1.5; W.say('swing', this.p, 0.7); return; }
+    const W = this.W, f = this.fwd; if (this.spin) this.spin = Math.abs(this.spin) < 1 ? 0 : damp(this.spin, 0, 13, dt); if (!c.hold) { this.spin = 0; this.to('air', {}); W.say('jetoff', this.p); return; } if (this.want > 0) { this.want = 0; this.draw(); this.to('plunge'); this.v[1] = 1.5; W.say('swing', this.p, 0.7); return; }
     if (m > 0.1) this.face(Math.atan2(c.mx, c.mz), 2.6, dt); else this.lean = damp(this.lean, 0, 5, dt); const v = m > 0.1 ? 9.4 : 7.2; this.go(f[0] * v, f[2] * v, 9, dt); const lift = this.free ? (c.dash ? 6.5 : 1.2) : this.t < 0.35 ? 1.4 : -1.75; this.v[1] = damp(this.v[1], lift, 5, dt); if (Math.random() < dt * 60) W.fx.jet(this.body, this.v); if (this.p[1] <= floor + 0.05) { W.say('jetoff', this.p); this.touch(4); }
   }
-  _swim(dt, c, m, floor) { const W = this.W; this.air = 0; const up = Math.max(floor, -0.66); this.p[1] = damp(this.p[1], up + 0.03 * Math.sin(this.clock * 2.4), 7, dt); this.v[1] = 0; this.go(c.mx * 2.7, c.mz * 2.7, 7, dt); if (m > 0.1) this.face(Math.atan2(c.mx, c.mz), 5, dt); this.ph += dt * (2 + 5 * m); if (Math.random() < dt * (1 + 5 * m)) W.fx.ripple([this.p[0], 0.03, this.p[2]]); if (floor > -0.6) { this.to('stand'); return; } if (this.hopWant > 0) { this.hopWant = 0; this.v[1] = 6.6; this.p[1] = -0.2; this.to('air', { jump: true }); W.say('splash', this.p); W.fx.splash(this.p, 14); } }
+  _swim(dt, c, m, floor) { const W = this.W; this.air = 0; const up = Math.max(floor, -0.66); this.p[1] = damp(this.p[1], up + 0.03 * Math.sin(this.clock * 2.4), 7, dt); this.v[1] = 0; this.go(c.mx * 2.7, c.mz * 2.7, 7, dt); if (m > 0.1) this.face(Math.atan2(c.mx, c.mz), 5, dt); this.ph += dt * (2 + 5 * m); if (Math.random() < dt * (1 + 5 * m)) W.fx.ripple([this.p[0], 0.03, this.p[2]]); if (floor > -0.6) { this.to('stand'); return; } if (this.hopWant > 0) { this.hopWant = 0; this.v[1] = 6.6; this.p[1] = -0.2; this.to('air', { jump: true, sprung: true }); W.say('splash', this.p); W.fx.splash(this.p, 14); } }
   _roll(dt, c, m) { const k = this.t / 0.5, f = this.fwd; this.spin = 360 * step(0.06, 0.86, k); const v = lerp(8.8, 5.2, clamp(k)); this.v[0] = f[0] * v; this.v[2] = f[2] * v; if (k > 0.6 && this.hopWant > 0) { this.spin = 0; this.hopWant = 0; this.leap(c, m); return; } if (k > 0.55 && this.want > 0) { this.spin = 0; this.want = 0; this.cut(3, c); return; } if (k >= 1) { this.spin = 0; this.ph = 0; this.to('stand'); } if (this.p[1] > this.floor + 0.5) { this.spin = 0; this.to('air', {}); } }
   _hop(dt, c, m, floor) { this.v[1] -= 19 * dt; if (this.t > 0.1 && this.p[1] <= floor + 0.03 && this.v[1] < 0) { this.p[1] = floor; this.v[1] = 0; this.v[0] *= 0.35; this.v[2] *= 0.35; this.W.say('land', this.p, 0.4); this.W.fx.dust(this.p, 5, [0, 0, 0]); this.to('stand'); this.squat = 0.4; if (this.want > 0) { this.want = 0; this.cut(0, c); } } }
-  _flip(dt, c, m, floor) { this.v[1] -= 19.5 * dt; const k = clamp(this.t / 0.56); this.spin = -360 * step(0.1, 0.94, k); if (this.t > 0.2 && this.p[1] <= floor + 0.03 && this.v[1] < 0) { this.spin = 0; this.p[1] = floor; this.v[1] = 0; this.v[0] *= 0.25; this.v[2] *= 0.25; this.W.say('land', this.p, 0.5); this.W.fx.dust(this.p, 7, [0, 0, 0]); this.to('stand'); this.squat = 0.55; } }
+  _flip(dt, c, m, floor) { this.v[1] -= 19.5 * dt; const k = clamp(this.t / 0.56); this.spin = -360 * step(0.1, 0.94, k); if (!c.guard && this.t > 0.38 && this.p[1] > floor + 0.5 && (c.hold || this.hopWant > 0)) { this.hopWant = 0; this.spin += 360; this.to('soar', { from: this.p[1] }); this.W.say('jet', this.p); return; } if (this.t > 0.2 && this.p[1] <= floor + 0.03 && this.v[1] < 0) { this.spin = 0; this.p[1] = floor; this.v[1] = 0; this.v[0] *= 0.25; this.v[2] *= 0.25; this.W.say('land', this.p, 0.5); this.W.fx.dust(this.p, 7, [0, 0, 0]); this.to('stand'); this.squat = 0.55; } }
 
   // --- The sabre ---------------------------------------------------------------------------------------------------------------
   cut(i, c) { const W = this.W; this.draw(); const foe = W.target(this, c), m = Math.hypot(c.mx, c.mz); if (foe) this.yaw = Math.atan2(foe.p[0] - this.p[0], foe.p[2] - this.p[2]); else if (m > 0.3) this.yaw = Math.atan2(c.mx, c.mz); this.to('cut', { i, id: (this.ids = (this.ids ?? 0) + 1), foe, said: false }); this.spin = 0; }

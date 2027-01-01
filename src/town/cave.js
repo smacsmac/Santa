@@ -83,7 +83,7 @@ export const CAVEDRESS = {
   glowcap(g, S, q, x, y) { const { t } = S; for (let i = 0; i < 4; i++) { const k = ((t * 0.4 + i * 29 + q.x * 7) % 100) / 100; g.globalAlpha = Math.min(1, k * 5, (1 - k) * 2) * 0.8; g.fillStyle = '#a0f8ff'; g.fillRect(Math.round(x - 12 + i * 8 + Math.sin(k * 6 + i) * 4), Math.round(y - 20 - k * 28), 1, 1); } g.globalAlpha = 1; },
   cave(g, S, q, x, y) {
     const { t } = S, f = 0.6 + 0.25 * Math.sin(t * 0.11) * Math.sin(t * 0.07); glow(g, x, y - 12, 26, 0xc080ff, 0.45 * f);
-    for (let i = 0; i < 6; i++) { const k = ((t * 0.28 + i * 25) % 150) / 150; g.fillStyle = `rgba(206,190,244,${0.5 * Math.min(1, k * 6) * (1 - k)})`; g.beginPath(); g.arc(x - 8 + Math.sin(k * 5 + i) * 5 + k * 18, y - 74 - k * 76, 3 + k * 8, 0, 7); g.fill(); }
+    for (let i = 0; i < 9; i++) { const k = ((t * 0.28 + i * 20) % 180) / 180; g.fillStyle = `rgba(196,172,244,${0.62 * Math.min(1, k * 6) * (1 - k)})`; g.beginPath(); g.arc(x - 8 + Math.sin(k * 6 + i) * 6 + k * 22, y - 74 - k * 128, 3 + k * 10, 0, 7); g.fill(); } // from far away, this is all there is to see of it
   },
 };
 /** The same places in the dark; down there it always is. on: a round light somewhere. */
@@ -95,7 +95,7 @@ export const CAVELIGHT = {
     on(MURAL.x, 428, 70, daylight(S.time), 0.95); on(MURAL.x, 400, 40, daylight(S.time), 0.5);
   },
   spring(on) { on(SPRING.x * T, SPRING.y * T, 62, 0x5c9cff, 0.72); }, glowcap(on, k, f, x, y) { on(x, y - 14, 38, 0x60e4ff, 0.8); on(x, y - 16, 16, 0xc0fcff, 0.6); }, crystal(on, k, f, x, y) { on(x, y - 18, 34, 0xa894ff, 0.72); }, crystal2(on, k, f, x, y) { on(x, y - 12, 26, 0xa894ff, 0.66); }, cot(on, k, f, x, y) { on(x, y - 8, 34, 0xffb080, 0.3); },
-  cave(on, k, f, x, y, t, S) { on(x, y - 14, 46, 0xc080ff, k * f); on(x, y + 8, 64, 0xb070ff, k * 0.7 * f); on(x, y - 90, 54, 0x9068e0, k * 0.5 * f); },
+  cave(on, k, f, x, y, t, S) { on(x, y - 14, 46, 0xc080ff, k * f); on(x, y + 8, 64, 0xb070ff, k * 0.7 * f); on(x, y - 96, 66, 0x9a70f4, k * 0.9 * f); on(x + 8, y - 140, 52, 0x9a70f4, k * 0.5 * f); },
 };
 /** One of the five, on a log. */
 export function drawElf(g, S, q, x, y, set, talk) {
