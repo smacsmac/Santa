@@ -58,12 +58,23 @@ export class Dream {
   async load() {
     const turn2 = () => new Promise((r) => setTimeout(r)), work = prepare(), touch = matchMedia('(pointer: coarse)').matches; this.hands.start(); const first = this.choice >= 0 ? this.choice : this.best ?? (touch || (navigator.deviceMemory ?? 8) < 4 || (navigator.hardwareConcurrency ?? 8) < 4 ? 1 : 2);
     const watch = setInterval(() => { this.loaded = max(this.loaded, 0.9 * (work.at.land + work.at.props) / 2); }, 60); let L, O; try { const view = (this.view = new View(this.canvas, first)); work.want(); [L, O] = await work.all; while (!view.ready()) await turn2(); if (this.over) return; view.land(L); await turn2(); view.props(O); await turn2(); } finally { clearInterval(watch); } this.loaded = 0.95;
-    this.ears = new Ears(this.o.sound, O.voices); this.ground = this.view.ground; this.solid = new Solid(this.ground, L.solid); this.build(); await turn2(); this.fit(); if (this.choice < 0) await this.gauge(turn2); this.loaded = 1; this.stage = 'play'; this.tale = this.story(); this.ready = true;
+    this.ears = new Ears(this.o.sound, O.voices); this.ground = this.view.ground; this.solid = new Solid(this.ground, L.solid); this.build(); await turn2(); this.fit(); this.rehearse(); await turn2(); if (this.choice < 0) await this.gauge(turn2); this.loaded = 1; this.stage = 'play'; this.tale = this.story(); this.ready = true;
+  }
+  /** Everything there is, drawn once behind closed eyes: then nothing has to be got ready in the middle of a fight. */
+  rehearse() {
+    const { view } = this, g = view.gl.g, [x, z] = PLACE.edge, y = this.ground.height(x, z), a = [x, y + 2, z - 4], b = [x, y + 3, z - 4], dot = () => ({ n: 1, data: new Float32Array(12).fill(0.1) });
+    for (const hour of [21, this.hour]) view.draw({ eye: [x, y + 2, z + 2], to: [x - 20, y - 4, z - 60], fov: 1, hour, time: 0, focus: [x, y, z], wind: this.wind, lamps: [{ p: a, r: 4, c: [0, 0, 0] }], push: [], people: [{ mesh: 'santa', body: this.hero.body }], blades: [{ from: a, to: b, w: 0.02, power: 1, c: [1, 1, 1] }], trails: [{ n: 4, data: new Float32Array(24).fill(0.1), c: [0, 0, 0] }], sparks: [dot(), dot()], beams: [{ p: a, w: 1, c: [0, 0, 0] }], things: {}, lit: 1, veil: [0, 0, 0, 1] }, 0.016, { now: true });
+    g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));
   }
   /** Draws a few pictures as fast as it can, and decides how fine they may be. */
   async gauge(rest) {
     const g = this.view.gl.g, px = new Uint8Array(4), shot = () => { const t = performance.now(); this.picture(0.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - t; }; this.cam.behind(this.hero); this.cam.step(0.016, [0, 0], this.hero, null, {});
-    for (let tries = 0; tries < 3; tries++) { shot(); await rest(); let ms = 1e9, all = 0; for (let i = 0; i < 4 && all < 240; i++) { const t = shot(); all += t; ms = min(ms, t); await rest(); } this.gauged = ms; if (ms < (this.view.level > 1 ? 11.5 : 15) || this.view.level === 0) break; this.level(ms > 40 ? 0 : this.view.level - 1); } this.best = this.view.level; this.prefer();
+    let rose = false, fell = false;
+    for (let tries = 0; tries < 5; tries++) {
+      shot(); await rest(); let ms = 1e9, all = 0; for (let i = 0; i < 4 && all < 240; i++) { const t = shot(); all += t; ms = min(ms, t); await rest(); } this.gauged = ms; const n = this.view.level, good = ms < (n > 1 ? 11.5 : 15);
+      if (good && ms < 4.2 && n < 3 && !fell) { rose = true; this.level(n + 1); } else if (good || n === 0) break; else { this.level(rose || ms <= 40 ? n - 1 : 0); if (rose) break; fell = true; }
+    }
+    this.best = this.view.level; this.prefer();
   }
   level(n) { const v = this.view; if (n === v.level) return; v.q = { ...LEVELS[n] }; v.level = n; v.outfit(); this.fit(); }
   build() {
@@ -71,7 +82,7 @@ export class Dream {
     this.fires = SET.filter((o) => o.k === 'fire').map((o, i) => ({ p: [o.x, G.height(o.x, o.z) + 0.12, o.z], spell: i === 0 })); this.bells = SET.filter((o) => o.k === 'bell').map((o) => ({ p: [o.x, G.height(o.x, o.z) + o.s, o.z], r: 1.05 * o.s, s: o.s, isle: o.x < -80, t: 9 }));
     this.shards = SHARDS.map((s) => ({ ...s, p: [s.x, G.height(s.x, s.z) + s.up, s.z], got: this.mem.s.includes(s.id), hidden: (s.bell || s.camp || s.last) && !this.mem.s.includes(s.id) })); this.gifts = GIFTS.map(([x, z], i) => ({ i, p: [x, G.height(x, z), z], open: this.mem.gifts.includes(i), yaw: i * 50 })); for (const q of this.gifts) if (!q.open) this.solid.put([q.p[0], q.p[2], 0.55, q.p[1] + 0.9]);
     for (const t of THIEVES) { if (t.first && this.mem.seen) continue; if (t.camp && this.mem.s.includes('camp')) continue; const f = new Penguin(this, { ...t, yaw: rr(0, TAU) }); f.first = t.first; this.foes.push(f); } this.boss = new Knight(this, { x: PLACE.ruin[0], z: PLACE.ruin[1] - 6, yaw: 0 }); this.foes.push(this.boss); if (this.mem.done) { this.boss.to('freed'); this.boss.stone = 0; }
-    this.ember = { p: add(this.fires[0].p, [0, 0.5, 0]), v: [0, 0, 0], on: 0, clock: 0 }; if (this.mem.done) { this.hour = this.hourTo = 21.6; this.lit = 1; } else this.hour = this.hourTo = this.noon();
+    this.ember = { p: add(this.fires[0].p, [0, 0.5, 0]), v: [0, 0, 0], on: 0, clock: 0 }; if (this.mem.done) { this.hour = this.hourTo = 21.6; this.lit = 1; } else this.hour = this.hourTo = this.noon(); this.hero.dress(0.016, { mx: 0, mz: 0 }, 0);
   }
   noon() { return [8.1, 11, 13.6, 16, 18.35, 21.6][this.got] ?? 8.1; }
   tint() { const c = this.o.tint(this.o.seat, this.t * 60); this.hue = [16, 8, 0].map((b) => (((c >> b) & 255) / 255) ** 1.7 * 1.04 + 0.015); if (this.hero) this.hero.tint = this.hero.tint.map((v, i) => lerp(v, this.hue[i], this.ready ? 0.06 : 1)); }
@@ -240,7 +251,8 @@ export class Dream {
   }
   /** The little light that came along. */
   feelEmber(dt) {
-    const e = this.ember, h = this.hero; e.clock += dt; if (!e.on) return; const F0 = this.cam.flatForward, sw = clamp(sin(e.clock * 0.42) * 2.2, -1, 1), dz = 0.3 * sin(e.clock * 1.1); let to = add(h.p, [-F0[2] * sw * 0.86 + F0[0] * dz, 2.02 - 0.55 * sw * sw + 0.1 * sin(e.clock * 2.3), F0[0] * sw * 0.86 + F0[2] * dz]), k = 26; // beside the hat, never in front of it const lead = this.ahead ?? (this.guide > 0 ? this.goal()?.p : null); if (this.boss?.state === 'kneel' && flat(this.boss.p, h.p) < 9 && !this.scene) to = add(this.boss.p, [0, 2.9, 0]); else if (this.locked && this.guarding) to = add(this.locked.head, [0.25 * cos(e.clock * 4), 0.25, 0.25 * sin(e.clock * 4)]); else if (this.line?.who === 'ember' && (this.scene || h.state === 'scene')) { const f = h.fwd; to = add(h.p, [f[0] * 0.75 + f[2] * 0.5, 1.5 + 0.08 * sin(e.clock * 3), f[2] * 0.75 - f[0] * 0.5]); } else if (lead && !this.fight) { const d = sub(lead, h.p), n = hypot(d[0], d[2]) || 1, s = min(n, 4.6 + 0.8 * sin(e.clock * 1.4)); to = [h.p[0] + (d[0] / n) * s, 0, h.p[2] + (d[2] / n) * s]; to[1] = max(this.ground.height(to[0], to[2]), h.p[1] - 1.5) + 1.45 + 0.16 * sin(e.clock * 2.6); k = 14; }
+    const e = this.ember, h = this.hero; e.clock += dt; if (!e.on) return; const F0 = this.cam.flatForward, sw = clamp(sin(e.clock * 0.42) * 2.2, -1, 1), dz = 0.3 * sin(e.clock * 1.1); let to = add(h.p, [-F0[2] * sw * 0.86 + F0[0] * dz, 2.02 - 0.55 * sw * sw + 0.1 * sin(e.clock * 2.3), F0[0] * sw * 0.86 + F0[2] * dz]), k = 26; // beside the hat, never in front of it
+    const lead = this.ahead ?? (this.guide > 0 ? this.goal()?.p : null); if (this.boss?.state === 'kneel' && flat(this.boss.p, h.p) < 9 && !this.scene) to = add(this.boss.p, [0, 2.9, 0]); else if (this.locked && this.guarding) to = add(this.locked.head, [0.25 * cos(e.clock * 4), 0.25, 0.25 * sin(e.clock * 4)]); else if (this.line?.who === 'ember' && (this.scene || h.state === 'scene')) { const f = h.fwd; to = add(h.p, [f[0] * 0.75 + f[2] * 0.5, 1.5 + 0.08 * sin(e.clock * 3), f[2] * 0.75 - f[0] * 0.5]); } else if (lead && !this.fight) { const d = sub(lead, h.p), n = hypot(d[0], d[2]) || 1, s = min(n, 4.6 + 0.8 * sin(e.clock * 1.4) + 0.55 * hypot(h.v[0], h.v[2])); to = [h.p[0] + (d[0] / n) * s, 0, h.p[2] + (d[2] / n) * s]; to[1] = max(this.ground.height(to[0], to[2]), h.p[1] - 1.5) + 1.45 + 0.16 * sin(e.clock * 2.6); k = 14; }
     for (let i = 0; i < 3; i++) { e.v[i] += ((to[i] - e.p[i]) * k - e.v[i] * 7.5) * dt; e.p[i] += e.v[i] * dt; } if (len(sub(to, e.p)) > 22) { e.p = [...to]; e.v = [0, 0, 0]; } if (R() < dt * (16 + len(e.v) * 6)) this.fx.trail(e.p, R() < 0.3 ? [1, 0.8, 1] : VIOLET);
   }
   goal() { const h = this.hero, l = this.shards.filter((s) => !s.got && (!s.last || this.got >= 4)); return l.sort((a, b) => flat(a.p, h.p) - flat(b.p, h.p))[0]; }

@@ -47,7 +47,7 @@ export function plus(a, b, t = 1) { const o = { ...a }; for (const k in b) o[k] 
 
 /** Turns a pose into a matrix for every bone. who: { p, yaw, size }; `ride`: one more turn around the middle of the body, for somersaults. */
 export class Bones {
-  constructor(spec) { this.spec = spec; this.m = spec.rest.map((r) => new Float32Array(r)); this.skin = new Float32Array(BONES * 12); this.hat = spec.hat.map(() => ({ q: [0, 0], v: [0, 0] })); this.sway = { x: [0, 0], v: [0, 0], was: null, vel: [0, 0, 0] }; }
+  constructor(spec) { this.spec = spec; this.m = spec.rest.map((r) => new Float32Array(r)); this.skin = new Float32Array(BONES * 12); this.hat = spec.hat.map(() => ({ q: [0, 0], v: [0, 0] })); this.sway = { x: [0, 0], v: [0, 0], was: null, vel: [0, 0, 0] }; this.solve(EASE, { p: [0, -999, 0], yaw: 0 }); } // from the start it is somewhere, even if nobody can see it
   solve(pose, { p, yaw, size = 1, lean = null }) {
     const { spec: s, m } = this, R = (a) => qeuler(a[0], a[1], a[2]), sq = pose.squash[0], wide = 1 / Math.sqrt(Math.max(0.2, sq));
     // The whole figure: turned about its waist, then put in its place
