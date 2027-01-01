@@ -5,7 +5,7 @@ import { noises, vapour, leaves, tree, stone, shapes, flower, horizon, wonder, K
 import { sculpt } from './sculpt.js';
 import { voices } from './voices.js';
 
-const JOBS = {
+export const JOBS = {
   land(tell) { const s = survey((t) => tell(t * 0.8)), p = plant(s); tell(0.95); const { noise, ripple, W } = noises(); return { H: s.H, land: s.land, info: s.info, ...p, rim: rim(s.height, beyond), noise, ripple, W, far: horizon(beyond) }; },
   props(tell) {
     const o = { vapour: vapour(), leaves: leaves(), trees: {}, stones: {}, people: {} }; tell(0.15);
@@ -17,4 +17,4 @@ const JOBS = {
 };
 /** Everything that can be handed over without copying. */
 const loads = (o, set = new Set()) => { if (!o || typeof o !== 'object') return set; if (ArrayBuffer.isView(o)) set.add(o.buffer); else for (const k in o) loads(o[k], set); return set; };
-self.onmessage = ({ data }) => { try { const out = JOBS[data](((t) => self.postMessage({ job: data, at: t }))); self.postMessage({ job: data, at: 1, out }, [...loads(out)]); } catch (e) { self.postMessage({ job: data, wrong: String(e?.stack ?? e) }); } };
+if (!self.document) self.onmessage = ({ data }) => { try { const out = JOBS[data](((t) => self.postMessage({ job: data, at: t }))); self.postMessage({ job: data, at: 1, out }, [...loads(out)]); } catch (e) { self.postMessage({ job: data, wrong: String(e?.stack ?? e) }); } };

@@ -18,12 +18,18 @@ const VIOLET = [0.72, 0.3, 1], GOLD = [1, 0.78, 0.3], FLAME = [[1, 0.56, 0.18], 
 // --- The workshop: started as soon as somebody finds the cave ---------------------------------------------------------------------
 let made = null;
 export function prepare() {
-  if (made) return made; const o = { at: { land: 0, props: 0 } }, job = (n) => new Promise((ok, no) => { const w = new Worker(new URL('./forge.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data }) => { if (data.wrong) { no(new Error(data.wrong)); w.terminate(); } else if (data.out) { o.at[n] = 1; ok(data.out); w.terminate(); } else o.at[n] = data.at; }; w.onerror = (e) => { no(new Error(e.message || 'worker')); w.terminate(); }; w.postMessage(n); });
+  if (made) return made; const o = { at: { land: 0, props: 0 } }, wanted = new Promise((ok) => (o.want = ok));
+  /** No helpers on this machine? Then it is done here, once the eyes are closed, and the picture stands still meanwhile. */
+  const alone = async (n) => { const { JOBS } = await import('./forge.js'); await wanted; await new Promise((ok) => setTimeout(ok, 60)); return JOBS[n]((t) => { o.at[n] = t; }); };
+  const job = (n) => new Promise((ok, no) => {
+    let w; try { w = new Worker(new URL('./forge.js', import.meta.url), { type: 'module' }); } catch { alone(n).then(ok, no); return; }
+    w.onmessage = ({ data }) => { if (data.wrong) { no(new Error(data.wrong)); w.terminate(); } else if (data.out) { o.at[n] = 1; ok(data.out); w.terminate(); } else o.at[n] = data.at; }; w.onerror = () => { w.terminate(); alone(n).then(ok, no); }; w.postMessage(n);
+  });
   o.all = Promise.all([job('land'), job('props')]); o.all.catch(() => { made = null; }); made = o; return o;
 }
 export const forget = () => { made = null; };
 /** Can this machine dream at all? */
-export const able = () => { try { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return false; const ok = !!g.getExtension('EXT_color_buffer_float') || !!g.getExtension('EXT_color_buffer_half_float'); g.getExtension('WEBGL_lose_context')?.loseContext(); return ok; } catch { return false; } };
+export const able = () => { try { const g = document.createElement('canvas').getContext('webgl2'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return !!g; } catch { return false; } };
 
 // --- What lies where -----------------------------------------------------------------------------------------------------------------
 const SHARDS = [{ id: 'toys', x: 37, z: 8, up: 4.3 }, { id: 'isle', x: -88, z: 1.6, up: 1.1, bell: true }, { id: 'camp', x: PLACE.camp[0], z: PLACE.camp[1], up: 2.3, camp: true }, { id: 'grove', x: 116, z: 23, up: 4.1 }, { id: 'ruin', x: PLACE.ruin[0], z: PLACE.ruin[1] - 6, up: 3.4, last: true }];
@@ -51,7 +57,7 @@ export class Dream {
   // --- Falling asleep -------------------------------------------------------------------------------------------------------------
   async load() {
     const turn2 = () => new Promise((r) => setTimeout(r)), work = prepare(), touch = matchMedia('(pointer: coarse)').matches; this.hands.start(); const first = this.choice >= 0 ? this.choice : this.best ?? (touch || (navigator.deviceMemory ?? 8) < 4 || (navigator.hardwareConcurrency ?? 8) < 4 ? 1 : 2);
-    const watch = setInterval(() => { this.loaded = max(this.loaded, 0.9 * (work.at.land + work.at.props) / 2); }, 60); let L, O; try { const view = (this.view = new View(this.canvas, first)); [L, O] = await work.all; while (!view.ready()) await turn2(); if (this.over) return; view.land(L); await turn2(); view.props(O); await turn2(); } finally { clearInterval(watch); } this.loaded = 0.95;
+    const watch = setInterval(() => { this.loaded = max(this.loaded, 0.9 * (work.at.land + work.at.props) / 2); }, 60); let L, O; try { const view = (this.view = new View(this.canvas, first)); work.want(); [L, O] = await work.all; while (!view.ready()) await turn2(); if (this.over) return; view.land(L); await turn2(); view.props(O); await turn2(); } finally { clearInterval(watch); } this.loaded = 0.95;
     this.ears = new Ears(this.o.sound, O.voices); this.ground = this.view.ground; this.solid = new Solid(this.ground, L.solid); this.build(); await turn2(); this.fit(); if (this.choice < 0) await this.gauge(turn2); this.loaded = 1; this.stage = 'play'; this.tale = this.story(); this.ready = true;
   }
   /** Draws a few pictures as fast as it can, and decides how fine they may be. */
@@ -146,7 +152,7 @@ export class Dream {
   *meeting() {
     const h = this.hero, b = this.boss, again = this.greeted, { cam } = this, [x, z] = PLACE.ruin; this.filmTo = 1; h.turning = h.spin = 0; h.to('scene', { pose: (t) => V.ready(t), k: 8 }); h.lit = 0; h.wait = 0; const c = b.p, go = norm([h.p[0] - c[0], 0, h.p[2] - c[2]]), at = mad(c, go, 7); h.p = [at[0], this.ground.height(at[0], at[2]), at[2]]; h.v = [0, 0, 0]; h.yaw = atan2(-go[0], -go[2]); b.yaw = atan2(go[0], go[2]); const a = b.yaw;
     cam.play((t) => ({ eye: add(c, [sin(a + 0.55 - t * 0.05) * (5.4 - t * 0.14), 0.8 + t * 0.08, cos(a + 0.55 - t * 0.05) * (5.4 - t * 0.14)]), to: add(c, [0, 1.35, 0]), fov: 0.7 }), true); this.greeted = true; if (!again) { yield* this.wait(1.2); yield* this.talk('THERE IS A SPELL ON HIM. WAKE HIM UP, SANTA!'); } this.ears.music(null); b.to('rise'); this.say('rise', c); yield* this.wait(1); this.say('rise', c, 1, 1.2); this.cam.shake(0.3); // the second time, he does not waste words
-    cam.play((t) => ({ eye: add(c, [sin(a - 0.35) * (5.4 - t * 0.35), 0.5 + 0.1 * t, cos(a - 0.35) * (5.4 - t * 0.35)]), to: add(c, [0, 1.7 + 0.1 * t, 0]), fov: 0.68 }), true); yield* this.wait(1.35); this.say('light', c, 1.3, 0.7); this.fx.ring(add(b.body.grip, [0, 1, 0]), b.tint, 1.4); this.cam.shake(0.4); this.ears.music('duel'); if (!again) { this.card = { s: 'THE NUTCRACKER KNIGHT', t: 0, end: 3.2, style: 'fire' }; yield* this.wait(1.9); } h.draw(); cam.play((t) => ({ eye: add(h.p, [sin(h.yaw + 0.7) * 2.7, 0.85, cos(h.yaw + 0.7) * 2.7]), to: add(h.p, [0, 1.05, 0]), fov: 0.72 }), true); yield* this.wait(again ? 0.9 : 1.5);
+    cam.play((t) => ({ eye: add(c, [sin(a - 0.35) * (5.4 - t * 0.35), 0.5 + 0.1 * t, cos(a - 0.35) * (5.4 - t * 0.35)]), to: add(c, [0, 1.7 + 0.1 * t, 0]), fov: 0.68 }), true); yield* this.wait(1.35); this.say('light', c, 1.3, 0.7); this.fx.ring(add(b.body.grip, [0, 1, 0]), b.tint, 1.4); this.cam.shake(0.4); this.ears.music('duel'); if (!again) { this.card = { s: 'THE NUTCRACKER KNIGHT', t: 0, end: 3.2, style: 'fire', y: 252 }; yield* this.wait(1.9); } h.draw(); cam.play((t) => ({ eye: add(h.p, [sin(h.yaw + 0.7) * 2.7, 0.85, cos(h.yaw + 0.7) * 2.7]), to: add(h.p, [0, 1.05, 0]), fov: 0.72 }), true); yield* this.wait(again ? 0.9 : 1.5);
     this.arena = true; this.task = null; b.reset(); b.p = [...c]; b.calm = 1.6; h.to('stand'); cam.behind(h); cam.yaw += 0.42; cam.pitch = 0.24; cam.play(null, true); this.filmTo = 0; this.once('parry', '{guard} JUST BEFORE HE STRIKES: YOU THROW HIM OFF BALANCE!', { hold: 2.5 });
   }
   angry(b) { this.say('clack', b.p, 1.2, 0.8); this.cam.shake(0.5); this.fx.wave(add(b.p, [0, 0.1, 0]), b.tint, 5); this.once('angry', 'HE IS GETTING FASTER! STAY LIGHT ON YOUR FEET!'); }
