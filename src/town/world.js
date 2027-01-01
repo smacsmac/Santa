@@ -239,6 +239,7 @@ function deepen(R, r) {
   // The way in, and the trees that hide it. Farms that are older than this get both the next time somebody comes home
   R.mend = (old = true) => {
     if (!old) return;
+    if ([0, 1, 2].some((i) => ['igloo', 'stable'].includes(R.thing(gap - 1 + i, Y - 3)?.kind))) for (let x = gap - 5; x < gap + 7; x++) { if (R.thing(x, Y - 2)?.fixed) R.drop(R.thing(x, Y - 2)); if (R.at(x, Y - 2) === BANK) R.ground[(Y - 2) * W + x] = SNOW; } // somebody has built a home right in front of it: then one can walk round it
     for (let y = Y - 4; y < Y; y++) for (let x = gap - (y < Y - 2 ? 2 : 0); x < gap + (y < Y - 2 ? 4 : 2); x++) { for (const t of [R.thing(x, y)]) if (t?.fixed) R.drop(t); if (R.at(x, y) === BANK) R.ground[y * W + x] = SNOW; }
     for (let y = Y - 3; y < Y + 3; y++) for (let i = 0; i < 2; i++) { const x = way(y) + i; if (!R.thing(x, y) && R.at(x, y) === SNOW) R.put(y > Y ? (i ? 'fern' : 'bush') : 'fir', x, y, { v: Math.floor(r() * 3) }); }
   };

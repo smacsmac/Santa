@@ -31,7 +31,7 @@ Dans **Christmas Town** (niveau 2), les boutons servent à la vie de tous les jo
 | --- | --- | --- | --- | --- |
 | Marcher | Flèches ou ZQSD / WASD | 8, 4, 5, 6 | Croix ou stick | Pouce gauche |
 | Parler, ouvrir, récolter, dormir ; sinon s'envoler (garder appuyé) | Espace | 0 | A (vert) | Bouton vert |
-| Utiliser l'outil choisi | X (ou L), ou un clic | Entrée ou + | X (bleu) | Bouton bleu |
+| Utiliser l'outil choisi (garder appuyé : on continue jusqu'à ce que l'arbre tombe ou que la pierre casse) | X (ou L), ou un clic | Entrée ou + | X (bleu) | Bouton bleu |
 | Pêcher : lancer la ligne (garder appuyé : plus loin) | X (ou L), ou la souris | Entrée ou + | X (bleu) | Bouton bleu |
 | Pêcher : ferrer quand ça mord, puis garder appuyé pour monter | Espace | 0 | A (vert) | Bouton vert |
 | Traire : une main, puis l'autre | Espace et X à tour de rôle, ou cliquer | 0 et Entrée à tour de rôle | A et X à tour de rôle | Boutons vert et bleu |
@@ -256,6 +256,38 @@ Les barrières se posent l'une après l'autre et se relient toutes seules. La ha
 
 Les barrières rouges et blanches marquent les chemins vers la suite : le nord de la plage, les mines.
 
+### Une rumeur
+
+Nougat raconte que, certaines nuits, une lueur brille derrière les arbres, tout en bas de la ferme. Il paraît même qu'on y voit de toutes petites traces de pas...
+
+<details>
+<summary><b>Pour les grands : le secret (attention, ça gâche la surprise !)</b></summary>
+
+![Le rêve](preview-dream.jpg)
+
+**Le trouver.** Tout en bas de la ferme, un peu à droite du milieu, de petites traces de pas vont droit dans les arbres. Il suffit de couper quelques sapins : derrière, il y a une clairière et une grotte. Elle n'apparaît sur la carte du monde qu'une fois trouvée.
+
+**Y entrer.** Les cinq elfes du niveau 0 y vivent autour d'un feu qui ne s'éteint jamais. On choisit une plante dans sa barre (un champignon, par exemple : il en pousse dans la grotte) et on la lance dans le feu avec le bouton bleu. Le feu devient violet, et le bouton vert s'affiche au-dessus. À deux, le jeu pose la question à chaque joueur, et on ne part que si les deux disent oui.
+
+**Le rêve.** Une vallée en 3D, pour un seul joueur : des montagnes, un lac, des forêts, de l'herbe qui bouge dans le vent, et le soleil qui se couche peu à peu. Braise, une petite flamme, explique tout. Il faut retrouver les cinq morceaux d'une étoile, réveiller un grand chevalier, et six cadeaux cachés donnent des cœurs en plus. On peut se réveiller à tout moment avec le menu de pause : on retourne dans la grotte, là où on était, et ce qu'on a trouvé est gardé. À deux, le même menu permet de passer la main à l'autre.
+
+| Dans le rêve | Clavier et souris | Manette | Tactile |
+| --- | --- | --- | --- |
+| Marcher, regarder autour | Flèches ou ZQSD / WASD, la souris | Stick gauche, stick droit | Pouce gauche, pouce droit |
+| Sauter ; garder appuyé en l'air : jetpack | Espace | A | Haut |
+| Coup de sabre ; garder appuyé puis lâcher : toupie | X, ou clic gauche | X ou RT | Sabre |
+| Garde : le sabre protège, et on ne quitte plus l'ennemi des yeux | Z ou Q, ou clic droit | LT | Garde |
+| Rouler ; garder appuyé : courir | C | B ou RB | Roule |
+| Demander le chemin à Braise | V ou E | Y | ? |
+| Pause, se réveiller | Échap | Start | En haut à droite |
+
+- **En garde**, on tourne autour de l'ennemi. Saut et direction : un pas de côté, ou un **salto arrière**. Le salto marche aussi sans la garde, avec le stick en arrière et le saut en même temps.
+- **Esquiver au dernier moment** ralentit le temps : c'est l'occasion de frapper.
+- **Lever la garde juste au moment du coup** le renvoie.
+- **L'image** s'adapte toute seule à l'ordinateur. Le menu de pause permet aussi de choisir : rapide, équilibrée, belle ou superbe. Sur un appareil qui ne connaît pas la 3D (WebGL2), un elfe le dit, et rien d'autre ne change.
+
+</details>
+
 ## Où en est le jeu
 
 - [x] Écran titre, choix du personnage, musique et effets sonores
@@ -274,6 +306,7 @@ Les barrières rouges et blanches marquent les chemins vers la suite : le nord d
 - [x] Christmas Town, quatrième partie : la forêt, deux rennes de plus, le lait, le fromage, le cuivre et l'argent, de nouvelles plantes et constructions
 - [x] Carte du monde, thèmes de couleur, grand igloo à deux pièces, bâtiments à déplacer, traînées des rennes
 - [x] Christmas Town, cinquième partie : le centre-ville, le château, son salon et le bar de Clémentine
+- [x] Bouton bleu à garder appuyé pour couper, et un secret, quelque part dans la ferme
 - [ ] Christmas Town, la suite : les boutiques du centre-ville, l'étage du château, les mines
 
 ## Organisation du code
@@ -285,7 +318,8 @@ Aucune installation ni compilation : du JavaScript simple. Tous les dessins et t
 - `src/stage/` : le niveau (`level.js` = plan des salles, `player.js` = mouvements des héros, `team.js` = le duo et le partenaire automatique, `saber.js` = sabres laser, `foes.js` = ennemis, `things.js` et `relics.js` = objets et pièges, `story.js` = cinématiques, `flight.js` = vol, `finale.js` = fin)
 - `src/voyage/` : le bateau (`roles.js` = qui conduit et qui défend, `course.js` = plan du parcours, `items.js` = obstacles et bonbons, `boat.js` = bateau et équipage, `gunner.js` = lance-neige, `pirates.js` = manchots pirates et Capitaine, `sea.js` = mer, ciel et coucher de soleil, `view.js` = perspective, `tale.js` = petites scènes)
 - `src/deck/` : le bateau vu de côté (`course.js` = plan du parcours, `items.js` = obstacles et trésors, `boat.js` = saut et plongée, `guard.js` = renvoi des boules, `foes.js` = pirates, prison et Capitaine, `night.js` = ciel et mer, `tale.js` = petites scènes)
-- `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `folk.js` = les six habitants et ce qui est à chacun, `farmer.js` = mouvements et outils, `way.js` = les huit directions, `fishing.js` = pêche, poissons et canards, `reindeer.js` = rennes, `dairy.js` = traite et machine à fromage, `castle.js` = habitants du château et de la ville, `drinks.js` = effets des boissons, `citizens.js` = passants, `city.js` = lumières de la ville, `map.js` = carte du monde, `theme.js` = couleurs, `cosy.js` = grand igloo, `trail.js` = traînées, `birds.js` = rouges-gorges, `build.js` = constructions de Nougat, `items.js` = objets, plats et cannes, `panel.js` = sac, coffres, album des poissons et noms des rennes, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
+- `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `folk.js` = les six habitants et ce qui est à chacun, `farmer.js` = mouvements et outils, `way.js` = les huit directions, `cave.js` et `elves.js` = un endroit secret, `fishing.js` = pêche, poissons et canards, `reindeer.js` = rennes, `dairy.js` = traite et machine à fromage, `castle.js` = habitants du château et de la ville, `drinks.js` = effets des boissons, `citizens.js` = passants, `city.js` = lumières de la ville, `map.js` = carte du monde, `theme.js` = couleurs, `cosy.js` = grand igloo, `trail.js` = traînées, `birds.js` = rouges-gorges, `build.js` = constructions de Nougat, `items.js` = objets, plats et cannes, `panel.js` = sac, coffres, album des poissons et noms des rennes, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
+- `src/dream/` : ce qu'il y a au bout du secret, un petit moteur 3D fait maison (WebGL2, sans bibliothèque) : `dream.js` = l'histoire et la boucle, `render.js`, `gl.js` et `glsl.js` = l'image, `land.js`, `place.js` et `props.js` = le paysage, `sculpt.js`, `sdf.js`, `spec.js` et `rig.js` = les personnages, `moves.js` = leurs gestes, `hero3.js` et `foes3.js` = Santa et les ennemis, `cam.js` = la caméra, `fx3.js` = étincelles et flammes, `hands.js` = commandes, `hud3.js` = affichage, `sound3.js`, `voices.js` et `tunes.js` = le son. Tout est construit par `forge.js`, en arrière-plan, et chargé seulement quand on trouve la grotte
 - `src/art/` : village, Santa, princesse, portraits, logo, villageois, prison, usine, île, temple, forêt. Les décors du niveau sont peints en arrière-plan (`worker.js`) pendant les menus
 - `src/audio/` : instruments, musique, moteur sonore
 - `src/core/` : outils de dessin pixel art, police, commandes, particules, sauvegarde
@@ -300,4 +334,4 @@ puis ouvrir http://localhost:8000.
 
 ## Musique
 
-Arrangements originaux d'airs du domaine public : « Shchedryk » (titre), « God Rest Ye Merry, Gentlemen » (prison et directeur), « Deck the Halls » (usine), « Jingle Bells » (île), « We Three Kings » (temple), « I Saw Three Ships » (bateau et Capitaine), « Good King Wenceslas » (passe de glace), « Shchedryk » encore (sous les étoiles), « Mon beau sapin » (ferme), « Es ist ein Ros entsprungen » (forêt), « Joy to the World » (centre-ville), « Greensleeves » (château) et « Douce nuit » (cellule, bateau et soirées à la ferme). Le reste est original.
+Arrangements originaux d'airs du domaine public : « Shchedryk » (titre), « God Rest Ye Merry, Gentlemen » (prison et directeur), « Deck the Halls » (usine), « Jingle Bells » (île), « We Three Kings » (temple), « I Saw Three Ships » (bateau et Capitaine), « Good King Wenceslas » (passe de glace), « Shchedryk » encore (sous les étoiles), « Mon beau sapin » (ferme), « Es ist ein Ros entsprungen » (forêt), « Joy to the World » (centre-ville), « Greensleeves » (château), la « Danse de la fée Dragée » de Tchaïkovski (un duel secret) et « Douce nuit » (cellule, bateau et soirées à la ferme). Le reste est original.
