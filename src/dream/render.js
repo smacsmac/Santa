@@ -23,7 +23,9 @@ export function daylight(h) {
 }
 
 // --- How much of everything --------------------------------------------------------------------------------------------
+// The first one is for a machine that has to paint every dot itself, without a graphics card: see `plain` in glsl.js.
 export const LEVELS = [
+  { name: 'light', plain: true, scale: 1, samples: 0, far: 512, wide: 512, near: 256, blades: 220, full: 5, reach: 15, flowers: 0, cards: 7, view: 0.45, dome: 512, puff: 24, motes: 0, bloom: 2, near1: 15 },
   { name: 'low', scale: 0.62, samples: 0, far: 1024, wide: 1024, near: 512, blades: 1500, full: 6, reach: 46, flowers: 30, cards: 16, view: 0.7, dome: 768, puff: 20, motes: 60, bloom: 3, near1: 45 },
   { name: 'medium', scale: 0.8, samples: 2, far: 2048, wide: 1024, near: 1024, blades: 2600, full: 7.5, reach: 62, flowers: 42, cards: 24, view: 0.85, dome: 1024, puff: 14, motes: 120, bloom: 4, near1: 60 },
   { name: 'high', scale: 1, samples: 4, far: 2048, wide: 2048, near: 1024, blades: 4096, full: 9, reach: 84, flowers: 60, cards: 34, view: 1, dome: 1536, puff: 14, motes: 200, bloom: 4, near1: 80 },
@@ -38,11 +40,15 @@ function cast(sun, at, half, deep, dots) {
 }
 
 export class View {
-  constructor(canvas, level = 2) { this.gl = new GL(canvas); this.canvas = canvas; this.q = { ...LEVELS[level] }; this.level = level; this.frameNo = 0; this.time = 0; this.data = new Float32Array(G.FRAME); this.gl.share(this.data); this.people = {}; this.programs(); }
+  constructor(canvas, pick = () => 3) { this.gl = new GL(canvas); const level = pick(this.gl); this.canvas = canvas; this.q = { ...LEVELS[level] }; this.level = level; this.frameNo = 0; this.time = 0; this.data = new Float32Array(G.FRAME); this.gl.share(this.data); this.people = {}; this.programs(); }
   programs() {
-    const { gl } = this, P = (this.P = {});
-    for (const k of ['person', 'personShadow', 'ground', 'groundShadow', 'range', 'grass', 'flowers', 'stones', 'stonesShadow', 'cards', 'cardsShadow', 'sky', 'puff', 'water', 'blade', 'ribbon', 'motes', 'fluff', 'lights', 'beam', 'bright', 'down', 'up', 'rays', 'finish']) P[k] = gl.program(k, G[k].vs, G[k].fs, G[k].attribs, ['person', 'ground', 'stones', 'finish'].includes(k));
+    this.sets = {}; this.P = this.compile(['personShadow', 'groundShadow', 'stonesShadow', 'cardsShadow', 'puff', 'blade', 'ribbon', 'motes', 'fluff', 'lights', 'beam', 'bright', 'down', 'up', 'rays', 'finish']); this.dress(); Object.assign(this.P, this.next); this.next = null;
   }
+  compile(list, plain) { const o = {}; for (const k of list) { const s = (plain && G[`plain${k[0].toUpperCase()}${k.slice(1)}`]) || G[k], say = (t) => (plain ? t.replace('\n', '\n#define PLAIN\n') : t); o[k] = this.gl.program(k, say(s.vs), say(s.fs), s.attribs, ['person', 'ground', 'stones', 'finish'].includes(k)); } return o; }
+  /** Whatever has light falling on it comes in two kinds, a fine one and a plain one. Nobody waits for the one that is not worn. */
+  dress() { const k = this.q.plain ? 'plain' : 'fine'; this.next = this.sets[k] ??= this.compile(['person', 'ground', 'range', 'grass', 'flowers', 'stones', 'cards', 'sky', 'water'], k === 'plain'); }
+  /** Changes clothes as soon as the new ones are ready; until then the old ones will do. */
+  change() { if (!this.next) return true; try { if (!this.gl.ready()) return false; Object.assign(this.P, this.next); } catch (e) { console.warn(e.message); } this.next = null; return true; }
   ready() { return this.gl.ready(); }
 
   // --- From the workshop to the card ---------------------------------------------------------------------------------
@@ -78,7 +84,7 @@ export class View {
   }
   /** Everything whose size depends on how good the picture should be. */
   outfit() {
-    const { gl, q } = this, { g } = gl; for (const k of ['farA', 'farB', 'wideA', 'wideB', 'nearT', 'dome0', 'dome1', 'dome2']) this[k]?.free();
+    const { gl, q } = this, { g } = gl; this.dress(); for (const k of ['farA', 'farB', 'wideA', 'wideB', 'nearT', 'dome0', 'dome1', 'dome2']) this[k]?.free();
     const sh = (n) => gl.target({ w: n, h: n, color: false, depth: true, shadow: true }); this.farA = sh(q.far); this.farB = sh(q.far); this.wideA = sh(q.wide); this.wideB = sh(q.wide); this.nearT = sh(q.near); for (const k of [0, 1, 2]) { this[`dome${k}`] = gl.target({ w: q.dome, h: q.dome }); gl.into(this[`dome${k}`]); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); }
     this.bake = { far: null, wide: null }; this.cloud = { a: 0, b: 1, c: 2, tile: 0, mix: 1 }; this.size = null;
   }
@@ -119,7 +125,7 @@ export class View {
   // --- One picture -----------------------------------------------------------------------------------------------------------
   /** s: { eye, to, fov, roll, hour, focus, wind, lamps, push, people, blades, trails, sparks: [glow, matte], beams, bloom, veil, bars, dream, burn, lit } */
   draw(s, dt, { now = false } = {}) {
-    const { gl, q, T, P } = this, { g } = gl; if (gl.lost) return; this.time = s.time; this.frameNo++; gl.calls = 0; gl.tris = 0; const [W, H] = this.size, D = daylight(s.hour), F = this.data;
+    this.change(); const { gl, q, T, P } = this, { g } = gl; if (gl.lost) return; this.time = s.time; this.frameNo++; gl.calls = 0; gl.tris = 0; const [W, H] = this.size, D = daylight(s.hour), F = this.data;
     const aspect = W / H, tan = Math.tan(s.fov / 2), up = s.roll ? [Math.sin(s.roll), Math.cos(s.roll), 0] : [0, 1, 0], view = lookAt(s.eye, s.to, up), vp = mmul(perspective(s.fov, aspect, 0.12, 5200), view), planes = frustum(vp), right = [view[0], view[4], view[8]], top = [view[1], view[5], view[9]], eye = s.eye;
     this.shadows(D.sun, s.focus, now || !this.bake.wide?.m || !this.bake.far?.m); const N = cast(D.sun, add(s.focus, [0, 0.6, 0]), 9.5, 24, q.near);
     F.set(vp, 0); F.set(this.bake.far.m, 16); F.set(N.pic, 32); F.set([...eye, s.time], 48); F.set([...D.sun, 1], 52); F.set([...D.light, 0.62 * (1 - D.night * 0.5)], 56); F.set([...D.sky, D.bright * (s.bright ?? 1)], 60); F.set([...D.earth, 0], 64); F.set([...D.haze, D.thick * (s.thick ?? 1)], 68); F.set([...D.glow, 0.011], 72); F.set([...s.wind, 0], 76);
@@ -155,7 +161,7 @@ export class View {
     }
   }
   drawTrees(light, sees, eye, right, top) {
-    const { gl, q, T } = this, { g } = gl, full = q.cards, cuts = [full * 1.3, full * 2.6, full * 5.5, 1e9], fade = this.main ? 1 : 0;
+    const { gl, q, T } = this, { g } = gl, full = q.cards, cuts = [full * 1.3, full * 2.6, q.plain ? 90 : full * 5.5, 1e9], fade = this.main ? 1 : 0, few = q.plain ? 0.028 : 0.085;
     for (const t of this.trees) {
       const n = [0, 0, 0, 0], list = t.list, far = t.k === 'bush' ? 95 * q.view : 560; t.near = [1e9, 1e9, 1e9, 1e9];
       for (let i = 0; i < list.length; i += COPY) { const x = list[i], y = list[i + 1], z = list[i + 2], S = list[i + 3], d = Math.hypot(x - eye[0], y + t.mid * S - eye[1], z - eye[2]); if (d > far || !sees(x, y + t.mid * S, z, t.r * S)) continue; const k = d < cuts[0] ? 0 : d < cuts[1] ? 1 : d < cuts[2] ? 2 : 3, to = t.rings[k].b.data; for (let c = 0; c < COPY; c++) to[n[k] + c] = list[i + c]; n[k] += COPY; const e = Math.hypot(x - eye[0], y - eye[1], z - eye[2]); if (e < t.near[k]) t.near[k] = e; }
@@ -163,7 +169,7 @@ export class View {
     }
     gl.use(this.P.stones, light); for (const t of this.trees) t.rings.forEach((r, k) => { if (r.wood && t.seen[k] && k < 3) gl.draw(r.wood, t.seen[k]); });
     g.disable(g.CULL_FACE); if (fade) { g.enable(g.SAMPLE_ALPHA_TO_COVERAGE); g.colorMask(true, true, true, false); } gl.use(this.P.cards, { ...light, uLeaf: T.leaf, uHard: fade ? 0 : 1, uRight: right, uTop: top });
-    for (const t of this.trees) for (let k = 0; k < 4; k++) if (t.seen[k]) { const want = clamp((full / Math.max(1, t.near[k])) ** 1.15, 0.085, 1); gl.set({ uCard: [t.leaf, t.count, full, 0] }); gl.draw(t.rings[k].cards, t.seen[k], 0, Math.min(t.count, Math.ceil(t.count * (want + 0.01))) * 6); }
+    for (const t of this.trees) for (let k = 0; k < 4; k++) if (t.seen[k]) { const want = clamp((full / Math.max(1, t.near[k])) ** 1.15, few, 1); gl.set({ uCard: [t.leaf, t.count, full, few] }); gl.draw(t.rings[k].cards, t.seen[k], 0, Math.min(t.count, Math.ceil(t.count * (want + 0.01))) * 6); }
     g.colorMask(true, true, true, true); g.disable(g.SAMPLE_ALPHA_TO_COVERAGE); g.enable(g.CULL_FACE);
   }
   drawGrass(light, sees, eye, s) {

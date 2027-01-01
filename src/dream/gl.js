@@ -12,6 +12,11 @@ export class GL {
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     this.frame = g.createBuffer(); this.current = null; this.units = [];
   }
+  /** Who draws for us, by the name on its box. soft: there is no graphics card at all, and the processor has to do it. */
+  who() {
+    const { g } = this, e = g.getExtension('WEBGL_debug_renderer_info'), raw = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER) ?? ''), m = /^ANGLE \((.*)\)\s*$/.exec(raw), name = m ? m[1].split(', ').slice(1).join(', ') || m[1] : raw;
+    return { soft: /swiftshader|basic render|llvmpipe|softpipe|\bwarp\b|software/i.test(raw), name: name.replace(/\((R|TM|C)\)/gi, '').replace(/\s*\(0x[0-9a-f]+\)/gi, '').replace(/(\s+(Direct3D|OpenGL|Vulkan|Metal|vs_\d)|,).*$/i, '').replace(/[^A-Za-z0-9 .+-]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 32) };
+  }
   /** Compiling happens on the side where the browser can do that; see ready(). attribs: names in order. must: no picture without it. */
   program(name, vs, fs, attribs = [], must = true) { const o = { name, must, off: false, done: false, at: {}, ...this.build(vs, fs, attribs) }; this.programs.push(o); return o; }
   build(vs, fs, attribs = []) {

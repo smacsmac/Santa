@@ -290,7 +290,7 @@ Nougat raconte que, certaines nuits, une lueur brille derrière les arbres, tout
 - **En garde**, on tourne autour de l'ennemi. Saut et direction : un pas de côté, ou un **salto arrière**. Le salto marche aussi sans la garde, avec le stick en arrière et le saut en même temps.
 - **Esquiver au dernier moment** ralentit le temps : c'est l'occasion de frapper.
 - **Lever la garde juste au moment du coup** le renvoie.
-- **L'image** s'adapte toute seule à l'ordinateur. Le menu de pause permet aussi de choisir : rapide, équilibrée, belle ou superbe. Sur un appareil qui ne connaît pas la 3D (WebGL2), un elfe le dit, et rien d'autre ne change.
+- **L'image** s'adapte toute seule à l'ordinateur. Le menu de pause permet aussi de choisir : légère, rapide, équilibrée, belle ou superbe. Il dit aussi, tout en bas, quelle carte graphique dessine et combien d'images par seconde elle fait. Si le navigateur n'a pas de carte graphique (ou ne s'en sert pas), le rêve passe tout seul à l'image légère : la même vallée, avec moins d'herbe et une lumière plus simple. Sur un appareil qui ne connaît pas la 3D (WebGL2), un elfe le dit, et rien d'autre ne change.
 
 </details>
 
