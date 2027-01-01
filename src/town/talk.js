@@ -7,9 +7,10 @@ import { HEROES, base } from '../stage/heroes.js';
 import { frame, openBox } from './panel.js';
 import { themeOf } from './theme.js';
 import { T, SPOT } from './world.js';
-import { ITEMS, MEALS, RODS, RANKS, SEEDS, count, take, stow, room, SEED_COST, BAIT_COST } from './items.js';
+import { nameOf as nameOfItem, ITEMS, MEALS, RODS, RANKS, SEEDS, count, take, stow, room, SEED_COST, BAIT_COST } from './items.js';
 import { PLANS, plotFor, build, standing, movable, spend, lacks, bill, have } from './build.js';
 import { BOOKS } from './cosy.js';
+import { FIRST, missing, rescue } from './toolbox.js';
 import { herdOf, homeOf, nameOf as called, suggest, sendHome, promote, noseOf, pip, BAG } from './reindeer.js';
 import { machine, sitDown, milked } from './dairy.js';
 import { CITY, CITY_SIGNS, CITY_TALKS, resident } from './castle.js';
@@ -250,6 +251,10 @@ export const TALKS = {
     }
     if (p.quest === 1) {
       const n = count(p.bag, 'snow');
+      if (n < SNOW_NEEDED && !count(p.bag, 'shovel')) { // without one, nobody gets any further
+        rescue(S, p); if (!count(p.bag, 'shovel')) { S.sound('deny'); yield* N('YOUR BAG IS FULL!'); return; }
+        S.got(p, 'shovel', 1); S.sting('friend'); S.save(); yield* N('WHERE IS YOUR SHOVEL? NEVER MIND, HERE IS ANOTHER ONE!'); return;
+      }
       if (n < SNOW_NEEDED) { yield* N(n ? 'GOOD START! I NEED 20 SNOW FOR AN IGLOO.' : 'NO SNOW YET? THERE IS PLENTY ALL AROUND US!'); return; }
       yield* N('WHAT LOVELY SNOW! NOW, WHERE SHALL WE BUILD? YOU CHOOSE!');
       yield* site(S, p);
@@ -259,16 +264,17 @@ export const TALKS = {
     if (S.told.has('tamed') && !S.told.has('workshop')) { S.told.add('workshop'); yield* N('A REINDEER! HOW WONDERFUL! IT NEEDS A PLACE OF ITS OWN NEXT TO YOUR IGLOO.'); yield* N(fill('A CANDY CANE POST: {cost}. AND LATER, A STABLE FOR NEW FRIENDS!', { cost: bill(PLANS.hitch.cost) })); }
     if (!S.told.has('movers')) { S.told.add('movers'); yield* N('BY THE WAY: I CAN MOVE ANY BUILDING FOR YOU, FOR FREE! EVEN YOUR IGLOO.'); if (!S.homes[p.own]?.big) yield* N(fill('AND I CAN BUILD YOU A BIGGER IGLOO, WITH A SECOND ROOM! IT TAKES {list}.', { list: bill(PLANS.igloo2.cost) })); }
     if (S.day > 1 && !S.told.has('glade') && !S.told.has('rumour')) { S.told.add('rumour'); yield* N('FUNNY... LAST NIGHT, I SAW A GLOW BEHIND THE TREES, AT THE VERY BOTTOM OF YOUR FARM.'); }
-    const k = yield* N(some(['HELLO, NEIGHBOUR! WHAT CAN I DO FOR YOU?', 'WHAT A BEAUTIFUL DAY FOR BUILDING!', 'BRR, LOVELY WEATHER! HOW IS THE FARM?']), [{ s: 'BUILD SOMETHING', icon: 'hammer' }, { s: 'MOVE A BUILDING', icon: 'igloo' }, { s: 'BUY 5 SEEDS', icon: 'seeds', price: 5 * SEED_COST }, { s: 'BUY 1 SEED', icon: 'seeds', price: SEED_COST }, 'THE BOAT', 'GOODBYE!']);
+    const k = yield* N(some(['HELLO, NEIGHBOUR! WHAT CAN I DO FOR YOU?', 'WHAT A BEAUTIFUL DAY FOR BUILDING!', 'BRR, LOVELY WEATHER! HOW IS THE FARM?']), [{ s: 'BUILD SOMETHING', icon: 'hammer' }, { s: 'MOVE A BUILDING', icon: 'igloo' }, { s: 'BUY 5 SEEDS', icon: 'seeds', price: 5 * SEED_COST }, { s: 'BUY 1 SEED', icon: 'seeds', price: SEED_COST }, { s: 'I LOST MY TOOLS', icon: 'axe' }, 'THE BOAT', 'GOODBYE!']);
     if (k === 0) { yield* workshop(S, p, N); return; }
     if (k === 1) { yield* removal(S, p, N); return; }
+    if (k === 4) { yield* lost(S, p, N); return; }
     if (k < 4) {
       const n = k > 2 ? 1 : 5, cost = n * SEED_COST;
       if (S.money < cost) { S.sound('deny'); yield* N('OH, YOU DO NOT HAVE ENOUGH COINS. SELL SOMETHING FIRST!'); return; }
       if (!room(p.bag, 'seeds')) { S.sound('deny'); yield* N('YOUR BAG IS FULL!'); return; }
       S.money -= cost; stow(p.bag, 'seeds', n); S.got(p, 'seeds', n); S.sound('coin');
       yield* N('HERE YOU ARE! THREE NIGHTS, AND THEY ARE RIPE.');
-    } else if (k === 4) {
+    } else if (k === 5) {
       if (S.money < REPAIR) { yield* N(tr('YOU HAVE {n} COINS OUT OF 5000. KEEP GOING!').replace('{n}', S.money)); return; }
       yield* N('5000 COINS! INCREDIBLE! BUT... WAIT A MOMENT.');
       yield* N('LOOK WHAT I FOUND IN MY TOOLBOX: AN OLD PLAN! THAT IS NOT A BOAT...');
@@ -318,6 +324,25 @@ function* workshop(S, p, N) {
   yield* N(plan.done ?? 'DONE! IT LOOKS LOVELY THERE. THE AXE TAKES IT AWAY AGAIN.');
 }
 const LIFT = { igloo: 'YOUR IGLOO', igloo2: 'YOUR IGLOO', hitch: 'YOUR POST', stable: 'THE STABLE', press: 'THE CHEESE MACHINE', trunk: 'A BIG CHEST', fountain: 'THE FOUNTAIN' };
+/** AXE, PICKAXE, HOE */
+const names = (p, ids) => ids.map((id) => tr(nameOfItem(id, p.look))).join(', ');
+/** Whoever has lost their tools gets them back, in the chest at home. */
+function* lost(S, p, N) {
+  const less = missing(S, p), chest = FIRST.filter((id) => !count(p.bag, id)), bag = FIRST.filter((id) => count(p.bag, id));
+  if (!less.length) {
+    yield* N('LOST? LET ME SEE... NO, YOU STILL HAVE ALL OF THEM!');
+    if (bag.length) yield* N(fill('IN YOUR BAG: {list}.', { list: names(p, bag) })); if (chest.length) yield* N(fill('IN THE CHEST IN YOUR IGLOO: {list}.', { list: names(p, chest) }));
+    return;
+  }
+  if (yield* N(fill('OH DEAR! THIS IS MISSING: {list}. SHALL I PUT IT BACK INTO YOUR CHEST?', { list: names(p, less) }), ['YES, PLEASE!', 'NOT NOW'])) { yield* N('AS YOU LIKE! I AM ALWAYS HERE.'); return; }
+  for (let i = 0; i < 70; i++) { if (i % 18 === 4) S.sound('knock'); yield; }
+  const { found, made, left, bagged } = rescue(S, p); S.save();
+  if (found.length || made.length) { S.sting('found'); p.cheer = 50; }
+  if (found.length) yield* N(fill('I FOUND THIS SOMEWHERE ELSE, AND PUT IT BACK: {list}.', { list: names(p, found) }));
+  if (made.length) yield* N(fill('THIS WAS NOWHERE, SO I MADE IT AGAIN: {list}.', { list: names(p, made) }));
+  if (left.length) { S.sound('deny'); yield* N(fill('BUT THERE IS NO ROOM FOR THIS: {list}. EMPTY A FEW SQUARES, AND COME BACK!', { list: names(p, left) })); return; }
+  yield* N(bagged ? 'YOUR CHEST WAS FULL. LOOK IN YOUR BAG AS WELL!' : 'IT IS ALL IN THE CHEST IN YOUR IGLOO. THAT CHEST ALWAYS STAYS WITH YOU!');
+}
 /** Something that stands already goes somewhere else, with everything in it, and it costs nothing. */
 function* removal(S, p, N) {
   const all = movable(S, p), many = (k) => all.filter((t) => t.kind === k), old = all[yield* N('MOVE SOMETHING? NO TROUBLE AT ALL, AND IT COSTS NOTHING! WHAT SHALL I CARRY?', [...all.slice(0, 9).map((t) => ({ s: many(t.kind).length > 1 ? `${tr(LIFT[t.kind])} ${many(t.kind).indexOf(t) + 1}` : LIFT[t.kind], icon: t.kind })), 'NOTHING TODAY'])];
@@ -394,6 +419,7 @@ function* tour(S, p) {
   yield* N('THERE! HOME SWEET HOME!');
   yield* N('IN THE CHEST INSIDE THERE IS AN AXE, A PICKAXE, A HOE, A BUCKET... AND MAGIC SEEDS!');
   yield* N('CANDY CANES! THEY EVEN GROW IN WINTER, AND YOU NEVER HAVE TO WATER THEM.');
+  yield* N('THAT CHEST ALWAYS STAYS WITH YOU. AND IF YOU LOSE A TOOL ONE DAY, COME AND SEE ME!');
   yield* N('PUT WHAT YOU WANT TO SELL IN THE RED SACK NEXT TO ME. THE COINS COME OVERNIGHT!');
   p.quest = 3; S.save();
 }

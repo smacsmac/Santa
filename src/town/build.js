@@ -83,7 +83,7 @@ export function build(S, p, key, X, Y, old = null) {
     const t = R.thing(X + i, Y + j); if (t) { if (t.kind === 'fir') S.fell(R, t, i < w / 2 ? -1 : 1, 2); else R.drop(t); S.bitsAt(R, X + i, Y + j, 5, '#ffffff'); }
     if (wall && (w > 1 || R.at(X, Y) === SOIL)) R.set(X + i, Y + j, SNOW);
   }
-  if (key === 'igloo' || key === 'igloo2') S.homes[p.own] = { x: X, y: Y, ...(key === 'igloo2' ? { big: true } : {}) };
+  if (key === 'igloo' || key === 'igloo2') S.homes[p.own] = { x: X, y: Y, ...(key === 'igloo2' ? { big: true } : {}), ...(S.homes[p.own]?.chest ? { chest: S.homes[p.own].chest } : {}) };
   if (key === 'stable') S.barn = { x: X, y: Y };
   if (key === 'hitch') S.posts[p.own] = { x: X, y: Y };
   let v = plan.v ?? 0; if (key === 'trunk' && !same) { v = 1 + Math.max(0, ...Object.keys(S.trunks).map(Number).filter((k) => k < DRESSER)); S.trunks[v] = Array(30).fill(null); }

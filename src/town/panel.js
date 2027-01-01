@@ -2,6 +2,8 @@
 import { drawText } from '../core/font.js';
 import { tr } from '../core/lang.js';
 import { ITEMS, COLS, ROWS, FULL, drawItem, nameOf, stow } from './items.js';
+import { lay, shut, FIRST } from './toolbox.js';
+import { BIN, drawBin, drawSure, binned } from './bin.js';
 import { FISH } from './fishing.js';
 import { css } from '../core/pix.js';
 import { glow } from '../core/fx.js';
@@ -27,7 +29,7 @@ export function square(g, x, y, size, on, hot = false, C = THEMES[0].bag) {
   g.fillStyle = hot ? C.hot : C.cell; g.fillRect(x + (on ? 2 : 1), y + (on ? 2 : 1), size - (on ? 4 : 2), size - (on ? 4 : 2));
 }
 
-/** ui: { box, list, cur: { zone, i }, hand, title }. grip: a stack just picked up, while the button is still down; split: how much of it shall be taken away. */
+/** ui: { box, list, cur: { zone, i }, hand, title }. hand.home: the square it came from, hand.from: the same for a part of a stack; grip: a stack just picked up, while the button is still down; split: how much of it shall be taken away; sure, gone, eat: see bin.js. */
 export const openBag = (p) => ({ box: null, title: 'BAG', tabs: true, tab: 0, cur: { zone: 'bag', i: p.row * COLS + p.sel }, hand: null, t: 0 });
 export const openBox = (p, box, title, sells = false) => ({ box, title, sells, cur: { zone: 'box', i: 0 }, hand: null, t: 0 });
 const foot = (S) => ['RESUME', 'ZOOM', 'THEME', ...(S.team.length > 1 && S.game.input.seats.size > 1 ? ['SWAP GAMEPADS'] : []), 'SAVE AND QUIT'];
@@ -47,15 +49,17 @@ function drawTabs(g, S, p) {
   const key = (s, x) => { if (!s) return; const m = s.length * 8 + 8, y = topOf(w) - 25; g.fillStyle = '#140c1e'; g.fillRect(x - m / 2 - 1, y, m + 2, 18); g.fillStyle = '#8c84b0'; g.fillRect(x - m / 2, y + 1, m, 16); g.fillStyle = '#e8e4f8'; g.fillRect(x - m / 2, y + 1, m, 13); drawText(g, s, x + 1, y + 4, { style: 'ink' }); };
   key(l, all[0][0] - 20); key(r, all[1][0] + all[1][2] + 20);
 }
-const zones = (ui) => (ui.box ? ['box', 'bag'] : ['bag', 'foot']);
+const zones = (ui) => (ui.box ? ['box', 'bag'] : ['bag', 'foot']), squares = (zone) => zone === 'box' || zone === 'bag';
 const listOf = (p, zone) => (zone === 'box' ? p.ui.box : p.bag);
-const layout = (S, p, w) => { const x = Math.round((w - WIDE) / 2); return p.ui.box ? { x, bag: 206, box: 88, foot: 0, top: 58, bottom: 310 } : { x, bag: topOf(w) + 12, foot: topOf(w) + 138, top: topOf(w), bottom: topOf(w) + 182 + (foot(S).length - 2) * 22 }; };
+/** With two players, bag and garbage can only just fit next to each other. mid: the middle of the bag. */
+const layout = (S, p, w) => { const x = w < 400 ? 15 : Math.round((w - WIDE) / 2), mid = x + WIDE / 2; return p.ui.box ? { x, mid, bag: 206, box: 88, foot: 0, top: 58, bottom: 310 } : { x, mid, bag: topOf(w) + 12, foot: topOf(w) + 138, top: topOf(w), bottom: topOf(w) + 182 + (foot(S).length - 2) * 22 }; };
 
 /** Which square is under a pointer? */
 function under(S, p, w, px, py) {
   const L = layout(S, p, w), i = Math.floor((px - L.x) / CELL);
+  if (inside(BIN(L), px, py, 5)) return { zone: 'bin', i: ROWS - 1 };
   for (const zone of zones(p.ui)) {
-    if (zone === 'foot') { for (const [k] of foot(S).entries()) if (Math.abs(py - L.foot - 8 - k * 22) < 11 && Math.abs(px - w / 2) < 110) return { zone, i: k }; continue; }
+    if (zone === 'foot') { for (const [k] of foot(S).entries()) if (Math.abs(py - L.foot - 8 - k * 22) < 11 && Math.abs(px - L.mid) < 110) return { zone, i: k }; continue; }
     const j = Math.floor((py - L[zone]) / CELL);
     if (i >= 0 && i < COLS && j >= 0 && j < ROWS) return { zone, i: j * COLS + i };
   }
@@ -118,38 +122,40 @@ export function panel(S, p, c, pointer, typed = [], down = {}) {
   if (on && (pointer.moved || tap)) ui.cur = { ...on };
   if (c.dx || c.dy) {
     const q = ui.cur;
-    if (q.zone === 'foot') { if (c.dy < 0 && q.i === 0) ui.cur = { zone: 'bag', i: 2 * COLS + 4 }; else if (c.dy) q.i = Math.max(0, Math.min(foot(S).length - 1, q.i + c.dy)); else if (foot(S)[q.i] === 'ZOOM') p.lens(S, c.dx); else if (foot(S)[q.i] === 'THEME') paint(S, p, c.dx); } else {
+    if (q.zone === 'foot') { if (c.dy < 0 && q.i === 0) ui.cur = { zone: 'bag', i: 2 * COLS + 4 }; else if (c.dy) q.i = Math.max(0, Math.min(foot(S).length - 1, q.i + c.dy)); else if (foot(S)[q.i] === 'ZOOM') p.lens(S, c.dx); else if (foot(S)[q.i] === 'THEME') paint(S, p, c.dx); } else if (q.zone === 'bin') { // i: the row it was reached from
+      if (c.dx) ui.cur = { zone: 'bag', i: q.i * COLS + (c.dx < 0 ? COLS - 1 : 0) }; else if (c.dy < 0) ui.cur = { zone: 'bag', i: (ROWS - 1) * COLS - 1 }; else if (!ui.box) ui.cur = { zone: 'foot', i: 0 };
+    } else if (q.zone === 'bag' && c.dx && (q.i % COLS) + c.dx !== Math.max(0, Math.min(COLS - 1, (q.i % COLS) + c.dx))) ui.cur = { zone: 'bin', i: Math.floor(q.i / COLS) }; else {
       const col = (q.i % COLS + c.dx + COLS) % COLS, row = Math.floor(q.i / COLS) + c.dy, k = z.indexOf(q.zone);
       if (row < 0 && k > 0) ui.cur = { zone: z[k - 1], i: (ROWS - 1) * COLS + col }; else if (row >= ROWS && k < z.length - 1) ui.cur = z[k + 1] === 'foot' ? { zone: 'foot', i: 0 } : { zone: z[k + 1], i: col }; else q.i = Math.max(0, Math.min(ROWS - 1, row)) * COLS + col;
     }
   }
   if (`${ui.cur.zone}${ui.cur.i}` !== before) S.sound('move');
-  const put = () => { // back where it came from, or wherever there is room
-    if (!ui.hand) return;
-    const { id, n, from } = ui.hand, s = from && listOf(p, from.zone)[from.i]; if (s?.id === id && s.n + n <= FULL) s.n += n; else stow(p.bag, id, n); ui.hand = null;
-  };
+  if (ui.eat > 0) ui.eat--;
+  if (ui.cur.zone !== 'bin' || !ui.hand) ui.sure = 0; else if (ui.sure) ui.sure++; // whoever goes somewhere else has changed their mind
+  const put = () => { const { hand } = ui, n = lay(S, p); if (n) S.drop(S.region(p), hand.id, n, p.x, p.y + 4); }; // back where it came from, or wherever there is room
   if (ui.grip) { // the button stays down: not all of it, then
     const { zone, i, point } = ui.grip, list = listOf(p, zone); // buttons act at once, fingers when they are lifted
-    if (!(point ? down.point && on : down.key && ui.hand && !list[i]) || ui.cur.zone !== zone || ui.cur.i !== i) ui.grip = null; else if (++ui.grip.t >= HOLD) { if (!point) list[i] = ui.hand; const { n } = list[i]; ui.split = { zone, i, all: n, n: Math.floor(n / 2), t: 0, held: point, deaf: point }; ui.hand = ui.grip = null; S.sound('confirm'); return null; }
+    if (!(point ? down.point && on : down.key && ui.hand && !list[i]) || ui.cur.zone !== zone || ui.cur.i !== i) ui.grip = null; else if (++ui.grip.t >= HOLD) { if (!point) list[i] = { id: ui.hand.id, n: ui.hand.n }; const { n } = list[i]; ui.split = { zone, i, all: n, n: Math.floor(n / 2), t: 0, held: point, deaf: point }; ui.hand = ui.grip = null; S.sound('confirm'); return null; }
   }
   if (ui.t > 6 && (c.menu || c.no)) { if (ui.hand && c.no) { put(); S.sound('move'); return null; } put(); return 'close'; }
   if (ui.t < 5) return null;
   const q = ui.cur, parts = (s) => s?.n > 1 && !ITEMS[s.id].tool;
-  if (down.point && !ui.press && on && !ui.hand && on.zone !== 'foot' && parts(listOf(p, on.zone)[on.i])) { ui.cur = { ...on }; ui.grip = { ...on, t: 0, point: true }; }
+  if (down.point && !ui.press && on && !ui.hand && squares(on.zone) && parts(listOf(p, on.zone)[on.i])) { ui.cur = { ...on }; ui.grip = { ...on, t: 0, point: true }; }
   ui.press = down.point;
   if (c.ok || (tap && on)) {
     if (q.zone === 'foot') {
       const what = foot(S)[q.i];
       if (what === 'ZOOM') { p.lens(S, 1, true); return null; }
-      if (what === 'THEME') { const i = tap ? Math.floor((pointer.x - p.view.x - w / 2 - 1) / 13) : -1; paint(S, p, i >= 0 && i < THEMES.length ? i - (p.theme ?? 0) : 1); return null; }
+      if (what === 'THEME') { const i = tap ? Math.floor((pointer.x - p.view.x - layout(S, p, w).mid - 1) / 13) : -1; paint(S, p, i >= 0 && i < THEMES.length ? i - (p.theme ?? 0) : 1); return null; }
       put(); S.sound('confirm');
-      if (what === 'SWAP GAMEPADS') { S.game.input.exchange(); for (const o of S.team) if (o !== p) o.ui = null; }
+      if (what === 'SWAP GAMEPADS') { S.game.input.exchange(); for (const o of S.team) if (o !== p && o.ui) shut(S, o); }
       return what === 'SAVE AND QUIT' ? 'quit' : 'close';
     }
+    if (q.zone === 'bin') { binned(S, p, FIRST); return null; }
     const list = listOf(p, q.zone), s = list[q.i];
-    if (ui.hand && s?.id === ui.hand.id && !ITEMS[s.id].tool) { const k = Math.min(ui.hand.n, FULL - s.n); s.n += k; ui.hand.n -= k; if (!ui.hand.n) ui.hand = null; } else { if (ui.sells && q.zone === 'box' && ui.hand && !ITEMS[ui.hand.id].price) { S.sound('deny'); S.hint(p, 'TOOLS STAY IN YOUR BAG!'); return null; } ui.grip = !ui.hand && parts(s) ? { zone: q.zone, i: q.i, t: 0 } : null; list[q.i] = ui.hand && { id: ui.hand.id, n: ui.hand.n }; ui.hand = s ?? null; }
+    if (ui.hand && s?.id === ui.hand.id && !ITEMS[s.id].tool) { const k = Math.min(ui.hand.n, FULL - s.n); s.n += k; ui.hand.n -= k; if (!ui.hand.n) ui.hand = null; } else { if (ui.sells && q.zone === 'box' && ui.hand && !ITEMS[ui.hand.id].price) { S.sound('deny'); S.hint(p, 'TOOLS STAY IN YOUR BAG!'); return null; } const was = ui.hand; ui.grip = !was && parts(s) ? { zone: q.zone, i: q.i, t: 0 } : null; list[q.i] = was && { id: was.id, n: was.n }; ui.hand = s ? { id: s.id, n: s.n, home: was ? was.home : { zone: q.zone, i: q.i } } : null; }
     if (s || list[q.i]) S.sound('pop');
-  } else if (c.x && q.zone !== 'foot') { // blue: straight across to the other side, or one at a time when alone
+  } else if (c.x && squares(q.zone)) { // blue: straight across to the other side, or one at a time when alone
     const list = listOf(p, q.zone), s = list[q.i];
     if (!ui.box) { if (ui.hand && (!s || (s.id === ui.hand.id && s.n < FULL && !ITEMS[s.id].tool))) { list[q.i] = { id: ui.hand.id, n: (s?.n ?? 0) + 1 }; if (!--ui.hand.n) ui.hand = null; S.sound('pop'); } return null; }
     if (!s) return null;
@@ -271,19 +277,21 @@ export function drawPanel(g, S, p) {
   if (p.ui.naming) { drawNaming(g, S, p); return; }
   if (p.ui.album) { drawAlbum(g, S, p); return; }
   if (p.ui.tab) { drawMap(g, S, p); drawTabs(g, S, p); return; }
-  const { ui } = p, w = p.view.w, L = layout(S, p, w), { top, bottom } = L, C = themeOf(p).bag;
+  const { ui } = p, w = p.view.w, L = layout(S, p, w), { top, bottom, mid } = L, C = themeOf(p).bag;
   g.fillStyle = 'rgba(8,4,26,0.55)'; g.fillRect(0, 0, w, 360);
   frame(g, L.x - 10, top, WIDE + 20, bottom - top, C.fill);
-  if (ui.tabs) drawTabs(g, S, p); else drawText(g, tr(ui.title), w / 2, top + 10, { style: 'fire' });
+  if (ui.tabs) drawTabs(g, S, p); else drawText(g, tr(ui.title), mid, top + 10, { style: 'fire' });
   const grid = (list, y, zone) => { for (let i = 0; i < COLS * ROWS; i++) { const x = L.x + (i % COLS) * CELL, v = y + Math.floor(i / COLS) * CELL, on = ui.cur.zone === zone && ui.cur.i === i, s = list[i]; square(g, x + 1, v + 1, CELL - 2, on && S.t % 24 < 17, zone === 'bag' && Math.floor(i / COLS) === p.row, C); if (s) drawItem(g, S, s.id, x + 3, v + 3, p, s.n); } };
-  if (ui.box) { grid(ui.box, L.box, 'box'); drawText(g, tr('BAG'), w / 2, L.bag - 14, { style: 'steel' }); }
+  if (ui.box) { grid(ui.box, L.box, 'box'); drawText(g, tr('BAG'), mid, L.bag - 14, { style: 'steel' }); }
   grid(p.bag, L.bag, 'bag');
-  const s = ui.hand ?? (ui.cur.zone !== 'foot' ? listOf(p, ui.cur.zone)[ui.cur.i] : null), y = ui.box ? 292 : L.bag + 86;
-  if (s) { const { price } = ITEMS[s.id], label = tr(nameOf(s.id, p.look)); drawText(g, price ? `${label} - ${price * s.n} ${tr('COINS')}` : label, w / 2, y, { style: 'gold' }); } else if (ui.sells) drawText(g, tr('SOLD TONIGHT WHILE YOU SLEEP'), w / 2, y, { style: 'gold' });
-  if (!ui.box) foot(S).forEach((f, i) => { const on = ui.cur.zone === 'foot' && ui.cur.i === i, Y = L.foot + 4 + i * 22, zoom = f === 'ZOOM' || f === 'THEME'; drawText(g, tr(f), w / 2 - (zoom ? 8 : 0), Y, { style: on ? (S.t % 22 < 14 ? 'gold' : 'white') : 'steel', align: zoom ? 'right' : 'center' }); if (zoom) { if (f === 'ZOOM') steps(g, w / 2 + 4, Y, p.zoom, on); else pots(g, w / 2 + 3, Y, p.theme ?? 0); if (on) for (const s of [-1, 1]) { g.fillStyle = '#ffd048'; for (let k = 0; k < 4; k++) g.fillRect(s < 0 ? w / 2 - 18 - tr(f).length * 8 - k : w / 2 + (f === 'ZOOM' ? 56 : 86) + k, Y + k, 1, 8 - k * 2); } } });
+  const b = BIN(L), bin = ui.cur.zone === 'bin'; frame(g, ...b, C.fill); drawBin(g, S, ui, b, bin);
+  const s = ui.hand ?? (squares(ui.cur.zone) ? listOf(p, ui.cur.zone)[ui.cur.i] : null), y = ui.box ? 292 : L.bag + 86;
+  if (s) { const { price } = ITEMS[s.id], label = tr(nameOf(s.id, p.look)); drawText(g, price ? `${label} - ${price * s.n} ${tr('COINS')}` : label, mid, y, { style: 'gold' }); } else if (bin) drawText(g, ui.gone ? `${tr('THROWN AWAY')}: ${tr(nameOf(ui.gone.id, p.look))}` : tr('GARBAGE CAN: TAKE SOMETHING FIRST'), mid, y, { style: ui.gone ? 'rose' : 'gold' }); else if (ui.sells) drawText(g, tr('SOLD TONIGHT WHILE YOU SLEEP'), mid, y, { style: 'gold' });
+  if (!ui.box) foot(S).forEach((f, i) => { const on = ui.cur.zone === 'foot' && ui.cur.i === i, Y = L.foot + 4 + i * 22, zoom = f === 'ZOOM' || f === 'THEME'; drawText(g, tr(f), mid - (zoom ? 8 : 0), Y, { style: on ? (S.t % 22 < 14 ? 'gold' : 'white') : 'steel', align: zoom ? 'right' : 'center' }); if (zoom) { if (f === 'ZOOM') steps(g, mid + 4, Y, p.zoom, on); else pots(g, mid + 3, Y, p.theme ?? 0); if (on) for (const s of [-1, 1]) { g.fillStyle = '#ffd048'; for (let k = 0; k < 4; k++) g.fillRect(s < 0 ? mid - 18 - tr(f).length * 8 - k : mid + (f === 'ZOOM' ? 56 : 86) + k, Y + k, 1, 8 - k * 2); } } });
   const help = S.helps(p, ui);
   drawText(g, help, w / 2, bottom + 10, { style: 'white' });
-  if (ui.hand || ui.grip) { const Z = ui.cur.zone === 'foot' ? [w / 2 - 130, L.foot + i0(ui) * 22 - 6] : [L.x + (ui.cur.i % COLS) * CELL + 9, L[ui.cur.zone] + Math.floor(ui.cur.i / COLS) * CELL - 7]; if (ui.hand) drawItem(g, S, ui.hand.id, ...Z, p, ui.hand.n); if (ui.grip?.t > 6) { const [X, Y] = Z, k = Math.min(1, (ui.grip.t - 6) / (HOLD - 6)); g.fillStyle = '#140c1e'; g.fillRect(X - 1, Y + 23, 22, 5); g.fillStyle = '#58e060'; g.fillRect(X, Y + 24, Math.round(20 * k), 3); } }
+  if (ui.hand || ui.grip) { const Z = ui.cur.zone === 'foot' ? [mid - 130, L.foot + i0(ui) * 22 - 6] : bin ? [b[0] + 1, b[1] - 15 + Math.round(Math.sin(S.t * 0.12) * 2)] : [L.x + (ui.cur.i % COLS) * CELL + 9, L[ui.cur.zone] + Math.floor(ui.cur.i / COLS) * CELL - 7]; if (ui.hand) drawItem(g, S, ui.hand.id, ...Z, p, ui.hand.n); if (ui.grip?.t > 6) { const [X, Y] = Z, k = Math.min(1, (ui.grip.t - 6) / (HOLD - 6)); g.fillStyle = '#140c1e'; g.fillRect(X - 1, Y + 23, 22, 5); g.fillStyle = '#58e060'; g.fillRect(X, Y + 24, Math.round(20 * k), 3); } }
+  if (ui.sure && ui.hand) drawSure(g, S, p, L.x, L.bag);
   if (ui.split) drawSplit(g, S, p);
 }
 const i0 = (ui) => ui.cur.i;

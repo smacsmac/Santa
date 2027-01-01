@@ -23,10 +23,12 @@ import { ITEMS, COLS, ROWS, FINDS, stow, room, count } from '../town/items.js';
 import { milking, standUp, watch, contents, links, drawPail, drawMilking, drawReady } from '../town/dairy.js';
 import { flutter, drawBird } from '../town/birds.js';
 import { openBag, openBox, panel, drawPanel } from '../town/panel.js';
+import { binHelp } from '../town/bin.js';
 import { TALKS, TALE, drawBox, answer, christen, petting } from '../town/talk.js';
 import { greet, marvel, slumber, drawVote } from '../town/elves.js';
 import { FIRE, kindle, tend, hiss, calls, explore, depth, drawTracks, drawElf, drawCave, shine, gloom, frameOf } from '../town/cave.js';
 import { newHerd, gather, packHerd, roomFor, roam, wildNear, friendNear, leapOn, hold, mount, whistle, saddle, tagAlong, herdSleeps, lodge, beam, herdOf, getOff, drawDeer, drawHearts, drawSigns } from '../town/reindeer.js';
+import { missing, hiding, shut, lend, settleChest, hopping } from '../town/toolbox.js';
 import { PLANS, plotting, ghost, plotSign, raise } from '../town/build.js';
 import { DAWN, LATE, PACE, daylight, dark, sky } from '../town/clock.js';
 import { settle, drawRay, drawSpark, ageOf, shineOf } from '../town/trail.js';
@@ -55,7 +57,7 @@ export class Town {
     if (this.game.levelArt.art && this.game.scene === this) this.load();
   }
   leave() {
-    if (this.ready) this.save();
+    if (this.ready) { for (const p of this.team) if (p.ui) shut(this, p); this.save(); }
     this.game.sound.hush();
     const { input } = this.game;
     if (input) { input.playing = input.armed = input.choosy = input.belled = input.typing = false; input.hole = null; }
@@ -87,6 +89,7 @@ export class Town {
     if (d && this.told.has('met') && !this.told.has('river')) for (const p of this.team) this.hint(p, 'THE ROAD TO THE RIVER IS OPEN, NORTH OF THE FARM!');
     if (d && !this.told.has('saddle') && herdOf(this, this.team[0]).length) { this.told.add('saddle'); for (const p of this.team) this.hint(p, this.how('saddle', p)); }
     if (d && this.told.has('met') && !this.told.has('town') && this.told.has('river')) for (const p of this.team) this.hint(p, 'NEW: THE TOWN CENTRE AND ITS CASTLE! EAST OF THE RIVER, OR NORTH OF THE FOREST.');
+    for (const p of this.team) if (p.quest > 2 && !this.told.has(`lost${p.own}`) && missing(this, p).some((id) => !hiding(this, p, id, false))) { this.told.add(`lost${p.own}`); this.hint(p, 'HAVE YOU LOST A TOOL? NOUGAT CAN HELP YOU!'); }
     if (d && this.told.has('met') && !this.told.has('forest')) for (const p of this.team) this.hint(p, 'NEW: THE FOREST, EAST OF THE FARM! AND A BUCKET IN YOUR CHEST.');
   }
   /** Somebody takes up their life where they left it, or begins a new one. */
@@ -119,6 +122,7 @@ export class Town {
   build0(name) {
     const R = make(name, this.seed, !!this.homes[name[4]]?.big);
     if (this.packs[name]) R.unpack(this.packs[name]);
+    if (name.startsWith('home')) settleChest(this, R);
     if (name === 'farm') R.put('nougat', ...SPOT.nougat, { fixed: true });
     if (name === 'cave' && this.picked[0] === this.day) for (const t of R.things.filter((q) => KINDS[q.kind].loose && this.picked.includes(`${q.x},${q.y}`))) R.drop(t); // tomorrow there will be more
     return (this.regions[name] = R);
@@ -158,9 +162,11 @@ export class Town {
   save() {
     if (!this.ready || this.actors) return;
     for (const [name, R] of Object.entries(this.regions)) if (!R.inside) this.packs[name] = R.pack();
+    const back = this.team.filter((p) => p.ui?.hand).map((p) => lend(this, p)).reverse();
     this.team.forEach((p) => { this.people[p.own] = p.pack(); });
     const { name, seed, day, time, money, homes, sack, chests, told, people, packs, ripe, fish: caught, dish: menu, sizes, herd, posts, barn, trunks, found } = this;
     keepFarm(this.slot, { v: 2, name, seed, day, time, money, homes, sack, chests, told: [...told], people, regions: { ...packs }, ripe, fish: caught, dish: menu, sizes, herd: packHerd(herd), posts, barn, trunks, found: [...found], gifts: this.gifts, dream: this.dream, picked: this.picked });
+    for (const give of back) give();
   }
 
   // --- One tick ----------------------------------------------------------------------------------------------
@@ -255,6 +261,7 @@ export class Town {
     const k = t.kind;
     if (ripe(t)) { this.harvest(p, R, t); return; }
     if (k === 'sack') { p.ui = openBox(p, this.sack, 'THE RED SACK', true); this.sound('confirm'); return; }
+    if (k === 'chest' && !this.told.has('hopper')) { this.told.add('hopper'); this.hint(p, 'HIT THIS CHEST WITH A TOOL, AND IT HOPS SOMEWHERE ELSE!'); }
     if (k === 'chest') { p.ui = openBox(p, (this.chests[R.seat] ??= this.chest()), 'CHEST'); this.sound('door'); return; }
     if (k === 'trunk') { p.ui = openBox(p, (this.trunks[t.v] ??= Array(30).fill(null)), 'BIG CHEST'); this.sound('door'); return; }
     if (k === 'dresser') { p.ui = openBox(p, (this.trunks[DRESSER + R.seat] ??= Array(30).fill(null)), 'DRESSER'); this.sound('door'); return; }
@@ -293,7 +300,7 @@ export class Town {
   chip(R, t, p, id) {
     const k = KINDS[t.kind], x = (t.x + t.w / 2) * T, y = (t.y + t.d - 0.2) * T, tree = t.kind === 'fir' || t.kind === 'birch';
     if (t.grow > 0) return;
-    if (t.kind === 'trunk' && this.trunks[t.v]?.some(Boolean)) { this.sound('deny'); t.shake = 8; this.hint(p, 'EMPTY IT FIRST!'); return; }
+    if (t.kind === 'trunk' && (this.trunks[t.v]?.some(Boolean) || this.team.some((q) => q.ui?.box && q.ui.box === this.trunks[t.v]))) { this.sound('deny'); t.shake = 8; this.hint(p, 'EMPTY IT FIRST!'); return; }
     this.sound(k.hit); t.shake = 12;
     R.bits.push(...this.puff(x, y - 10, 5, { fir: '#a86c3c', birch: '#f4f0ec', stump: '#a86c3c', log: '#c88c50', drift: '#f4ecd8', stone: '#a8b0cc', ore: t.v ? '#d8e4f4' : '#f09848', bush: '#74cc68', fern: '#c8e8f4', urchin: '#a868d0', snowman: '#ffffff', fence: '#ff8090', press: '#f09848', fountain: '#a8b0cc' }[t.kind] ?? '#c88c50'));
     if (tree) R.bits.push(...this.puff(x, y - 40, 6, '#ffffff', 14));
@@ -341,7 +348,7 @@ export class Town {
     flutter(this, R);
     stroll(this, R);
     wither(R); for (const p of here) fizzle(this, R, p);
-    for (const t of R.things) { if (t.shake > 0) t.shake--; if (t.grow > 0) raise(this, R, t); else if (t.kind === 'press') watch(this, R, t); }
+    for (const t of R.things) { if (t.shake > 0) t.shake--; if (t.hop > 0 && !--t.hop) { this.sound('stomp'); this.bitsAt(R, t.x, t.y, 7, '#e8dcc8'); } if (t.grow > 0) raise(this, R, t); else if (t.kind === 'press') watch(this, R, t); }
     for (const b of R.bits) { b.t++; b.x += b.vx; b.y += b.vy; b.z += b.vz; b.vz -= 0.14; if (b.z < 0) { b.z = 0; b.vz = 0; b.vx *= 0.7; b.vy *= 0.7; } }
     R.bits = R.bits.filter((b) => b.t < b.life);
     settle(R);
@@ -387,7 +394,7 @@ export class Town {
     this.sound('tumble'); this.hint(p, 'NOUGAT CARRIED YOU HOME. TAKE CARE!');
   }
   *night(tired) {
-    if (tired) { for (const p of this.team) { p.act = p.ui = p.script = p.box = p.plot = p.line = null; if (p.tame) { p.tame.d.mode = 'graze'; p.tame = null; } if (p.milk) standUp(p); p.going = null; p.fade = 0; p.look2 = null; } this.sound('tumble'); }
+    if (tired) { for (const p of this.team) { if (p.ui) shut(this, p); p.act = p.script = p.box = p.plot = p.line = null; if (p.tame) { p.tame.d.mode = 'graze'; p.tame = null; } if (p.milk) standUp(p); p.going = null; p.fade = 0; p.look2 = null; } this.sound('tumble'); }
     const { sound } = this.game;
     for (let i = 0; i <= 50; i++) { this.dark = i / 50; if (i === 20) this.sting('lullaby'); yield; }
     // What was in the sack is worth its weight in coins
@@ -463,6 +470,7 @@ export class Town {
   }
   helps(p, ui) {
     const d = this.device(p), n = this.team.length > 1;
+    if (ui.cur.zone === 'bin') return binHelp(ui, d);
     if (ui.hand?.from) return tr('NOW CHOOSE ANOTHER SQUARE'); // a part of something
     if (d === 'touch') return tr(ui.hand ? 'TAP A SQUARE, THEN ANOTHER ONE' : 'TAP: TAKE - HOLD: DIVIDE');
     const s = !ui.hand && ui.cur.zone !== 'foot' && (ui.cur.zone === 'box' ? ui.box : p.bag)[ui.cur.i], hold = s?.n > 1 && !ITEMS[s.id].tool && { keys: 'HOLD SPACE: DIVIDE', pad: 'HOLD GREEN: DIVIDE', numpad: 'HOLD 0: DIVIDE' }[d];
@@ -618,6 +626,7 @@ export class Town {
   }
   thing(g, R, q, x, y, here) {
     const { t, art } = this, k = KINDS[q.kind], bx = q.shake ? Math.round(Math.sin(q.shake * 1.7) * q.shake * 0.22) : 0;
+    if (q.hop > 0) { const [a, b, c] = hopping(q); x += a; y += b - c; }
     if (q.kind === 'nougat') { this.nougat(g, R, q, x, y); return; }
     if (q.kind === 'camper') { spot(g, x, y - 1, 18, 0.38); const s = art.walk[q.who].d; sprite(g, (t + q.x * 50) % 170 < 7 ? s.blink : (t + q.x * 90) % 700 > 640 ? s.cheer : s.stand, x + bx, y, false, WALKER.cx, WALKER.foot); return; }
     if (q.kind === 'tank') return;
@@ -653,7 +662,7 @@ export class Town {
   /** The square a tool would touch. */
   aim(g, p, R) {
     const q = p.held;
-    if (!q || (!ITEMS[q.id].tool && cropOf(q.id) < 0) || q.id === 'saber' || q.id === 'pail' || isRod(q.id) || R.inside) return;
+    if (!q || (!ITEMS[q.id].tool && cropOf(q.id) < 0) || q.id === 'saber' || q.id === 'pail' || isRod(q.id) || (R.inside && R.thing(...p.target())?.kind !== 'chest')) return;
     let [x, y] = p.target();
     if (cropOf(q.id) >= 0 && (R.at(x, y) !== SOIL || R.thing(x, y))) { const [a, b] = p.tile(); if (R.at(a, b) === SOIL && !R.thing(a, b)) { x = a; y = b; } }
     if (R.solid(x, y, true)) return;

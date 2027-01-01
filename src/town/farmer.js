@@ -16,6 +16,7 @@ import { HELD } from '../art/town.js';
 import { stream } from './trail.js';
 import { drawBubble, surprise } from './drinks.js';
 import { feeds, toss } from './cave.js';
+import { shove } from './toolbox.js';
 
 const WALK = 1.7, FLY = 2.9, HOVER = 27, SOAR = 34, TANK = 150, SWING = 22, STRIKE = 10;
 export const FACE = { d: [0, 1], u: [0, -1], l: [-1, 0], r: [1, 0] };
@@ -220,6 +221,7 @@ export class Farmer {
     for (const [i, j] of reach) {
       const t = R.thing(i, j), k = t && KINDS[t.kind];
       if (t?.kind === 'crop' && ripe(t) && id === 'saber') { S.harvest(this, R, t); done = true; continue; }
+      if (t?.kind === 'chest' && i === x && j === y) { shove(S, R, t, this, [a, b]); done = true; continue; } // it has somewhere else to stand
       if (!t || !k.hp || t.fixed) { if (t && k.solid) { S.sound('parry'); done = true; } continue; }
       done = true;
       if (!k.tools.includes(id)) { S.sound('deny'); t.shake = 8; if (t.kind === 'fir' || t.kind === 'birch') S.hint(this, 'YOU NEED THE AXE FOR TREES'); else if (t.kind === 'stone' || t.kind === 'ore') S.hint(this, 'YOU NEED THE PICKAXE FOR STONES'); continue; }
