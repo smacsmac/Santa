@@ -64,6 +64,7 @@ export class Glass {
   loading(g) {
     const D = this.D, t = this.t, v = g.createRadialGradient(320, 380, 20, 320, 380, 330); v.addColorStop(0, '#4a1c86'); v.addColorStop(0.5, '#1e0c48'); v.addColorStop(1, '#08031c'); g.fillStyle = v; g.fillRect(0, 0, 640, 360);
     for (let i = 0; i < 40; i++) { const u = (t * (0.07 + (i % 5) * 0.022) + i * 0.137) % 1, r = i % 4 ? 1 : 2; g.globalAlpha = Math.min(1, u * 6) * (1 - u) * 0.9; g.fillStyle = ['#ffe8ff', '#d898ff', '#a850f8'][i % 3]; g.fillRect(Math.round(320 + Math.sin(i * 2.4) * (60 + 190 * ((i * 0.618) % 1)) + Math.sin(t * 1.2 + i) * 9), Math.round(372 - u * 330), r, r); } g.globalAlpha = 1;
-    drawText(g, tr('CLOSE YOUR EYES...'), 320, 168, { size: 2, style: 'rose' }); const k = clamp(D.loaded ?? 0); for (let i = 0; i < 7; i++) { const a = t * 1.1 + (i / 7) * 6.283, r = 24, on = i / 7 <= k; g.globalAlpha = on ? 1 : 0.25; g.fillStyle = on ? '#c878ff' : '#6858a0'; const x = 320 + Math.cos(a) * r, y = 216 + Math.sin(a) * r * 0.5; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); } g.globalAlpha = 1; }
+    drawText(g, tr('CLOSE YOUR EYES...'), 320, 168, { size: 2, style: 'rose' }); const k = clamp(D.loaded ?? 0); for (let i = 0; i < 7; i++) { const a = t * 1.1 + (i / 7) * 6.283, r = 24, on = i / 7 <= k; g.globalAlpha = on ? 1 : 0.25; g.fillStyle = on ? '#c878ff' : '#6858a0'; const x = 320 + Math.cos(a) * r, y = 216 + Math.sin(a) * r * 0.5; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); } g.globalAlpha = 1; if (D.hands.menu) this.middle(g, `{start} ${tr('WAKE UP')}`, 300); }
+  middle(g, s, y) { this.line(g, s, Math.round(320 - this.line(null, s, 0, 0) / 2), y); }
 }
 const flatNear = (a, b, r) => Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) < r;

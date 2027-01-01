@@ -38,6 +38,8 @@ const THIEVES = [{ x: 8, z: 147, mild: true, first: true }, { x: 30, z: 17, stat
 /** What fireworks are made of: paint, a heart and a star. k: once round, from 0 to 1. */
 const PAINT = [[1, 0.08, 0.14], [1, 0.6, 0.06], [0.08, 0.95, 0.25], [0.12, 0.4, 1], [0.8, 0.14, 1], [1, 0.2, 0.55], [0.1, 0.85, 0.9]];
 const HEART = (k) => { const t = k * TAU; return [sin(t) ** 3, (13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t)) / 16]; }, FIVE = (k) => { const i = Math.floor(k * 10), u = k * 10 - i, at = (j) => [(j % 2 ? 0.42 : 1) * sin((j * PI) / 5), (j % 2 ? 0.42 : 1) * cos((j * PI) / 5)], [a, b] = [at(i), at(i + 1)]; return [lerp(a[0], b[0], u), lerp(a[1], b[1], u)]; };
+/** Nobody has to keep their eyes closed for longer than this. */
+export const SLOW = 40;
 const SAFE = [[8, 172], [7, 131], [20, 47], [30, 27], [-7, 7], [-88, 3.5], [97, 23], [10, -22], [-13, -76], [50, -91]];
 const NAMES = [[...PLACE.wake, 12, 'THE RING OF STONES'], [...PLACE.edge, 16, 'THE EDGE OF THE SKY'], [37, 10, 20, 'THE MEADOW OF TOYS'], [-88, -2, 10, 'BELL ISLAND'], [-16, 12, 15, 'MIRROR LAKE'], [...PLACE.camp, 20, "THE THIEVES' CAMP"], [112, 20, 24, 'THE BIRCH GROVE'], [...PLACE.ruin, 30, 'THE OLD STONES'], [...PLACE.wood, 40, 'THE WHISPERING WOOD'], [...PLACE.pine, 36, 'THE HIGH PINES']];
 
@@ -57,8 +59,8 @@ export class Dream {
   // --- Falling asleep -------------------------------------------------------------------------------------------------------------
   async load() {
     const turn2 = () => new Promise((r) => setTimeout(r)), work = prepare(), touch = matchMedia('(pointer: coarse)').matches; this.hands.start(); const first = this.choice >= 0 ? this.choice : this.best ?? (touch || (navigator.deviceMemory ?? 8) < 4 || (navigator.hardwareConcurrency ?? 8) < 4 ? 1 : 2);
-    const watch = setInterval(() => { this.loaded = max(this.loaded, 0.9 * (work.at.land + work.at.props) / 2); }, 60); let L, O; try { const view = (this.view = new View(this.canvas, first)); work.want(); [L, O] = await work.all; while (!view.ready()) await turn2(); if (this.over) return; view.land(L); await turn2(); view.props(O); await turn2(); } finally { clearInterval(watch); } this.loaded = 0.95;
-    this.ears = new Ears(this.o.sound, O.voices); this.ground = this.view.ground; this.solid = new Solid(this.ground, L.solid); this.build(); await turn2(); this.fit(); this.rehearse(); await turn2(); if (this.choice < 0) await this.gauge(turn2); this.loaded = 1; this.stage = 'play'; this.tale = this.story(); this.ready = true;
+    const watch = setInterval(() => { this.loaded = max(this.loaded, 0.9 * (work.at.land + work.at.props) / 2); }, 60); let L, O; try { const view = (this.view = new View(this.canvas, first)); work.want(); [L, O] = await work.all; while (!this.over && !view.ready()) await turn2(); if (this.over) return; view.land(L); await turn2(); if (this.over) return; view.props(O); await turn2(); } finally { clearInterval(watch); } if (this.over) return; this.loaded = 0.95;
+    this.ears = new Ears(this.o.sound, O.voices); this.ground = this.view.ground; this.solid = new Solid(this.ground, L.solid); this.build(); await turn2(); this.fit(); this.rehearse(); await turn2(); if (this.choice < 0) await this.gauge(turn2); if (this.over) return; this.hands.menu = false; this.loaded = 1; this.stage = 'play'; this.tale = this.story(); this.ready = true;
   }
   /** Everything there is, drawn once behind closed eyes: then nothing has to be got ready in the middle of a fight. */
   rehearse() {
@@ -194,7 +196,7 @@ export class Dream {
   // --- One moment after the other ----------------------------------------------------------------------------------------------------------
   /** Called for every picture the screen can show. */
   live(dt) {
-    dt = min(dt, 0.1); this.t += dt; const r = this.o.rect(); if (r.width !== this.box.width || r.left !== this.box.left || this.wide !== innerWidth || this.high !== innerHeight) { this.wide = innerWidth; this.high = innerHeight; this.fit(); } if (this.over) return; if (!this.ready) { this.hands.read(dt); this.hud.draw(this.pen, dt); return; }
+    dt = min(dt, 0.1); this.t += dt; const r = this.o.rect(); if (r.width !== this.box.width || r.left !== this.box.left || this.wide !== innerWidth || this.high !== innerHeight) { this.wide = innerWidth; this.high = innerHeight; this.fit(); } if (this.over) return; if (!this.ready) { const q = this.hands.read(dt); if ((this.hands.menu = this.t > SLOW) && (q.tap.has('start') || q.tap.has('click'))) { this.o.fail(); return; } this.hud.draw(this.pen, dt); return; }
     if (this.view.gl.lost) { this.close(); return; } const q = this.hands.read(dt); if (this.paused) this.menu(q); else if (q.tap.has('start') && !this.leaving) { this.paused = true; this.pick = 0; this.hands.menu = true; this.hands.release(); this.say('move'); } this.measure(dt); if (!this.paused) this.sim(dt, q); else { for (const k in this.ears.loops) this.ears.loop(k, 0); } if (this.over) return; if (!this.paused || this.stale !== this.view.frameNo) { this.picture(this.paused ? 0 : dt); this.stale = this.view.frameNo; } this.hud.draw(this.pen, dt);
   }
   menu(q) {

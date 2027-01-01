@@ -1,4 +1,7 @@
 // A thin layer over WebGL 2: programs, meshes, pictures and things to draw into.
+/** What a graphics card draws in place of an effect that it will not have: nothing at all. */
+const NOTHING = ['#version 300 es\nvoid main() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }', '#version 300 es\nprecision mediump float;\nout vec4 oCol;\nvoid main() { oCol = vec4(0.0); }'];
+
 export class GL {
   constructor(canvas, o = {}) {
     const g = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false, desynchronized: false, ...o });
@@ -9,11 +12,11 @@ export class GL {
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     this.frame = g.createBuffer(); this.current = null; this.units = [];
   }
-  /** Compiling happens on the side where the browser can do that; see ready(). attribs: names in order. */
-  program(name, vs, fs, attribs = []) {
+  /** Compiling happens on the side where the browser can do that; see ready(). attribs: names in order. must: no picture without it. */
+  program(name, vs, fs, attribs = [], must = true) { const o = { name, must, off: false, done: false, at: {}, ...this.build(vs, fs, attribs) }; this.programs.push(o); return o; }
+  build(vs, fs, attribs = []) {
     const { g } = this, p = g.createProgram(), sh = [[g.VERTEX_SHADER, vs], [g.FRAGMENT_SHADER, fs]].map(([t, src]) => { const s = g.createShader(t); g.shaderSource(s, src); g.compileShader(s); g.attachShader(p, s); return s; });
-    attribs.forEach((a, i) => a && g.bindAttribLocation(p, i, a)); g.linkProgram(p);
-    const o = { name, p, sh, src: [vs, fs], done: false, at: {} }; this.programs.push(o); return o;
+    attribs.forEach((a, i) => a && g.bindAttribLocation(p, i, a)); g.linkProgram(p); return { p, sh };
   }
   /** True once every program is there; throws when one of them never will be. */
   ready() {
@@ -23,7 +26,10 @@ export class GL {
   }
   check(o) {
     const { g } = this; o.done = true;
-    if (!g.getProgramParameter(o.p, g.LINK_STATUS)) throw new Error(`${o.name}: ${g.getProgramInfoLog(o.p)} ${o.sh.map((s) => g.getShaderInfoLog(s)).join(' ')}`);
+    if (!g.getProgramParameter(o.p, g.LINK_STATUS)) {
+      const why = `${o.name}: ${g.getProgramInfoLog(o.p)} ${o.sh.map((s) => g.getShaderInfoLog(s)).join(' ')}`; if (o.must || o.off || g.isContextLost()) throw new Error(why);
+      console.warn(why); o.sh.forEach((s) => g.deleteShader(s)); g.deleteProgram(o.p); Object.assign(o, this.build(...NOTHING), { off: true }); return this.check(o);
+    }
     for (const s of o.sh) g.deleteShader(s);
     const n = g.getProgramParameter(o.p, g.ACTIVE_UNIFORMS); let unit = 0; g.useProgram(o.p); this.current = o;
     for (let i = 0; i < n; i++) { const u = g.getActiveUniform(o.p, i), name = u.name.replace('[0]', ''), loc = g.getUniformLocation(o.p, u.name); if (!loc) continue; const pic = [g.SAMPLER_2D, g.SAMPLER_3D, g.SAMPLER_2D_SHADOW, g.SAMPLER_2D_ARRAY, g.SAMPLER_CUBE].includes(u.type); o.at[name] = { loc, type: u.type, size: u.size, unit: pic ? unit++ : -1 }; if (pic) g.uniform1i(loc, o.at[name].unit); }

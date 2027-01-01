@@ -24,10 +24,10 @@ export class Dreaming {
     this.dream = new this.book.Dream({
       input, sound, seat, pair: duo, tint: blade, calm: game.calm, memory: town.dream,
       toGame: (x, y) => { const r = screen.getBoundingClientRect(); return [((x - r.left) / r.width) * 640, ((y - r.top) / r.height) * 360]; }, rect: () => screen.getBoundingClientRect(),
-      save: (mem) => { town.dream = { ...mem }; town.save(); }, swap: () => (this.seat = 1 - this.seat),
+      save: (mem) => { town.dream = { ...mem }; town.save(); }, fail: () => { this.failed = true; this.dream?.close(); }, swap: () => (this.seat = 1 - this.seat),
       end: (mem) => { town.dream = { ...mem }; this.dream = null; input.clear(); game.rouse(); },
     });
-    this.dream.load().catch((e) => { console.error(e); this.failed = true; this.dream?.close(); });
+    this.dream.load().catch((e) => { console.error(e); this.dream?.o.fail(); });
   }
   /** Called for every picture the screen can show, however many that are. */
   everyFrame(dt) { this.dream?.live(dt); }

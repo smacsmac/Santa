@@ -89,7 +89,7 @@ export function* slumber(S, p) {
   for (let i = 0; i <= 120; i++) { const k = i / 120; f.flare = Math.max(f.flare, Math.min(1, k * 1.4)); S.haze = Math.max(0, (k - 0.35) / 0.65) ** 1.5; if (i === 50) S.sound('surge'); yield; }
   S.haze = 1; S.save(); door.failed = false; game.nap('dream', { town: S, seat: p.seat });
   yield; // the town holds its breath here, for as long as the dream lasts
-  const now = S.dream.s.length, won = S.dream.done && !over, n = (S.dream.n = (S.dream.n ?? 0) + 1); S.tuned = null; f.flare = 0.6; f.wish = 0;
+  const now = S.dream.s.length, won = S.dream.done && !over, n = (S.dream.n = (S.dream.n ?? 0) + (door.failed ? 0 : 1)); S.tuned = null; f.flare = 0.6; f.wish = 0;
   for (let i = 0; i <= 70; i++) { S.haze = 1 - i / 70; if (i === 20) S.tune(); yield; } S.haze = 0; p.look2 = null;
   if (door.failed) { yield* say(S, S, 'plum', 'HMM... THIS SCREEN DOES NOT KNOW HOW TO DREAM. TRY ANOTHER COMPUTER, OR ANOTHER BROWSER!'); yield* rise(S, p, at); return; }
   if (won) yield* feast(S, p); else {

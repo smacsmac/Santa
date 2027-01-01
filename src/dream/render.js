@@ -41,7 +41,7 @@ export class View {
   constructor(canvas, level = 2) { this.gl = new GL(canvas); this.canvas = canvas; this.q = { ...LEVELS[level] }; this.level = level; this.frameNo = 0; this.time = 0; this.data = new Float32Array(G.FRAME); this.gl.share(this.data); this.people = {}; this.programs(); }
   programs() {
     const { gl } = this, P = (this.P = {});
-    for (const k of ['person', 'personShadow', 'ground', 'groundShadow', 'range', 'grass', 'flowers', 'stones', 'stonesShadow', 'cards', 'cardsShadow', 'sky', 'puff', 'water', 'blade', 'ribbon', 'motes', 'fluff', 'lights', 'beam', 'bright', 'down', 'up', 'rays', 'finish', 'copy']) P[k] = gl.program(k, G[k].vs, G[k].fs, G[k].attribs);
+    for (const k of ['person', 'personShadow', 'ground', 'groundShadow', 'range', 'grass', 'flowers', 'stones', 'stonesShadow', 'cards', 'cardsShadow', 'sky', 'puff', 'water', 'blade', 'ribbon', 'motes', 'fluff', 'lights', 'beam', 'bright', 'down', 'up', 'rays', 'finish']) P[k] = gl.program(k, G[k].vs, G[k].fs, G[k].attribs, ['person', 'ground', 'stones', 'finish'].includes(k));
   }
   ready() { return this.gl.ready(); }
 
@@ -128,7 +128,7 @@ export class View {
     // Shadows of those who move
     gl.into(this.nearT); g.clear(g.DEPTH_BUFFER_BIT); g.enable(g.POLYGON_OFFSET_FILL); g.polygonOffset(1.5, 2); for (const p of s.people) if (Math.hypot(p.body.core[0] - s.focus[0], p.body.core[2] - s.focus[2]) < 13) { gl.use(P.personShadow, { uBones: p.body.skin }); gl.draw(this.people[p.mesh]); } g.disable(g.POLYGON_OFFSET_FILL);
     const light = { uFarMap: this.farA.depth, uWideMap: this.wideA.depth, uNearMap: this.nearT.depth, uNoise: T.noise }, dome = { uDomeA: this[`dome${this.cloud.a}`].color, uDomeB: this[`dome${this.cloud.b}`].color };
-    gl.into(this.main ?? this.scene); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); const sees = (x, y, z, r) => inside(planes, x, y, z, r);
+    gl.into(this.main ?? this.scene); if (P.sky.off) g.clearColor(...D.haze.map(Math.sqrt), 0); else g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); const sees = (x, y, z, r) => inside(planes, x, y, z, r);
     for (const p of s.people) { const c = p.body.core; if (p.hide || !sees(c[0], c[1], c[2], 2.5 * p.body.size)) continue; gl.use(P.person, { ...light, uBones: p.body.skin, uTint: p.tint ?? [0, 0, 0, 0], uFlash: p.flash ?? [0, 0] }); gl.draw(this.people[p.mesh]); }
     this.drawRocks(light, sees, eye, s); this.drawLand(light, sees, eye); this.drawTrees(light, sees, eye, right, top); this.drawGrass(light, sees, eye, s);
     if (!s.noFar) { gl.use(P.range, { ...light, uAt: [0, 0, 0, 1] }); gl.draw(this.far); const f = PLACE.far; gl.set({ uAt: [f[0], 20, f[1], 1] }); gl.draw(this.wonder); }

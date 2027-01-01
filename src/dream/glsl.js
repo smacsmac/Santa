@@ -274,4 +274,3 @@ void main() {
   vec3 b = texture(uBloom, vU).rgb; c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - min(b * uGrade.x, 1.0)); c += uBeam * texture(uRays, vU).r * (1.0 - c * 0.6);
   float l = dot(c, vec3(0.3, 0.56, 0.14)); c = mix(vec3(l), c, uGrade.y); c = mix(c, c * c * (3.0 - 2.0 * c), uGrade.z); c *= 1.0 - uGrade.w * smoothstep(0.12, 0.62, r2);
   c = mix(c, uVeil.rgb, uVeil.a); c = mix(c, uVeil.rgb * 0.0 + vec3(0.36, 0.16, 0.6), uBars.z * smoothstep(0.1, 0.55, r2)); if (abs(c2.y) > 0.5 - uBars.x) c *= 1.0 - uBars.y; c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0; oCol = vec4(c, 1.0); }` };
-export const copy = { attribs: [], vs: PAGE, fs: `${SHEET} void main() { oCol = texture(uPic, vU); }` };
