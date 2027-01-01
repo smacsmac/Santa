@@ -67,6 +67,7 @@ export class Bones {
     for (const [c, e] of [['L', 1], ['R', -1]]) {
       const a = mpoint(chest, sub(side(s.arm, e), s.chest)), t = mpoint(chest, mul(pose[`hand${c}`], k)), l = size, [mid, end] = bend(a, t, s.upper * l, s.fore * l, norm(mdir(chest, pose[`elbow${c}`]))), f = norm(mdir(chest, [0, 0, 1]));
       m[B[`arm${c}`]] = along(a, sub(mid, a), f, l); m[B[`fore${c}`]] = along(mid, sub(end, mid), f, l); m[B[`hand${c}`]] = along(end, sub(end, mid), f, l);
+      if (s.holds && e < 0) { const d = norm(mdir(chest, pose.blade)), v = norm(sub(end, mid)), y = norm(mad(v, d, -dot(v, d))), x = cross(y, d); m[B.handR] = new Float32Array([x[0] * l, x[1] * l, x[2] * l, 0, y[0] * l, y[1] * l, y[2] * l, 0, d[0] * l, d[1] * l, d[2] * l, 0, end[0], end[1], end[2], 1]); } // what he carries points where the pose says
       const h = mpoint(hips, sub(side(s.hip, e), s.hips)), foot = pose[`foot${c}`], g = mpoint(root, [s.hip[0] * e + foot[0] * k, s.hip[1] - s.thigh - s.shin + foot[1] * k, s.hip[2] + foot[2] * k]), [knee, sole] = bend(h, g, s.thigh * l, s.shin * l, norm(mdir(root, pose[`knee${c}`]))), z = norm(mdir(root, [0, 0, 1]));
       m[B[`thigh${c}`]] = along(h, sub(knee, h), z, l); m[B[`shin${c}`]] = along(knee, sub(sole, knee), z, l); m[B[`foot${c}`]] = mmul(root, mpose([0, 0, 0], R([foot[3], foot[4] ?? 0, 0]))); m[B[`foot${c}`]].set(sole, 12);
     }

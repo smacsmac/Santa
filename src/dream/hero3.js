@@ -129,14 +129,15 @@ export class Hero {
     const blink = (t * 0.37) % 1 < 0.035 && q.face[0] > 0.6; this.pose = blend(this.pose, q, 1 - Math.exp(-k * dt)); const pose = { ...this.pose }; if (blink) pose.face = [0.08, pose.face[1], pose.face[2]]; if (this.spin) pose.tip = [pose.tip[0] + this.spin, pose.tip[1], pose.tip[2]];
     // Feet find the ground, each for itself
     if (this.state === 'stand' || this.state === 'cut' || this.state === 'scene') { const f = this.fwd, h = [[1, 'footL'], [-1, 'footR']].map(([s, n]) => { const q0 = pose[n], x = 0.115 * s + q0[0], z = q0[2], X = this.p[0] + f[2] * x + f[0] * z, Z = this.p[2] - f[0] * x + f[2] * z; return clamp(W.solid.floor(X, Z, this.p[1]) - this.p[1], -0.3, 0.3); }); this.feet ??= [0, 0]; this.feet = this.feet.map((v, i) => damp(v, h[i], 18, dt)); pose.footL = [pose.footL[0], pose.footL[1] + this.feet[0], ...pose.footL.slice(2)]; pose.footR = [pose.footR[0], pose.footR[1] + this.feet[1], ...pose.footR.slice(2)]; pose.at = [pose.at[0], pose.at[1] + Math.min(0, ...this.feet) * 0.85, pose.at[2]]; }
-    const before = this.trail.length ? null : null; this.body.solve(pose, { p: this.p, yaw: this.yaw + (this.turning ?? 0) }); this.body.dangle(dt); this.shown = pose;
+    this.body.solve(pose, { p: this.p, yaw: this.yaw + (this.turning ?? 0) }); this.body.dangle(dt); this.shown = pose;
     const g = this.body.grip, e = this.body.edge; this.blade.from = mad(g, e, 0.1); this.blade.to = mad(g, e, 0.1 + 0.98 * this.lit); this.hilt = qfrom([0, 1, 0], e);
     // The light the sabre leaves in the air
     const swings = (this.state === 'cut' && this.t > V.CUTS[this.o.i].from * 0.7 && this.t < V.CUTS[this.o.i].to + 0.1) || this.state === 'whirl' || this.state === 'flurry' || (this.state === 'plunge' && this.o.down && !this.o.done) || (this.state === 'parry' && this.t < 0.2); this.trail.push({ a: this.blade.from, b: this.blade.to, age: 0, on: swings }); for (const q2 of this.trail) q2.age += dt; while (this.trail.length && (this.trail[0].age > 0.17 || this.trail.length > 60)) this.trail.shift();
   }
-  /** The trail as a strip of triangles, rounded off between one picture and the next. */
-  ribbon() {
-    const T = this.trail, o = this.strip; let n = 0; const put = (p, v, a) => { o[n++] = p[0]; o[n++] = p[1]; o[n++] = p[2]; o[n++] = v; o[n++] = a; o[n++] = 0; }, at = (q, r, t) => { const i = q; return [0, 1, 2].map((c) => { const p0 = T[Math.max(0, i - 1)][r][c], p1 = T[i][r][c], p2 = T[Math.min(T.length - 1, i + 1)][r][c], p3 = T[Math.min(T.length - 1, i + 2)][r][c]; return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t); }); };
-    for (let i = 0; i < T.length - 1; i++) { const sub2 = T.length > 24 ? 2 : 4; for (let s = 0; s < sub2; s++) { if (n > 250 * 6) break; const t = s / sub2, age = lerp(T[i].age, T[i + 1].age, t), a = (T[i].on ? 1 : 0) * clamp(1 - age / 0.17); put(at(i, 'a', t), 0, a); put(at(i, 'b', t), 1, a); } } return { n: n / 6, data: o, c: this.tint };
-  }
+  ribbon() { return ribbon(this); }
+}
+/** The trail of a blade as a strip of triangles, rounded off between one picture and the next. */
+export function ribbon({ trail: T, strip: o, tint }) {
+  let n = 0; const put = (p, v, a) => { o[n++] = p[0]; o[n++] = p[1]; o[n++] = p[2]; o[n++] = v; o[n++] = a; o[n++] = 0; }, at = (i, r, t) => [0, 1, 2].map((c) => { const p0 = T[Math.max(0, i - 1)][r][c], p1 = T[i][r][c], p2 = T[Math.min(T.length - 1, i + 1)][r][c], p3 = T[Math.min(T.length - 1, i + 2)][r][c]; return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t); });
+  for (let i = 0; i < T.length - 1; i++) { if (!T[i].on && !T[i + 1].on && !(T[i - 1]?.on)) continue; const cuts = T.length > 24 ? 2 : 4; for (let s = 0; s < cuts; s++) { if (n > 250 * 6) break; const t = s / cuts, age = lerp(T[i].age, T[i + 1].age, t), a = (T[i].on ? 1 : 0) * clamp(1 - age / 0.17); put(at(i, 'a', t), 0, a); put(at(i, 'b', t), 1, a); } } return { n: n / 6, data: o, c: tint };
 }

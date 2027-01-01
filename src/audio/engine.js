@@ -4,7 +4,7 @@ import { buildSong } from './music.js';
 import { SONGS, STINGS } from './songs.js';
 
 // Per-instrument mix: volume, attack, release, echo send
-const MIX = {
+export const MIX = {
   bell: { v: 0.3, a: 0.001, r: 0.5, e: 0.5, ring: true },
   strings: { v: 0.105, a: 0.07, r: 0.16, e: 0.35 },
   choir: { v: 0.13, a: 0.1, r: 0.25, e: 0.5 },
@@ -95,7 +95,7 @@ export function createMixer(ctx, samples) {
     src.start();
     return (v) => g.gain.setTargetAtTime(v * FX[name], ctx.currentTime, 0.05);
   }
-  return { note, effect, loop, load, has: (name) => name in bank, music, master };
+  return { note, effect, loop, load, has: (name) => name in bank, music, master, bank, fx, send };
 }
 
 export class Sound {

@@ -5,10 +5,10 @@ export const RATE = 32000;
 const TAU = Math.PI * 2;
 
 let seed = 1;
-const white = () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return seed / 2147483648; };
+export const white = () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return seed / 2147483648; };
 
 /** Two-pole resonant filter, run in place. */
-function filter(d, type, freq, q = 0.7) {
+export function filter(d, type, freq, q = 0.7) {
   let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
   const f = typeof freq === 'function' ? freq : () => freq;
   let b0, b1, b2, a1, a2;
@@ -25,8 +25,8 @@ function filter(d, type, freq, q = 0.7) {
   }
   return d;
 }
-const make = (dur, fn) => { const d = new Float32Array(Math.round(dur * RATE)); for (let i = 0; i < d.length; i++) d[i] = fn(i / RATE, i); return d; };
-const normalise = (d, peak = 0.9) => { let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); if (m) for (let i = 0; i < d.length; i++) d[i] *= peak / m; return d; };
+export const make = (dur, fn) => { const d = new Float32Array(Math.round(dur * RATE)); for (let i = 0; i < d.length; i++) d[i] = fn(i / RATE, i); return d; };
+export const normalise = (d, peak = 0.9) => { let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); if (m) for (let i = 0; i < d.length; i++) d[i] *= peak / m; return d; };
 
 /** Sum of harmonics; amp(h, t) shapes the tone over time. Whole-number pitches loop cleanly every second. */
 function additive(dur, voices, amp, top = 9000) {
@@ -123,6 +123,8 @@ export function buildSamples() {
   return s;
 }
 
+/** The end runs into the beginning, so that a loop has no seam. */
+export const seam = (d) => { const m = Math.round(0.15 * RATE), out = d.slice(0, d.length - m); for (let i = 0; i < m; i++) out[i] = d[i] * (i / m) + d[d.length - m + i] * (1 - i / m); return normalise(out); };
 /** Extra instruments and effects for the levels. */
 export function buildLevelSamples() {
   const s = {}, sin = (f, t) => Math.sin(TAU * f * t), wave = (p) => Math.sin(TAU * p), fade = (t, dur) => Math.min(1, t / 0.004, (dur - t) / 0.02);
@@ -153,7 +155,6 @@ export function buildLevelSamples() {
   s.alert = { data: normalise(make(0.2, (t) => square((t * (t < 0.08 ? 880 : 1320)) % 1) * fade(t % 0.1, 0.1))) };
   s.pop = { data: normalise(sweep(0.09, 900, 240, (p) => wave(p)), 0.8) };
   // Loops: the jetpack's burn and the rolling boulder
-  const seam = (d) => { const m = Math.round(0.15 * RATE), out = d.slice(0, d.length - m); for (let i = 0; i < m; i++) out[i] = d[i] * (i / m) + d[d.length - m + i] * (1 - i / m); return normalise(out); };
   s.burn = { loop: [0, 1], data: seam(filter(make(1.15, (t) => white() * (0.8 + 0.2 * sin(31, t)) + 0.5 * sin(58, t)), 'low', 1500, 0.9)) };
   // The light sabre: a low electric hum, a swoosh of it, a crackle, and the blade sliding out
   const buzz = (t, f) => { let v = 0; for (let h = 1; h < 9; h++) v += Math.sin(TAU * f * h * t + h) / h ** 0.8; return v * (0.75 + 0.25 * sin(12, t)) + sin(f / 2, t); };

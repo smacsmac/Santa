@@ -17,18 +17,18 @@
 // Arrangements are original. Times are in eighth notes.
 
 const NAMES = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
-const n = (s) => NAMES[s.slice(0, -1)] + (Number(s.slice(-1)) + 1) * 12;
+export const n = (s) => NAMES[s.slice(0, -1)] + (Number(s.slice(-1)) + 1) * 12;
 /** 'E4:2 G4:1' => [[midi, length], ...]; '-' is a rest. */
-const tune = (s) => s.trim().split(/[\s|]+/).map((v) => { const [p, l] = v.split(':'); return [p === '-' ? null : n(p), Number(l ?? 2)]; });
+export const tune = (s) => s.trim().split(/[\s|]+/).map((v) => { const [p, l] = v.split(':'); return [p === '-' ? null : n(p), Number(l ?? 2)]; });
 // Root, then a close triad
-const CHORD = {
+export const CHORD = {
   Em: ['E', 'E3', 'G3', 'B3'], D: ['D', 'D3', 'F#3', 'A3'], C: ['C', 'C3', 'E3', 'G3'], B: ['B', 'D#3', 'F#3', 'B3'], Am: ['A', 'E3', 'A3', 'C4'], G: ['G', 'D3', 'G3', 'B3'],
   A: ['A', 'E3', 'A3', 'C#4'], F: ['F', 'F3', 'A3', 'C4'], Dm: ['D', 'D3', 'F3', 'A3'],
 };
-const root = (c) => { const m = n(CHORD[c][0] + '1'); return m < 31 ? m + 12 : m; };
+export const root = (c) => { const m = n(CHORD[c][0] + '1'); return m < 31 ? m + 12 : m; };
 
 /** A little arranger: `bar` moves forward as parts are written. */
-function score(bpm, beats = 8) {
+export function score(bpm, beats = 8) {
   const ev = [], S = {
     bar: 0,
     add: (at, inst, midi, len, vel = 1, o = {}) => ev.push({ t: S.bar * beats + at, inst, midi, len, vel, ...o }),
@@ -232,7 +232,7 @@ function inn() {
   oom(['C', 'G', 'F', 'G'], 0.5); s.line(tune('C6:2 G5:2 E5:2 G5:2 | B5:2 G5:2 D5:4 | A5:2 F5:2 C5:2 F5:2 | G5:8'), 'bell', 0.45); s.drums(4, { shake: 'x.o.x.o.' }); s.bar = 40;
   return louder(s.end(4), 1.55);
 }
-const louder = (song, k) => { for (const e of song.events) e.vel *= k; return song; };
+export const louder = (song, k) => { for (const e of song.events) e.vel *= k; return song; };
 
 /** A day on the farm: nobody is in a hurry. */
 function farm() {
