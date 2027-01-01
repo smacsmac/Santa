@@ -9,6 +9,7 @@ import { glow, Snow } from '../core/fx.js';
 import { css, mix, clamp } from '../core/pix.js';
 import { tr } from '../core/lang.js';
 import { saved, keepFarm } from '../core/save.js';
+import { note, oops } from '../core/log.js';
 import { sprite, spot, turned } from '../stage/draw.js';
 import { base, owned, partner, KINDS as HEROKINDS, bladeOf } from '../stage/heroes.js';
 import { tint } from '../stage/saber.js';
@@ -65,8 +66,20 @@ export class Town {
     this.game.scenes.dream.shut();
     this.ready = false;
   }
+  /** Opens the farm. If something in it will not do, everybody is woken up at home instead of wherever they were; and if even that does not help, the farm is left exactly as it is. */
   load() {
-    const { input } = this.game, d = this.from, n = this.party.players;
+    const t = performance.now(), who = () => `farm ${this.slot + 1}, day ${this.from?.day ?? 1}: ${this.party.heroes.slice(0, this.party.players).map((h) => `${h} in ${this.from?.people?.[numberOf(h)]?.place ?? 'the boat'}`).join(', ')}`;
+    const copy = () => this.from && JSON.parse(JSON.stringify(this.from)); // what is saved stays as it is until the farm is saved again
+    try { this.open(copy()); } catch (e) {
+      this.ready = false; oops('the farm does not open,', who(), e); if (!this.from) throw e; const d = copy();
+      for (const [i, p] of (d.people ?? []).entries()) if (p) Object.assign(p, d.homes?.[i] ? { place: `home${i}`, x: 3.6 * T, y: 4.8 * T } : { place: 'beach', x: (SPOT.boat[0] + 7.2) * T, y: (SPOT.boat[1] + 2.4) * T }, { fx: {} });
+      for (const q of d.herd ?? []) if (q.owner !== null) Object.assign(q, { place: 'farm', mode: 'stay', x: 30 * T, y: 20 * T });
+      try { this.open(d); note('it opens from home'); } catch (e2) { this.ready = false; throw e2; }
+    }
+    note('open:', who(), `${Math.round(performance.now() - t)} ms`);
+  }
+  open(d) {
+    const { input } = this.game, n = this.party.players;
     Object.assign(this, {
       art: this.game.levelArt.art, ready: true, t: 0, regions: {}, packs: d?.regions ?? {}, seed: d?.seed ?? 1 + Math.floor(Math.random() * 9999), day: d?.day ?? 1, time: d?.time ?? DAWN + 120, money: d?.money ?? 0, homes: FOLK.map((_, i) => d?.homes?.[i] ?? null),
       sack: d?.sack ?? Array(COLS * ROWS).fill(null), chests: FOLK.map((_, i) => d?.chests?.[i] ?? null), told: new Set(d?.told ?? []), fish: d?.fish ?? {}, dish: d?.dish ?? { day: 0, n: 0 }, sizes: d?.sizes ?? {}, herd: d?.herd ?? newHerd(), posts: FOLK.map((_, i) => d?.posts?.[i] ?? null), barn: d?.barn ?? null, trunks: d?.trunks ?? {}, found: new Set(d?.found ?? []), gifts: d?.gifts ?? {}, people: FOLK.map((_, i) => d?.people?.[i] ?? null), lenses: null, script: null, box: null, cut: null, actors: null, boatAt: null, dark: 0, shout: null, card: null, shakes: 0, over: false, tuned: null, held: [{}, {}], c: {},
@@ -165,7 +178,7 @@ export class Town {
     const back = this.team.filter((p) => p.ui?.hand).map((p) => lend(this, p)).reverse();
     this.team.forEach((p) => { this.people[p.own] = p.pack(); });
     const { name, seed, day, time, money, homes, sack, chests, told, people, packs, ripe, fish: caught, dish: menu, sizes, herd, posts, barn, trunks, found } = this;
-    keepFarm(this.slot, { v: 2, name, seed, day, time, money, homes, sack, chests, told: [...told], people, regions: { ...packs }, ripe, fish: caught, dish: menu, sizes, herd: packHerd(herd), posts, barn, trunks, found: [...found], gifts: this.gifts, dream: this.dream, picked: this.picked });
+    this.slot = keepFarm(this.slot, { v: 2, name, seed, day, time, money, homes, sack, chests, told: [...told], people, regions: { ...packs }, ripe, fish: caught, dish: menu, sizes, herd: packHerd(herd), posts, barn, trunks, found: [...found], gifts: this.gifts, dream: this.dream, picked: this.picked });
     for (const give of back) give();
   }
 

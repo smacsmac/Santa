@@ -12,17 +12,17 @@ uniform sampler2DShadow uFarMap, uWideMap, uNearMap; uniform sampler2D uNoise;
 /** Passing clouds darken the land in large, soft patches. */
 float clouds(vec2 p) { float a = texture(uNoise, p * 0.0016 + uWind.xy * uEye.w * 0.0011).r, b = texture(uNoise, p * 0.0047 - uWind.yx * uEye.w * 0.0009).g; return 1.0 - uSunCol.w * smoothstep(0.52, 0.68, a * 0.72 + b * 0.28); }
 bool within(vec3 a) { return all(greaterThan(a, vec3(0.003, 0.003, 0.0))) && all(lessThan(a, vec3(0.997, 0.997, 1.0))); }
-float wide1(vec3 w) { vec3 a = (uWideM * vec4(w + uSun.xyz * 0.35, 1.0)).xyz; return within(a) ? textureLod(uWideMap, a, 0.0) : 1.0; }
-float far1(vec3 w) { vec3 a = (uFarM * vec4(w, 1.0)).xyz; return within(a) ? textureLod(uFarMap, a, 0.0) : wide1(w); }
+float wide1(vec3 w) { vec3 a = (uWideM * vec4(w + uSun.xyz * 0.35, 1.0)).xyz; return within(a) ? TAP(uWideMap, a) : 1.0; }
+float far1(vec3 w) { vec3 a = (uFarM * vec4(w, 1.0)).xyz; return within(a) ? TAP(uFarMap, a) : wide1(w); }
 float shadeV(vec3 w) { return far1(w) * clouds(w.xz); }
 #ifdef PLAIN
-float shade(vec3 w, float soft) { vec4 b = uNearM * vec4(w, 1.0); float s = far1(w); return all(greaterThan(b.xyz, vec3(0.0))) && all(lessThan(b.xyz, vec3(1.0))) ? min(s, textureLod(uNearMap, b.xyz, 0.0)) : s; }
+float shade(vec3 w, float soft) { vec4 b = uNearM * vec4(w, 1.0); float s = far1(w); return all(greaterThan(b.xyz, vec3(0.0))) && all(lessThan(b.xyz, vec3(1.0))) ? min(s, TAP(uNearMap, b.xyz)) : s; }
 #else
 float shade(vec3 w, float soft) {
   vec3 a = (uFarM * vec4(w, 1.0)).xyz; float s = 1.0;
-  if (!within(a)) s = wide1(w); else { vec2 t = soft / vec2(textureSize(uFarMap, 0)); s = 0.25 * (textureLod(uFarMap, a + vec3(t.x * 0.5, t.y * 1.3, 0), 0.0) + textureLod(uFarMap, a + vec3(-t.x * 1.3, t.y * 0.5, 0), 0.0) + textureLod(uFarMap, a + vec3(-t.x * 0.5, -t.y * 1.3, 0), 0.0) + textureLod(uFarMap, a + vec3(t.x * 1.3, -t.y * 0.5, 0), 0.0)); }
+  if (!within(a)) s = wide1(w); else { vec2 t = soft / vec2(textureSize(uFarMap, 0)); s = 0.25 * (TAP(uFarMap, a + vec3(t.x * 0.5, t.y * 1.3, 0)) + TAP(uFarMap, a + vec3(-t.x * 1.3, t.y * 0.5, 0)) + TAP(uFarMap, a + vec3(-t.x * 0.5, -t.y * 1.3, 0)) + TAP(uFarMap, a + vec3(t.x * 1.3, -t.y * 0.5, 0))); }
   vec4 b = uNearM * vec4(w, 1.0);
-  if (b.x > 0.0 && b.x < 1.0 && b.y > 0.0 && b.y < 1.0 && b.z < 1.0) { vec2 t = 1.0 / vec2(textureSize(uNearMap, 0)); float n = 0.25 * (textureLod(uNearMap, b.xyz + vec3(t.x * 0.6, t.y * 1.4, 0), 0.0) + textureLod(uNearMap, b.xyz + vec3(-t.x * 1.4, t.y * 0.6, 0), 0.0) + textureLod(uNearMap, b.xyz + vec3(-t.x * 0.6, -t.y * 1.4, 0), 0.0) + textureLod(uNearMap, b.xyz + vec3(t.x * 1.4, -t.y * 0.6, 0), 0.0)); vec2 e = (1.0 - smoothstep(0.42, 0.5, abs(b.xy - 0.5))); s = min(s, mix(1.0, n, e.x * e.y)); }
+  if (b.x > 0.0 && b.x < 1.0 && b.y > 0.0 && b.y < 1.0 && b.z < 1.0) { vec2 t = 1.0 / vec2(textureSize(uNearMap, 0)); float n = 0.25 * (TAP(uNearMap, b.xyz + vec3(t.x * 0.6, t.y * 1.4, 0)) + TAP(uNearMap, b.xyz + vec3(-t.x * 1.4, t.y * 0.6, 0)) + TAP(uNearMap, b.xyz + vec3(-t.x * 0.6, -t.y * 1.4, 0)) + TAP(uNearMap, b.xyz + vec3(t.x * 1.4, -t.y * 0.6, 0))); vec2 e = (1.0 - smoothstep(0.42, 0.5, abs(b.xy - 0.5))); s = min(s, mix(1.0, n, e.x * e.y)); }
   return s * clouds(w.xz);
 }
 #endif
@@ -49,8 +49,9 @@ vec3 figure(vec3 base, vec3 n, vec3 v, vec3 w, float ao, vec3 mat, float sh) {
   return c + base * mat.y * 1.6;
 }
 `;
-export const VERT = (body) => HEAD + body;
-export const FRAG = (body, o = {}) => HEAD + SHADE + AIR + (o.figure ? FIGURE : '') + 'layout(location = 0) out vec4 oCol;\n' + body;
+/** One look at a map of shadows. In the first half of the work Direct3D has no word for the exact kind, and would look for it again with every single tree: seconds for one picture. */
+export const VERT = (body) => `${HEAD}#define TAP(m, p) texture(m, p)\n${body}`;
+export const FRAG = (body, o = {}) => `${HEAD}#define TAP(m, p) textureLod(m, p, 0.0)\n` + SHADE + AIR + (o.figure ? FIGURE : '') + 'layout(location = 0) out vec4 oCol;\n' + body;
 
 // --- People ----------------------------------------------------------------------------------------------------------
 const SKIN = `layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; layout(location = 2) in vec4 aCol; layout(location = 3) in vec4 aMat; layout(location = 4) in uvec4 aBone; layout(location = 5) in vec4 aLoad;
@@ -150,7 +151,7 @@ void main() {
   float wide = 0.021 * (0.75 + 0.5 * fract(aSeed.w * 5.3)) * (1.0 - t * t * 0.85) / sqrt(max(want, 0.03)); wide = max(wide, dist * uScreen.w * 0.75 * (1.0 - t * 0.6));
   vec3 sv = vec3(-dir.y, 0.0, dir.x); sv = normalize(mix(sv, uSide.xyz * (dot(sv, uSide.xyz) < 0.0 ? -1.0 : 1.0), 0.55)); w += sv * side * wide; gl_Position = uVP * vec4(w, 1.0);
   vec4 info = textureLod(uInfo, uv, 0.0); vec3 gn = vec3(info.r * 2.0 - 1.0, 0.0, info.g * 2.0 - 1.0); gn.y = sqrt(max(0.05, 1.0 - dot(gn.xz, gn.xz))); vec3 n = normalize(gn + sv * side * 0.35 + vec3(bend.x, 0.0, bend.y) * 0.3 * t);
-  float sh = shadeV(w + gn * 0.12); vec4 m = uNearM * vec4(w, 1.0); if (all(greaterThan(m.xyz, vec3(0.0))) && all(lessThan(m.xyz, vec3(1.0)))) sh = min(sh, textureLod(uNearMap, m.xyz, 0.0));
+  float sh = shadeV(w + gn * 0.12); vec4 m = uNearM * vec4(w, 1.0); if (all(greaterThan(m.xyz, vec3(0.0))) && all(lessThan(m.xyz, vec3(1.0)))) sh = min(sh, TAP(uNearMap, m.xyz));
   float root = mix(0.42, 1.0, smoothstep(0.0, 0.75, t)); root = mix(root, 0.9, smoothstep(18.0, 60.0, dist)); float ao = info.b * root; for (int i = 0; i < 4; i++) { vec4 q = uPush[i]; if (q.w > 0.0) ao *= 1.0 - 0.5 * (1.0 - smoothstep(0.0, q.w * 0.8, length(w - q.xyz))); }
   vec3 base = lin(land.rgb) * (0.74 + 0.36 * textureLod(uNoise, p * 0.045, 0.0).r) * mix(vec3(0.92, 0.95, 0.9), vec3(1.24, 1.2, 1.0), t) * (0.86 + 0.28 * fract(aSeed.w * 9.1)), v = normalize(uEye.xyz - w);
   vec3 c = meadow(base * mix(1.0, root, 0.55), n, v, sh, ao, t, g * (0.3 + t)) + base * lamps(w, n, 0.8); float hot = cut * exp(-max(age, 0.0) * 1.7) * smoothstep(0.55, 1.0, t); c += uBurn * hot * 3.0; vG = hot;

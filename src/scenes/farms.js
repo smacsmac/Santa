@@ -2,7 +2,8 @@
 // farm belongs to a hero, so the choice made here brings back the right igloo.
 import { drawText } from '../core/font.js';
 import { tr, language } from '../core/lang.js';
-import { saved, keep, dropFarm, FARMS } from '../core/save.js';
+import { note } from '../core/log.js';
+import { saved, changeFarm, dropFarm, FARMS } from '../core/save.js';
 import { Particles } from '../core/fx.js';
 import { WALKER } from '../art/walkers.js';
 import { DEER } from '../art/reindeer.js';
@@ -75,6 +76,7 @@ export class Farms {
     if (go) this.pick(this.rows[this.row]);
   }
   pick(what) {
+    note('farms:', what, `(farm ${this.at + 1} of ${this.list.length})`);
     if (what === 'ERASE THIS FARM' || what === 'YES, ERASE IT') { // asked twice, and the safe answer always comes first
       if (this.sure < 2) { this.sure++; this.row = 0; this.sound('deny'); return; }
       dropFarm(this.at); this.list = farms(); this.at = 0; this.show('farms'); this.sound('tumble');
@@ -82,7 +84,7 @@ export class Farms {
     }
     this.sound('confirm');
     if (this.sure) { this.sure = 0; this.row = 0; } else if (what === 'NEW FARM') this.ask({ name: '' }, 'WHAT IS YOUR FARM CALLED?', () => { this.name = this.ui.d.name; this.show('who'); });
-    else if (what === 'CHANGE THE NAME') this.ask({ name: this.farm.name || '' }, 'WHAT IS YOUR FARM CALLED?', () => { const { name } = this.ui.d; keep({ farms: this.list.map((f, i) => (i === this.at ? { ...f, name } : f)) }); this.list = farms(); this.row = 0; });
+    else if (what === 'CHANGE THE NAME') this.ask({ name: this.farm.name || '' }, 'WHAT IS YOUR FARM CALLED?', () => { const { name } = this.ui.d; changeFarm(this.at, (f) => ({ ...f, name })); this.list = farms(); this.row = 0; });
     else if (what === 'PLAY') this.show('who'); else this.show('swap');
   }
   // --- A name, on the same board as the names of the reindeer ----------------------------------------------------------
@@ -104,7 +106,7 @@ export class Farms {
     if (m.dy) c.at = (c.at + 3) % 6;
     if (c.at !== was) { c.deny = 0; this.sound('move'); }
   }
-  no(c, why) { c.deny = 60; c.why = why; this.sound('deny'); }
+  no(c, why) { note('farms:', FOLK[c.at], why); c.deny = 60; c.why = why; this.sound('deny'); }
   gather(input, p) {
     const over = this.boxAt(p), free = this.cursors.find((c) => !c.ready);
     for (const c of this.cursors) { if (c.deny) c.deny--; if (c.ready) c.ready++; }
@@ -122,7 +124,7 @@ export class Farms {
     }
   }
   take(c) {
-    if (!welcome(this.farm, c.at)) this.no(c, 'LOCKED'); else if (this.cursors.some((q) => q !== c && q.ready && q.at === c.at)) this.no(c, 'ALREADY TAKEN!'); else { c.ready = 1; this.sound('confirm'); this.sound('star'); }
+    if (!welcome(this.farm, c.at)) this.no(c, 'LOCKED'); else if (this.cursors.some((q) => q !== c && q.ready && q.at === c.at)) this.no(c, 'ALREADY TAKEN!'); else { c.ready = 1; note('farms:', FOLK[c.at], 'plays as player', this.cursors.indexOf(c) + 1); this.sound('confirm'); this.sound('star'); }
   }
   back() { this.sound('move'); if (this.list.length) this.show('farms'); else this.game.go('levels', { at: 2 }); }
   /** If the wrong hero ended up with somebody's igloo: two of them change over everything they own. */
@@ -137,8 +139,8 @@ export class Farms {
     this.sound('confirm');
     if (this.first === null) { this.first = c.at; this.said = null; return; }
     if (this.first === c.at) { this.first = null; return; }
-    const a = this.first, b = c.at, farm = trade(this.farm, a, b);
-    keep({ farms: this.list.map((f, i) => (i === this.at ? farm : f)) }); this.list = farms();
+    const a = this.first, b = c.at;
+    changeFarm(this.at, (f) => trade(f, a, b)); this.list = farms();
     this.first = null; this.said = [a, b]; this.sound('star'); this.sound('bells');
   }
 

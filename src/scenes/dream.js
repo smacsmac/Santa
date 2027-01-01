@@ -1,6 +1,7 @@
 // The door between the cave and the dream. The town is not left behind: it holds
 // its breath, and goes on with the very next picture once somebody wakes up.
 // Everything beyond the door is only fetched when somebody finds the cave.
+import { oops } from '../core/log.js';
 import { HEROES, bladeOf } from '../stage/heroes.js';
 import { tint } from '../stage/saber.js';
 
@@ -13,7 +14,7 @@ export class Dreaming {
   open() {
     if (this.state === 'busy' || this.state === 'ready') return;
     this.state = 'busy';
-    import('../dream/dream.js').then((book) => { this.book = book; this.can ??= book.able(); this.state = this.can ? 'ready' : 'never'; if (this.can) book.prepare(); }).catch(() => { this.state = 'shut'; });
+    import('../dream/dream.js').then((book) => { this.book = book; this.can ??= book.able(); this.state = this.can ? 'ready' : 'never'; if (this.can) book.prepare(); }).catch((e) => { oops('the dream is not there:', e); this.state = 'shut'; });
   }
   /** Nobody is in the cave any more: the valley would only take up room. */
   shut() { this.book?.forget(); if (this.state === 'ready') this.state = 'shut'; }

@@ -294,6 +294,13 @@ Nougat raconte que, certaines nuits, une lueur brille derrière les arbres, tout
 
 </details>
 
+## Si quelque chose ne va pas
+
+Le jeu tient un **journal** : Options, puis Journal (ou la page `log.html` à côté du jeu). On y lit quelle ferme a été ouverte, quelle carte graphique dessine, combien d'images par seconde fait le rêve, et toutes les erreurs. Il reste dans le navigateur, rien n'est envoyé : des boutons servent à le copier ou à le télécharger, et aussi à garder une copie des fermes.
+
+- Si la carte graphique trébuche, le jeu se recharge tout seul et chacun se réveille là où il était.
+- Si une ferme ne veut pas s'ouvrir, le jeu le dit, revient au choix des fermes et ne touche pas à ce qui est sauvegardé. Une copie des fermes est gardée chaque jour où l'on joue (les deux dernières).
+
 ## Où en est le jeu
 
 - [x] Écran titre, choix du personnage, musique et effets sonores
@@ -328,7 +335,7 @@ Aucune installation ni compilation : du JavaScript simple. Tous les dessins et t
 - `src/dream/` : ce qu'il y a au bout du secret, un petit moteur 3D fait maison (WebGL2, sans bibliothèque) : `dream.js` = l'histoire et la boucle, `render.js`, `gl.js` et `glsl.js` = l'image, `land.js`, `place.js` et `props.js` = le paysage, `sculpt.js`, `sdf.js`, `spec.js` et `rig.js` = les personnages, `moves.js` = leurs gestes, `hero3.js` et `foes3.js` = Santa et les ennemis, `cam.js` = la caméra, `fx3.js` = étincelles et flammes, `hands.js` = commandes, `hud3.js` = affichage, `sound3.js`, `voices.js` et `tunes.js` = le son. Tout est construit par `forge.js`, en arrière-plan, et chargé seulement quand on trouve la grotte
 - `src/art/` : village, Santa, princesse, portraits, logo, villageois, prison, usine, île, temple, forêt. Les décors du niveau sont peints en arrière-plan (`worker.js`) pendant les menus
 - `src/audio/` : instruments, musique, moteur sonore
-- `src/core/` : outils de dessin pixel art, police, commandes, particules, sauvegarde
+- `src/core/` : outils de dessin pixel art, police, commandes, particules, sauvegarde, et le journal (`log.js`, montré par `log.html`)
 
 Pour l'essayer sur son ordinateur :
 

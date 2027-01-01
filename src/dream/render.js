@@ -48,7 +48,7 @@ export class View {
   /** Whatever has light falling on it comes in two kinds, a fine one and a plain one. Nobody waits for the one that is not worn. */
   dress() { const k = this.q.plain ? 'plain' : 'fine'; this.next = this.sets[k] ??= this.compile(['person', 'ground', 'range', 'grass', 'flowers', 'stones', 'cards', 'sky', 'water'], k === 'plain'); }
   /** Changes clothes as soon as the new ones are ready; until then the old ones will do. */
-  change() { if (!this.next) return true; try { if (!this.gl.ready()) return false; Object.assign(this.P, this.next); } catch (e) { console.warn(e.message); } this.next = null; return true; }
+  change() { if (!this.next) return true; try { if (!this.gl.ready()) return false; Object.assign(this.P, this.next); this.gl.strict = 3; } catch (e) { console.warn(e.message); } this.next = null; return true; }
   ready() { return this.gl.ready(); }
 
   // --- From the workshop to the card ---------------------------------------------------------------------------------
@@ -125,7 +125,7 @@ export class View {
   // --- One picture -----------------------------------------------------------------------------------------------------------
   /** s: { eye, to, fov, roll, hour, focus, wind, lamps, push, people, blades, trails, sparks: [glow, matte], beams, bloom, veil, bars, dream, burn, lit } */
   draw(s, dt, { now = false } = {}) {
-    this.change(); const { gl, q, T, P } = this, { g } = gl; if (gl.lost) return; this.time = s.time; this.frameNo++; gl.calls = 0; gl.tris = 0; const [W, H] = this.size, D = daylight(s.hour), F = this.data;
+    this.change(); const { gl, q, T, P } = this, { g } = gl; if (gl.lost) return; this.time = s.time; this.frameNo++; const clock = performance.now(), slow = clock - (this.drawn ?? clock) > 150; this.drawn = clock; if (gl.strict || slow || this.frameNo % 90 === 0) { gl.current = null; if (g.getError() && !gl.strict) gl.strict = 2; } gl.calls = 0; gl.tris = 0; const [W, H] = this.size, D = daylight(s.hour), F = this.data;
     const aspect = W / H, tan = Math.tan(s.fov / 2), up = s.roll ? [Math.sin(s.roll), Math.cos(s.roll), 0] : [0, 1, 0], view = lookAt(s.eye, s.to, up), vp = mmul(perspective(s.fov, aspect, 0.12, 5200), view), planes = frustum(vp), right = [view[0], view[4], view[8]], top = [view[1], view[5], view[9]], eye = s.eye;
     this.shadows(D.sun, s.focus, now || !this.bake.wide?.m || !this.bake.far?.m); const N = cast(D.sun, add(s.focus, [0, 0.6, 0]), 9.5, 24, q.near);
     F.set(vp, 0); F.set(this.bake.far.m, 16); F.set(N.pic, 32); F.set([...eye, s.time], 48); F.set([...D.sun, 1], 52); F.set([...D.light, 0.62 * (1 - D.night * 0.5)], 56); F.set([...D.sky, D.bright * (s.bright ?? 1)], 60); F.set([...D.earth, 0], 64); F.set([...D.haze, D.thick * (s.thick ?? 1)], 68); F.set([...D.glow, 0.011], 72); F.set([...s.wind, 0], 76);
@@ -192,7 +192,7 @@ export class View {
     page(mist[0], P.bright, { uPic: scene.color, uDot: dot1(scene, 1) }); const S = D.sun, e = s.eye, far = [e[0] + S[0] * 1000, e[1] + S[1] * 1000, e[2] + S[2] * 1000], w = vp[3] * far[0] + vp[7] * far[1] + vp[11] * far[2] + vp[15], sx = (vp[0] * far[0] + vp[4] * far[1] + vp[8] * far[2] + vp[12]) / w, sy = (vp[1] * far[0] + vp[5] * far[1] + vp[9] * far[2] + vp[13]) / w, seen = w > 0 ? step(1.9, 1.05, Math.max(Math.abs(sx), Math.abs(sy))) : 0, beam = seen * lerp(0.75, 0.22, D.night);
     if (beam > 0.01) page(shaft, P.rays, { uPic: mist[0].color, uDot: dot1(mist[0]), uSunAt: [sx * 0.5 + 0.5, sy * 0.5 + 0.5, 1, scene.w / scene.h] }); else { gl.into(shaft); g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); }
     for (let i = 1; i < mist.length; i++) page(mist[i], P.down, { uPic: mist[i - 1].color, uDot: dot1(mist[i - 1], 1) }); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); for (let i = mist.length - 1; i > 0; i--) page(mist[i - 1], P.up, { uPic: mist[i].color, uDot: [0.5 / mist[i].w, 0.5 / mist[i].h, 0.85, 1] }); g.disable(g.BLEND);
-    gl.into(null); gl.use(P.finish, { uPic: scene.color, uBloom: mist[0].color, uRays: shaft.color, uDot: [1 / scene.w, 1 / scene.h, this.q.scale < 1 ? 0.34 : 0.16, 1], uGrade: [s.bloom ?? 0.62, s.vivid ?? 1.1, 0.24, 0.34], uBars: [(s.bars ?? 0) * 0.085, 0.9, s.dream ?? 0, 0], uVeil: s.veil ?? [0, 0, 0, 0], uBeam: mul(D.glow, beam * 0.5) }); g.drawArrays(g.TRIANGLES, 0, 3); g.enable(g.DEPTH_TEST);
+    gl.into(null); gl.use(P.finish, { uPic: scene.color, uBloom: mist[0].color, uRays: shaft.color, uDot: [1 / scene.w, 1 / scene.h, this.q.scale < 1 ? 0.34 : 0.16, 1], uGrade: [s.bloom ?? 0.62, s.vivid ?? 1.1, 0.24, 0.34], uBars: [(s.bars ?? 0) * 0.085, 0.9, s.dream ?? 0, 0], uVeil: s.veil ?? [0, 0, 0, 0], uBeam: mul(D.glow, beam * 0.5) }); g.drawArrays(g.TRIANGLES, 0, 3); g.enable(g.DEPTH_TEST); if (gl.strict) { gl.trust(); gl.strict--; }
   }
   free() { this.gl.free(); }
 }

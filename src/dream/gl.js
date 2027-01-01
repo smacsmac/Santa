@@ -1,4 +1,6 @@
 // A thin layer over WebGL 2: programs, meshes, pictures and things to draw into.
+import { note, oops } from '../core/log.js';
+
 /** What a graphics card draws in place of an effect that it will not have: nothing at all. */
 const NOTHING = ['#version 300 es\nvoid main() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }', '#version 300 es\nprecision mediump float;\nout vec4 oCol;\nvoid main() { oCol = vec4(0.0); }'];
 
@@ -6,16 +8,16 @@ export class GL {
   constructor(canvas, o = {}) {
     const g = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false, desynchronized: false, ...o });
     if (!g) throw new Error('no WebGL 2');
-    Object.assign(this, { g, canvas, programs: [], lost: false, slow: g.getExtension('KHR_parallel_shader_compile'), sharp: g.getExtension('EXT_texture_filter_anisotropic'), bytes: 0, calls: 0, tris: 0 });
+    Object.assign(this, { g, canvas, programs: [], lost: false, strict: 0, slow: g.getExtension('KHR_parallel_shader_compile'), sharp: g.getExtension('EXT_texture_filter_anisotropic'), bytes: 0, calls: 0, tris: 0 });
     this.smooth = !!g.getExtension('OES_texture_float_linear');
     this.timer = g.getExtension('EXT_disjoint_timer_query_webgl2');
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; oops('dream: the card is gone'); });
     this.frame = g.createBuffer(); this.current = null; this.units = [];
   }
   /** Who draws for us, by the name on its box. soft: there is no graphics card at all, and the processor has to do it. */
   who() {
-    const { g } = this, e = g.getExtension('WEBGL_debug_renderer_info'), raw = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER) ?? ''), m = /^ANGLE \((.*)\)\s*$/.exec(raw), name = m ? m[1].split(', ').slice(1).join(', ') || m[1] : raw;
-    return { soft: /swiftshader|basic render|llvmpipe|softpipe|\bwarp\b|software/i.test(raw), name: name.replace(/\((R|TM|C)\)/gi, '').replace(/\s*\(0x[0-9a-f]+\)/gi, '').replace(/(\s+(Direct3D|OpenGL|Vulkan|Metal|vs_\d)|,).*$/i, '').replace(/[^A-Za-z0-9 .+-]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 32) };
+    if (this.name) return this.name; const { g } = this, e = g.getExtension('WEBGL_debug_renderer_info'), raw = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER) ?? ''), m = /^ANGLE \((.*)\)\s*$/.exec(raw), name = m ? m[1].split(', ').slice(1).join(', ') || m[1] : raw;
+    return this.name = { raw, soft: /swiftshader|basic render|llvmpipe|softpipe|\bwarp\b|software/i.test(raw), name: name.replace(/\((R|TM|C)\)/gi, '').replace(/\s*\(0x[0-9a-f]+\)/gi, '').replace(/(\s+(Direct3D|OpenGL|Vulkan|Metal|vs_\d)|,).*$/i, '').replace(/[^A-Za-z0-9 .+-]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 32) };
   }
   /** Compiling happens on the side where the browser can do that; see ready(). attribs: names in order. must: no picture without it. */
   program(name, vs, fs, attribs = [], must = true) { const o = { name, must, off: false, done: false, at: {}, ...this.build(vs, fs, attribs) }; this.programs.push(o); return o; }
@@ -40,7 +42,17 @@ export class GL {
     for (let i = 0; i < n; i++) { const u = g.getActiveUniform(o.p, i), name = u.name.replace('[0]', ''), loc = g.getUniformLocation(o.p, u.name); if (!loc) continue; const pic = [g.SAMPLER_2D, g.SAMPLER_3D, g.SAMPLER_2D_SHADOW, g.SAMPLER_2D_ARRAY, g.SAMPLER_CUBE].includes(u.type); o.at[name] = { loc, type: u.type, size: u.size, unit: pic ? unit++ : -1 }; if (pic) g.uniform1i(loc, o.at[name].unit); }
     const b = g.getUniformBlockIndex(o.p, 'Frame'); if (b !== g.INVALID_INDEX) g.uniformBlockBinding(o.p, b, 0);
   }
-  use(o, values) { if (!o.done) this.check(o); if (this.current !== o) { this.g.useProgram(o.p); this.current = o; } if (values) this.set(values); return o; }
+  /**
+   * Some cards only find out while they draw that they cannot do something, and
+   * then they try again with every single thing they draw. So the first few
+   * pictures are checked one program at a time, and whatever is refused is left out.
+   */
+  trust() {
+    const { g, current: o } = this; let bad = 0; for (let e, i = 0; i < 6 && (e = g.getError()); i++) { if (e === g.INVALID_OPERATION) bad = e; else note('dream: card says', e, 'at', o?.name); } if (!bad || !o || g.isContextLost()) return;
+    oops(`dream: ${o.name} is refused${o.off ? ' again' : ''}`); if (o.must) throw new Error(`${o.name}: the card will not draw it`); if (o.off) return;
+    Object.assign(o, this.build(...NOTHING), { off: true, done: false, at: {} }); this.current = null;
+  }
+  use(o, values) { if (this.strict && this.current !== o) this.trust(); if (!o.done) this.check(o); if (this.current !== o) { this.g.useProgram(o.p); this.current = o; } if (values) this.set(values); return o; }
   set(values) {
     const { g, current: o } = this;
     for (const k in values) {

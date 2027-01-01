@@ -58,6 +58,6 @@ function settle(farm) {
 }
 /** Every farm, ready to be lived on. */
 export function farms() {
-  if (saved().farms.some((f) => !(f.v > 1))) keep({ farms: saved().farms.map((f) => (f.v > 1 ? f : settle(f))) });
+  if (saved().farms.some((f) => !(f.v > 1))) keep((d) => ({ farms: d.farms.map((f) => (f.v > 1 ? f : settle(f))) }));
   return saved().farms;
 }

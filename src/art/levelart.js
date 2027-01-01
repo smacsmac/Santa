@@ -1,5 +1,6 @@
 // Everything the levels need, painted in a background thread while the player
 // is still in the menus. Where workers are not allowed, it is painted on demand.
+import { note, oops } from '../core/log.js';
 import { santaFrames, heroFrames, flameFrames } from './santa.js';
 import { penguinSet, crabSet, fishSet, elfSet, mouseSet } from './foes.js';
 import { buildProps } from './props.js';
@@ -63,24 +64,24 @@ export class LevelArt {
     this.art = null;
     this.progress = 0;
     this.local = false;
-    this.workers = [];
+    this.workers = []; this.born = this.moved = performance.now();
     try {
       const all = parts(), far = all.map(() => 0), art = {}; let left = all.length;
-      const fail = () => { for (const w of this.workers) w.terminate(); this.workers = []; if (this.wanted) this.paint(); };
+      const fail = (e) => { oops('a painter has given up:', e?.message ?? e ?? '?'); for (const w of this.workers) w.terminate(); this.workers = []; if (this.wanted) this.paint(); };
       this.workers = all.map((_, i) => {
         const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module', name: `${i}` });
         w.onmessage = async ({ data }) => {
-          if (this.local) return;
+          if (this.local) return; this.moved = performance.now();
           if (!data.art) { far[i] = data.progress; this.progress = Math.max(this.progress, (0.9 * far.reduce((a, b) => a + b)) / far.length); return; }
           w.terminate(); Object.assign(art, data.art);
-          if (--left === 0) this.finish(await revive(art, (p) => { this.progress = p; }));
+          if (--left === 0) try { this.finish(await revive(art, (p) => { this.progress = p; })); } catch (e) { fail(e); }
         };
         w.onerror = fail; return w;
       });
     } catch { this.workers = []; }
   }
   /** The level is about to start: make sure someone is painting. */
-  need() { this.wanted = true; if (!this.art && !this.workers.length) this.paint(); }
+  need() { this.wanted = true; if (!this.art && !this.workers.length) this.paint(); this.watch ??= setInterval(() => { if (this.art || this.local) clearInterval(this.watch); else if (!document.hidden && performance.now() - this.moved > 25000) { oops('the painters have fallen asleep at', this.progress); for (const w of this.workers) w.terminate(); this.workers = []; this.paint(); } }, 2000); }
   async paint() {
     if (this.local) return;
     this.local = true;
@@ -88,5 +89,5 @@ export class LevelArt {
     for (const [i, step] of steps.entries()) { this.progress = i / steps.length; await new Promise((r) => setTimeout(r, 20)); step(art); }
     this.finish(art);
   }
-  finish(art) { this.art = art; this.progress = 1; this.done(art); }
+  finish(art) { if (this.art) return; note('painted in', Math.round(performance.now() - this.born), this.local ? 'ms, by hand' : 'ms'); this.art = art; this.progress = 1; this.done(art); }
 }

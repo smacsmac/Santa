@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Santa's Jetpack - journal</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#05030c">
+<link rel="icon" href="favicon.png">
+<style>
+body { margin: 0 auto; max-width: 1100px; padding: 20px; background: #0c0820; color: #e8ecff; font: 16px/1.5 system-ui, sans-serif; }
+h1 { font-size: 22px; margin: 0 0 6px; color: #f8c83c; } p { margin: 0 0 14px; color: #b8c0e8; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+button, a.b { font: inherit; padding: 9px 16px; border: 1px solid #5c6cc0; border-radius: 8px; background: #241c50; color: #fff; text-decoration: none; cursor: pointer; }
+button.first { background: #c02838; border-color: #e86070; } button:hover, a.b:hover { filter: brightness(1.25); } :focus-visible { outline: 3px solid #f8c83c; outline-offset: 2px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #05030c; border: 1px solid #343c70; border-radius: 8px; padding: 14px; font: 13px/1.5 ui-monospace, Consolas, monospace; min-height: 12em; user-select: text; }
+#said { min-height: 1.5em; color: #58e060; margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<h1 id="h"></h1><p id="p"></p>
+<div class="row"><button class="first" id="copy"></button><button id="down"></button><button id="farms"></button><a class="b" id="back" href="./"></a></div>
+<div id="said" role="status"></div>
+<pre id="text" tabindex="0"></pre>
+<script type="module">
+import { diary, EDITION } from './src/core/log.js';
+import { language } from './src/core/lang.js';
+const fr = language() === 'fr', $ = (id) => document.getElementById(id), say = (s) => { $('said').textContent = s; };
+const W = fr ? { h: 'Journal du jeu', p: 'Ce que le jeu a fait, et ce qui a mal tourné. Ce journal reste dans ce navigateur : rien n\'est envoyé. Pour le montrer à quelqu\'un, copie-le.', copy: 'Copier le journal', down: 'Télécharger le journal', farms: 'Télécharger une copie des fermes', back: 'Retour au jeu', ok: 'Copié ! Tu peux le coller où tu veux.', no: 'La copie n\'a pas marché : sélectionne le texte, ou télécharge-le.', got: 'Téléchargé.', none: 'Il n\'y a pas encore de ferme dans ce navigateur.' }
+  : { h: 'The diary of the game', p: 'What the game did, and what went wrong. It stays in this browser: nothing is sent. Copy it to show it to somebody.', copy: 'Copy the diary', down: 'Download the diary', farms: 'Download a copy of the farms', back: 'Back to the game', ok: 'Copied! Paste it wherever you like.', no: 'That did not work: select the text, or download it.', got: 'Downloaded.', none: 'There is no farm in this browser yet.' };
+document.documentElement.lang = fr ? 'fr' : 'en'; for (const k of ['h', 'p', 'copy', 'down', 'farms', 'back']) $(k).textContent = W[k];
+const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+/** What is saved, in a few words: enough to see that a farm is there and whole. Names stay out of it. */
+function stock() {
+  const out = [], text = get('santa.save'); let d = null; try { d = JSON.parse(text); } catch (e) { out.push(`THE SAVE CANNOT BE READ: ${e.message}`); }
+  out.push(`game ${EDITION}; saved: ${text ? `${Math.round(text.length / 1024)} KB` : 'nothing'}; copies: ${['santa.save.day1', 'santa.save.day2', 'santa.save.before'].map((k) => get(k)).map((s) => (s ? `${/^\d{4}-/.test(s) ? s.slice(0, 10) : 'old'} ${Math.round(s.length / 1024)} KB` : '-')).join(', ')}; dream: ${get('santa.dream') ?? '-'}`);
+  (d?.farms ?? []).forEach((f, i) => out.push(!f ? `farm ${i + 1}: EMPTY` : `farm ${i + 1}${i === d.farm ? ' (last played)' : ''}: version ${f.v ?? 1}, day ${f.day}, ${Math.round(JSON.stringify(f).length / 1024)} KB, people ${(f.people ?? []).map((p, k) => p && `${k}:${p.look ?? '?'}@${p.place} ${p.x},${p.y}`).filter(Boolean).join(' ')}, homes ${(f.homes ?? []).map((h, k) => h && k + (h.big ? '+' : '')).filter((h) => h !== null && h !== undefined && h !== false).join(' ') || '-'}, reindeer ${(f.herd ?? []).filter((q) => q.owner !== null).map((q) => `${q.owner}@${q.place}`).join(' ') || '-'}`));
+  return out.join('\n');
+}
+const text = `${stock()}\n\n${diary()}`; $('text').textContent = text; scrollTo(0, 0);
+const save = (name, body, type) => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([body], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); say(W.got); }, day = new Date().toISOString().slice(0, 10);
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(text); say(W.ok); } catch { const r = document.createRange(); r.selectNodeContents($('text')); getSelection().removeAllRanges(); getSelection().addRange(r); let ok = false; try { ok = document.execCommand('copy'); } catch { /* by hand, then */ } say(ok ? W.ok : W.no); } };
+$('down').onclick = () => save(`santa-journal-${day}.txt`, text, 'text/plain');
+$('farms').onclick = () => { const s = get('santa.save'); if (s) save(`santa-fermes-${day}.json`, s, 'application/json'); else say(W.none); };
+</script>
+</body>
+</html>

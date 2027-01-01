@@ -23,6 +23,18 @@ noscript { color: #fff; font: 16px sans-serif; }
 <body>
 <canvas id="screen" role="img" aria-label="Santa's Jetpack game screen"></canvas>
 <noscript>This game needs JavaScript.</noscript>
+<script>
+// Right after an update the browser can still hold a few old files, and old and new ones do not get along.
+// Then everything is fetched afresh, once, and the reason goes into the diary (see src/core/log.js).
+addEventListener('error', async (e) => {
+  if (document.body.dataset.ready) return;
+  const why = e.message || 'a file did not come: ' + (e.target && e.target.src), t = new Date().toISOString().slice(0, 19);
+  try { const d = JSON.parse(localStorage.getItem('santa.log') || '[]'); d.push([t, '! the game does not start: ' + why + ' ' + (e.filename || '')]); localStorage.setItem('santa.log', JSON.stringify(d)); } catch (x) { /* no diary, then */ }
+  try { if (sessionStorage.getItem('santa.afresh')) return; sessionStorage.setItem('santa.afresh', t); } catch (x) { return; }
+  await Promise.allSettled([...new Set(performance.getEntriesByType('resource').map((r) => r.name).filter((s) => s.startsWith(location.origin) && /\.js$/.test(s)))].map((s) => fetch(s, { cache: 'reload' })));
+  location.reload();
+}, true);
+</script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

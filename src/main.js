@@ -1,4 +1,5 @@
 // Santa's Jetpack - start-up, main loop and scene switching.
+import { note, oops, flush, listen } from './core/log.js';
 import { Pix, bayer, mix } from './core/pix.js';
 import { Input } from './core/input.js';
 import { drawText } from './core/font.js';
@@ -25,6 +26,8 @@ import { Town } from './scenes/town.js';
 import { Dreaming } from './scenes/dream.js';
 import { LevelArt } from './art/levelart.js';
 import { tr } from './core/lang.js';
+
+listen();
 
 const W = 640, H = 360; // 2.5x the SNES, and an exact fit for 720p, 1080p, 1440p and 4K
 const screen = document.getElementById('screen'), out = screen.getContext('2d', { alpha: false });
@@ -59,10 +62,10 @@ const game = {
   /** Change scene behind a diagonal wipe. */
   go(name, params) { if (!this.next) { this.next = { name, params }; this.wipe = 0; } },
   /** Change scene between one picture and the next. */
-  cut(name, params) { this.scene.leave?.(); this.scene = this.scenes[name]; this.scene.enter(params); },
+  cut(name, params) { note('scene', name); this.scene.leave?.(); this.scene = this.scenes[name]; this.scene.enter(params); },
   /** Another scene for a while. This one stays exactly as it is, and waits. */
-  nap(name, params) { this.asleep = this.scene; this.scene = this.scenes[name]; this.scene.enter(params); },
-  rouse() { if (this.asleep) { this.scene = this.asleep; this.asleep = null; } },
+  nap(name, params) { note('scene', name); this.asleep = this.scene; this.scene = this.scenes[name]; this.scene.enter(params); },
+  rouse() { note('back again'); if (this.asleep) { this.scene = this.asleep; this.asleep = null; } },
 };
 /** wide: a canvas that shows more of the world, or a list of them: { img, x, y, z, w, h }, z being how large it looks. */
 const present = (wide) => {
@@ -126,20 +129,52 @@ async function boot() {
   game.scene.enter();
   game.input = new Input(document.body, (x, y) => { const r = screen.getBoundingClientRect(); return [((x - r.left) / r.width) * W, ((y - r.top) / r.height) * H]; }, () => game.sound.unlock());
   let last = performance.now(), acc = 0;
-  const frame = (now) => {
+  const picture = (now) => {
     const ms = now - last;
     last = now;
-    if (game.scene.everyFrame) { acc = 0; game.input.pollPads(); always(game.input); game.scene.everyFrame(ms / 1000); game.input.clear(); requestAnimationFrame(frame); return; } // this one has a clock, and a canvas, of its own
+    if (ms > 800 && !document.hidden && now > 4000) note(`slow: ${(ms / 1000).toFixed(1)} s for one picture, ${game.scene.constructor.name}`);
+    if (game.scene.everyFrame) { acc = 0; game.input.pollPads(); always(game.input); game.scene.everyFrame(ms / 1000); game.input.clear(); return; } // this one has a clock, and a canvas, of its own
     acc = Math.min(acc + ms / (1000 / 60), 5);
     while (acc >= 1 && !game.scene.everyFrame) { tick(); acc--; }
     if (!game.scene.everyFrame) render();
-    requestAnimationFrame(frame);
   };
+  // Whatever happens in one picture, there will be a next one
+  const frame = (now) => { try { picture(now); } catch (e) { stumble(e, now); } requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
-  document.body.dataset.ready = 'true';
+  document.body.dataset.ready = 'true'; try { sessionStorage.removeItem('santa.afresh'); } catch { /* fine */ } note('ready after', Math.round(performance.now()), 'ms');
   // The level is painted behind the scenes while the player is in the menus
   game.levelArt = new LevelArt((art) => game.sound.add(art.samples));
+  goBack();
 }
+
+// --- When something goes wrong ---------------------------------------------------------------------------------
+let falls = 0, fell = 0;
+/** One bad picture is only written down. When they all are, the game leaves this place without saving it, and says so. */
+function stumble(e, now) {
+  oops(`in ${game.scene?.constructor.name}:`, e); falls = now - fell < 1500 ? falls + 1 : 1; fell = now; if (falls < 12 && !(game.scene === game.scenes.town && !game.scene.ready)) return;
+  falls = 0; const { town, dream } = game.scenes, farm = game.scene === town; if (game.scene === dream && dream.dream) { try { dream.dream.o.fail(); } catch (e2) { oops('not even that:', e2); } if (game.scene !== dream) return; } // whoever was dreaming wakes up
+  if (farm || game.asleep === town) { town.ready = false; try { town.leave(); } catch (e2) { oops(e2); } } game.asleep = null; game.next = null; game.wipe = 0; game.input.clear();
+  game.sorry = { t: 420, s: [farm ? 'OOPS! THIS FARM DID NOT WANT TO OPEN.' : 'OOPS! SOMETHING WENT WRONG.', farm ? 'NOTHING IS LOST: IT IS SAVED. TRY AGAIN!' : 'NOTHING IS LOST. LET US GO ON FROM HERE!'] };
+  game.scene = game.scenes[farm && game.party ? 'farms' : 'title']; game.scene.enter(farm && game.party ? undefined : { menu: true });
+}
+const BACK = 'santa.back';
+/**
+ * When a graphics card stumbles it forgets every picture there is, and only a
+ * fresh start brings them back. The game does that by itself, and everybody
+ * wakes up where they were.
+ */
+function revive() {
+  if (revive.on) return; revive.on = true; const { town } = game.scenes, at = town?.ready ? { farm: town.slot, party: { ...town.party } } : null; let n = 0; try { n = JSON.parse(sessionStorage.getItem(BACK))?.n ?? 0; } catch { /* the first time */ }
+  oops('the graphics card has forgotten the pictures; a fresh start', at ? `on farm ${at.farm + 1}` : ''); try { if (town?.ready) town.save(); sessionStorage.setItem(BACK, JSON.stringify({ ...at, when: Date.now(), n: n + 1 })); } catch { /* then it starts with the title */ }
+  flush(); const go = () => location.reload(); if (document.hidden) document.addEventListener('visibilitychange', go, { once: true }); else go();
+}
+/** After such a start: back to the farm, unless it happens all the time. */
+function goBack() {
+  let d = null; try { d = JSON.parse(sessionStorage.getItem(BACK)); sessionStorage.removeItem(BACK); } catch { return; } if (!d || Date.now() - d.when > 90000) return;
+  setTimeout(() => { try { sessionStorage.removeItem(BACK); } catch { /* fine */ } }, 60000); try { sessionStorage.setItem(BACK, JSON.stringify({ n: d.n, when: 0 })); } catch { /* fine */ }
+  game.sorry = { t: 420, s: ['OOPS! THE GRAPHICS CARD STUMBLED.', d.party && d.n < 3 ? 'NOTHING IS LOST: HERE IS YOUR FARM!' : 'NOTHING IS LOST. LET US GO ON FROM HERE!'] }; if (!d.party || d.n > 2) return; note('back to farm', d.farm + 1); game.party = d.party; game.go('town', { farm: d.farm, looks: d.party.heroes });
+}
+screen.addEventListener('contextlost', () => { oops('the screen has lost its picture'); setTimeout(revive, 500); });
 
 const WIPE = 20;
 /** Two buttons that work everywhere. */
@@ -152,7 +187,7 @@ function tick() {
   input.pollPads();
   always(input);
   if (game.next) {
-    if (++game.wipe === WIPE) { game.scene.leave?.(); game.scene = game.scenes[game.next.name]; game.scene.enter(game.next.params); }
+    if (++game.wipe === WIPE) { const { name, params } = game.next; note('scene', name); game.scene.leave?.(); game.scene = game.scenes[name]; game.scene.enter(params); }
     if (game.wipe >= WIPE * 2) game.next = null;
   }
   // Scenes keep moving during a wipe, but nobody can press anything
@@ -160,6 +195,7 @@ function tick() {
   if (!game.pads.update(input)) game.scene.update(input);
   input.clear();
   if (game.quake > 0) game.quake--;
+  if (game.sorry && --game.sorry.t <= 0) game.sorry = null;
 }
 function render() {
   const { wide } = game.scene, g = wide ? over : pen;
@@ -176,6 +212,7 @@ function render() {
       g.fillRect(Math.round(x0), y, Math.max(0, Math.round(x1 - x0)), 24);
     }
   }
+  if (game.sorry) { const { s, t } = game.sorry; g.globalAlpha = Math.min(1, t / 30); g.fillStyle = 'rgba(8,4,26,0.88)'; g.fillRect(90, 150, 460, 58); s.forEach((l, i) => drawText(g, tr(l), 320, 164 + i * 20, { style: i ? 'white' : 'gold' })); g.globalAlpha = 1; }
   present(wide);
 }
 
