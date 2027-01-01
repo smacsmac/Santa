@@ -97,14 +97,14 @@ export class Farmer {
       if (this.ride && !this.air && this.tick % 10 === 0) { S.sound('hoof'); if (this.tick % 40 === 0) S.sound('bells'); if (!R.inside) R.bits.push(...S.puff(this.x, this.y, 2, '#ffffff', 14)); }
     } else this.step = 0;
   }
-  free(R, x, y) { for (const [i, j] of [[-5, -6], [5, -6], [-5, -1], [5, -1]]) if (R.solid(Math.floor((x + i) / T), Math.floor((y + j) / T), this.air)) return false; return true; }
+  free(R, x, y) { if (R.block && !this.air && R.block(x, y)) return false; for (const [i, j] of [[-5, -6], [5, -6], [-5, -1], [5, -1]]) if (R.solid(Math.floor((x + i) / T), Math.floor((y + j) / T), this.air)) return false; return true; }
   shift(R, dx, dy, lone) {
     if (this.free(R, this.x + dx, this.y + dy)) { this.x += dx; this.y += dy; return; }
     if (!this.free(R, this.x, this.y)) { // inside something, for instance a house that has just been built: any way out will do
       if (this.air) return; const at = R.refuge(this.x, this.y); if (at) { this.x += (at[0] - this.x) * 0.2; this.y += (at[1] - this.y) * 0.2; } return;
     }
-    // Slip round corners, so doors and gaps need no aiming
-    if (lone) for (const k of [3, 6, 9]) for (const s of [-1, 1]) { const a = dy ? s * k : 0, b = dx ? s * k : 0; if (this.free(R, this.x + a + dx, this.y + b + dy) && this.free(R, this.x + Math.sign(a), this.y + Math.sign(b))) { this.x += Math.sign(a); this.y += Math.sign(b); return; } }
+    // Slip round corners, so doors and gaps need no aiming; but whoever leans against something heavy means it
+    if (lone && !(dx && R.block?.(this.x + dx + Math.sign(dx) * 6, this.y - 3))) for (const k of [3, 6, 9]) for (const s of [-1, 1]) { const a = dy ? s * k : 0, b = dx ? s * k : 0; if (this.free(R, this.x + a + dx, this.y + b + dy) && this.free(R, this.x + Math.sign(a), this.y + Math.sign(b))) { this.x += Math.sign(a); this.y += Math.sign(b); return; } }
     if (dx) this.slip[0] = 0; else this.slip[1] = 0;
   }
   /** Things that happen because of where the feet are. */
@@ -115,6 +115,7 @@ export class Farmer {
     const door = this.dir === 'u' && this.moving && R.thing(x, y - 1);
     const wide = Array.isArray(KINDS[door?.kind]?.door);
     if (!door || door.grow || ![KINDS[door.kind].door].flat().includes(x - door.x) || (!wide && Math.abs(this.x - (x + 0.5) * T) > 8) || this.y - y * T > 11) return;
+    if (door.kind === 'mine' && !S.told.has('mine')) return;
     if (this.ride && door.kind !== 'stable') { const { x: X, y: Y, ride: d } = this; getOff(S, this, true); Object.assign(this, { x: X, y: Y }); Object.assign(d, { x: X + 30, y: Y + 8, dir: 'l' }); } // it waits outside
     S.sound('door');
     const h = HALLS[door.kind];

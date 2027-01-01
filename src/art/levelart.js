@@ -24,6 +24,7 @@ import { homeSteps } from './home.js';
 import { citySteps } from './city.js';
 import { courtSteps } from './court.js';
 import { caveSteps } from './cave.js';
+import { mineSteps } from './mine.js';
 import { buildLevelSamples } from '../audio/samples.js';
 
 /** From here on nothing needs what was painted before, and nothing before needs this. */
@@ -36,7 +37,7 @@ export const steps = [
   (a) => { [a.elf, a.elf2] = elfFrames(DYES.elf); [a.elfJet, a.elf2Jet] = elfFlights(DYES.elf); },
   (a) => { for (const g of ['guard', 'spike', 'thrower', 'flyer', 'beach', 'digger']) a[g] = penguinSet(g); a.warden = penguinSet('warden', 2.7); },
   (a) => { a.crab = crabSet(); a.fish = fishSet(); a.mouse = mouseSet(); a.elves = [0x38a058, 0xe05890, 0x4088d8, 0xe08830, 0x9058c8].map((c, i) => (i === 4 ? elfSet(c, HONEY, 0x2c2a48) : elfSet(c))); },
-  ...walkerSteps, ...townSteps, ...riverSteps, ...reindeerSteps, ...forestSteps, ...homeSteps, ...citySteps, ...courtSteps, ...caveSteps,
+  ...walkerSteps, ...townSteps, ...riverSteps, ...reindeerSteps, ...forestSteps, ...homeSteps, ...citySteps, ...courtSteps, ...caveSteps, ...mineSteps,
   scenery, ...placeSteps, ...templeSteps, crewSteps, pirateSteps, shipSteps, ...waterSteps, ...deckSteps, ...deepSteps,
   (a) => { a.samples = buildLevelSamples(); },
 ];

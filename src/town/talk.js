@@ -15,6 +15,7 @@ import { herdOf, homeOf, nameOf as called, suggest, sendHome, promote, noseOf, p
 import { machine, sitDown, milked } from './dairy.js';
 import { CITY, CITY_SIGNS, CITY_TALKS, resident } from './castle.js';
 import { FIVE, CAVE_TALKS, elf } from './elves.js';
+import { MINE_TALKS, shutIn } from './mine.js';
 import { FISH, DEAR, SERVINGS, catches, dish, isRod } from './fishing.js';
 
 export const REPAIR = 5000, SNOW_NEEDED = 20;
@@ -137,7 +138,7 @@ function* buy(S, p, N, id, n, cost) {
 }
 /** Conversations with one player, started by the green button. */
 export const TALKS = {
-  *sign(S, p, t) { yield* say(S, p, null, SIGNS[t.kind === 'barrier' ? S.region(p).name + (t.says === 'e' ? 'E' : 'N') : t.says]); },
+  *sign(S, p, t) { yield* say(S, p, null, t.says === 'mine' && !shutIn(S) ? 'THE OLD MINE. THE ENTRANCE IS OPEN! THE DEEP WILL FOLLOW SOON. THERE IS COPPER IN THE ROCKS NEARBY.' : SIGNS[t.kind === 'barrier' ? S.region(p).name + (t.says === 'e' ? 'E' : 'N') : t.says]); },
   *boat(S, p) { yield* say(S, p, p.look, S.money >= REPAIR ? 'WE HAVE ENOUGH COINS! LET US SEE NOUGAT.' : 'WHAT A HOLE! WE NEED 5000 COINS TO REPAIR IT.'); },
   *hearth(S, p) { yield* say(S, p, p.look, p.hearts < 5 ? 'AAAH, THAT DOES ME GOOD! ALL MY HEARTS ARE BACK.' : 'MMM, NICE AND WARM!'); if (p.hearts < 5) { p.hearts = 5; S.sound('heal'); p.cheer = 40; } },
   *books(S, p, t) { t.said = ((t.said ?? Math.floor(Math.random() * BOOKS.length)) + 1) % BOOKS.length; yield* say(S, p, null, BOOKS[t.said]); },
@@ -151,7 +152,7 @@ export const TALKS = {
   },
   *snowman(S, p) { yield* say(S, p, p.look, 'WHAT A SPLENDID SNOWMAN!'); S.sound('star'); },
   *oak(S, p) { yield* say(S, p, p.look, some(['THE OLDEST TREE OF THE FOREST. SOMEBODY IS SINGING INSIDE!', 'IT SMELLS OF HAZELNUT CAKE!'])); },
-  *mine(S, p) { yield* say(S, p, null, SIGNS.mine); },
+  *mine(S, p) { yield* say(S, p, null, shutIn(S) ? SIGNS.mine : 'THE OLD MINE. IT IS OPEN! COME IN, AND MIND YOUR HEAD.'); },
   *fountain(S, p) { yield* say(S, p, p.look, 'I MAKE A WISH! BUT I WILL NOT TELL YOU WHAT.'); S.sound('star'); p.cheer = 50; },
   press: (S, p, t) => machine(S, p, t, (str, choices) => say(S, p, p.look, str, choices)),
   *squirrel(S, p) {
@@ -177,7 +178,7 @@ export const TALKS = {
     }
   },
   *oven(S, p) { yield* say(S, p, p.look, 'MMM! IT SMELLS OF CINNAMON!'); },
-  ...CITY_TALKS, ...CAVE_TALKS,
+  ...CITY_TALKS, ...CAVE_TALKS, ...MINE_TALKS,
   *guest(S, p, t) { const at = elf(S, p, t) ?? resident(S, p, t); if (at) { yield* at; return; } const lines = GUESTS[t.who]; t.said = ((t.said ?? Math.floor(Math.random() * 3)) + 1) % lines.length; yield* say(S, p, t.who, lines[t.said]); },
   *board(S, p) { const { id, left } = dish(S); yield* say(S, p, null, left ? fill('FISH OF THE DAY: {fish}. WE PAY THREE TIMES THE PRICE! STILL NEEDED: {n}', { fish: tr(ITEMS[id].name), n: left }) : 'THANK YOU! WE HAVE ALL THE FISH WE NEED TODAY. NEW DISH TOMORROW!', null, id); },
   desk: (S, p) => TALKS.walrus(S, p), counter: (S, p) => TALKS.cook(S, p),

@@ -11,6 +11,7 @@ import { HOUSES } from '../art/city.js';
 import { BARN } from '../art/reindeer.js';
 import { ROOM2 } from '../art/home.js';
 import { CAVE, within } from '../art/cave.js';
+import { MINE, within as dug } from '../art/mine.js';
 import { dyed } from './folk.js';
 
 export { T };
@@ -48,7 +49,8 @@ export const KINDS = {
   birch: { hp: 3, tools: ['axe', 'saber'], gives: ['wood', 2, 4], solid: true, high: true, hit: 'chop' }, stump: { hp: 3, tools: ['axe', 'saber'], gives: ['wood', 2, 3], solid: true, low: true, hit: 'chop' },
   floss: { solid: true, high: true, fruit: ['floss', 1, 2], nights: 1 }, berries: { solid: true, low: true, fruit: ['berry', 2, 3], nights: 2 }, fern: { hp: 1, tools: ['saber', 'axe', 'hoe'], hit: 'swish' },
   shroom: { gives: ['shroom', 1, 1], loose: true }, moon: { gives: ['moon', 1, 1], loose: true }, snowdrop: { gives: ['snowdrop', 1, 1], loose: true }, bloom: { gives: ['bloom', 1, 1], loose: true }, cone: { gives: ['cone', 1, 1], loose: true }, herb: { gives: ['mint', 1, 1], loose: true },
-  ore: { hp: 3, tools: ['pick', 'saber'], gives: ['copper', 1, 2], solid: true, hit: 'clink' }, oak: { w: 5, d: 3, solid: true, high: true, use: true }, squirrel: { solid: true, use: true }, mine: { w: 4, d: 2, solid: true, wall: true, use: true },
+  ore: { hp: 3, tools: ['pick', 'saber'], gives: ['copper', 1, 2], solid: true, hit: 'clink' }, oak: { w: 5, d: 3, solid: true, high: true, use: true }, squirrel: { solid: true, use: true }, mine: { w: 4, d: 2, solid: true, wall: true, use: true, door: [1, 2] },
+  boards: { w: 2, solid: true, wall: true, use: true }, deep: { w: 4, solid: true, wall: true, use: true }, rift: { w: 3, solid: true, wall: true, use: true }, pitlamp: {}, picks: { w: 2, solid: true, use: true }, specs: { solid: true, use: true }, logseat: { solid: true, use: true },
   // The middle of town, and the great hall
   castle: { w: 21, d: 9, solid: true, high: true, door: [9, 10, 11] }, house: { w: 7, d: 3, solid: true, high: true, use: true }, bigtree: { w: 5, d: 2, solid: true, high: true, use: true }, gaslamp: { solid: true }, hedge: { w: 2, solid: true, low: true }, basin: { w: 5, d: 2, solid: true, use: true }, stall: { w: 4, d: 2, solid: true, high: true, use: true },
   swan: { w: 2, solid: true, use: true }, icestar: { w: 2, solid: true, use: true }, choir: { w: 4, solid: true, use: true }, guard: { solid: true, use: true },
@@ -224,7 +226,7 @@ const DELLS = [['shroom', 25, 57], ['shroom', 34, 59], ['moon', 26, 59], ['snowd
 export const secret = (x, y) => y >= DELL.y - 2 || (y >= DELL.y - 5 && Math.abs(x - DELL.gap - 0.5) < 3);
 const inRing = (q, x, y, more = 0) => ((x - q.x) / (q.rx + more)) ** 2 + ((y - q.y) / (q.ry + more)) ** 2;
 /** Where the feet are after going in, and after coming out again. */
-export const HALLS = { shop: { in: [7.5, 9.7], out: [SPOT.shop[0] + 3.5, SPOT.shop[1] + 3] }, inn: { in: [9, 11.7], out: [SPOT.inn[0] + 4.5, SPOT.inn[1] + 4] }, stable: { in: [7.5, 9.7] }, castle: { in: [CASTLE.w / 2, CASTLE.h - 1.3], out: [SPOT.castle[0] + 10.5, SPOT.castle[1] + 9] }, cave: { in: [CAVE.w / 2, CAVE.h - 1.3], out: [SPOT.cave[0] + 2, SPOT.cave[1] + 2] } }; // the stable stands wherever it was built
+export const HALLS = { shop: { in: [7.5, 9.7], out: [SPOT.shop[0] + 3.5, SPOT.shop[1] + 3] }, inn: { in: [9, 11.7], out: [SPOT.inn[0] + 4.5, SPOT.inn[1] + 4] }, stable: { in: [7.5, 9.7] }, castle: { in: [CASTLE.w / 2, CASTLE.h - 1.3], out: [SPOT.castle[0] + 10.5, SPOT.castle[1] + 9] }, cave: { in: [CAVE.w / 2, CAVE.h - 1.3], out: [SPOT.cave[0] + 2, SPOT.cave[1] + 2] }, mine: { in: [MINE.w / 2, MINE.h - 1.3], out: [SPOT.mine[0] + 2, SPOT.mine[1] + 2] } }; // the stable stands wherever it was built
 /** More forest in the south, with something in it. */
 function deepen(R, r) {
   const { y: Y, rows, x: cx, cy, rx, ry, gap } = DELL, W = R.w, way = (y) => gap - (y > 51 ? 2 : y > 49 ? 1 : 0), ground = new Uint8Array(W * (Y + rows)).fill(BANK); ground.set(R.ground);
@@ -414,13 +416,20 @@ const MAKE = {
     for (const [k, x, y, o] of [['counter', 10, 5], ['cook', 13, 4], ['oven', 5, 3], ['tree', 1, 4], ['board', 9, 4], ['table', 4, 8], ['table', 13, 8], ['guest', 3, 8, { who: 'pip' }], ['guest', 15, 8, { who: 'lili' }]]) R.put(k, x, y, { fixed: true, ...o });
     return R;
   },
-  /** Rock all round, a fire in the middle, and five of them round it. gone: what has been picked there today. */
+  /** Rock all round, a fire in the middle, and elves round it; whether there are four or five of them, the story decides. gone: what has been picked there today. */
   cave() {
     const R = hall('cave', CAVE, 2, 'farm'), put = (k, x, y, o) => R.put(k, x, y, { fixed: true, ...o }); R.dark = true;
     for (let y = 0; y < CAVE.h; y++) for (let x = 0; x < CAVE.w; x++) if (within(x + 0.5, y + 0.5) > 0.3 || (y > 15 && (x === 16 || x === 17))) R.ground[y * CAVE.w + x] = WOOD;
-    for (const [k, x, y, o] of [['mural', 12, 5], ['blaze', 15, 10], ['guest', 13, 10, { who: 'basil' }], ['guest', 13, 12, { who: 'rosie' }], ['guest', 15, 8, { who: 'plum' }], ['guest', 18, 8, { who: 'berry' }], ['guest', 20, 10, { who: 'ginger', flip: true }], ['perch', 20, 12],
+    for (const [k, x, y, o] of [['mural', 12, 5], ['blaze', 15, 10], ['guest', 13, 10, { who: 'basil' }], ['guest', 13, 12, { who: 'rosie' }], ['guest', 18, 8, { who: 'berry' }], ['guest', 20, 10, { who: 'ginger', flip: true }], ['perch', 20, 12],
       ['spring', 3, 8], ['glowcap', 9, 7], ['glowcap', 3, 13], ['crystal', 2, 11], ['crystal2', 10, 13], ['crystal', 24, 8], ['crystal2', 9, 14], ['tooth', 11, 15], ['tooth', 22, 15], ['crystal', 23, 14], ['tooth', 24, 7], ['cot', 27, 8, { v: 0 }], ['cot', 29, 10, { v: 1 }], ['cot', 27, 12, { v: 2 }], ['crate', 30, 8], ['crate', 31, 9], ['barrel', 25, 13], ['glowcap', 31, 12]]) put(k, x, y, o);
     for (const [k, x, y] of [['shroom', 8, 11], ['moon', 8, 8], ['shroom', 5, 13], ['bloom', 19, 15], ['shroom', 25, 10], ['moon', 30, 13]]) if (!R.solid(x, y)) R.put(k, x, y);
+    return R;
+  },
+  /** Behind the boards: rails from the gate to the door. What else is in it, see furnish() in mine.js. */
+  mine() {
+    const R = hall('mine', MINE, 2, 'forest'); R.dark = true;
+    for (let y = 0; y < MINE.h; y++) for (let x = 0; x < MINE.w; x++) if (dug(x + 0.5, y + 0.5) > 0.35 || (y > 14 && (x === 13 || x === 14))) R.ground[y * MINE.w + x] = WOOD;
+    for (const [k, x, y] of [['deep', 3.5, 6], ['rift', 21, 6], ['pitlamp', 9, 5], ['pitlamp', 17, 5], ['pitlamp', 25, 7], ['crate', 15, 7], ['crate', 16, 7], ['barrel', 10, 7], ['picks', 11, 7], ['crystal', 24, 12], ['crystal2', 23, 13], ['crystal2', 4, 13], ['tooth', 3, 12], ['barrel', 25, 9], ['glowcap', 20, 14], ['tooth', 18, 14]]) R.put(k, Math.floor(x), y, { fixed: true });
     return R;
   },
   stable() {

@@ -61,16 +61,18 @@ function oldTree() {
   return d;
 }
 /** Old workings in the cliff: boards across, for now. */
-function mine() {
+function mine(open = false) {
   const d = stand(100, 84, 50, 78), { q } = d, { p, M } = q, X = (x) => Math.round(d.cx + x), Y = (y) => Math.round(d.foot + y);
   d.form([[-46, 1], [-45, -34], [-34, -58], [-14, -68], [16, -69], [36, -58], [46, -32], [46, 1]], ROCK, { R: 16, tex: (x, y) => (noise(x / 5, y / 5, 7) - 0.5) * 0.4 });
-  const hole = q.shape([[-26, 0, 1], [-26, -36], [-16, -48], [0, -51], [16, -48], [26, -36], [26, 0, 1]].map(d.at)); p.fill(hole.grow(1), INK); p.fill(hole, (x, y) => pick([0x100818, 0x1c1028, 0x2c1c38, 0x443048], 3.6 - Math.hypot((x - X(0)) / 8, (y - Y(4)) / 14) * -0.2 - (Y(0) - y) * 0.07 + bayer(x, y)));
+  const hole = q.shape([[-26, 0, 1], [-26, -36], [-16, -48], [0, -51], [16, -48], [26, -36], [26, 0, 1]].map(d.at)); p.fill(hole.grow(1), INK); p.fill(hole, (x, y) => pick(open ? [0x2c1828, 0x5c3430, 0x9c6038, 0xe0a050] : [0x100818, 0x1c1028, 0x2c1c38, 0x443048], 3.6 - Math.hypot((x - X(0)) / 8, (y - Y(4)) / 14) * -0.2 - (Y(0) - y) * 0.07 + bayer(x, y)));
   for (const s of [-1, 1]) d.limb([s * 28, 0], [s * 25, -46], 3.6, WOOD); d.limb([-33, -47], [33, -49], 4, WOOD); for (const x of [-26, 26]) d.dot(x, -47.6, 2, 2, 0x4c2c1c);
   // Rails that come out of the dark
   for (const y of [-3, -9, -14]) p.rect(X(-10 - (y > -5 ? 2 : 0)), Y(y), 21 + (y > -5 ? 4 : 0), 2, 0x744028); p.line(X(-8), Y(0), X(-5), Y(-18), 0x94a8c4).line(X(8), Y(0), X(5), Y(-18), 0x94a8c4).line(X(-7), Y(0), X(-4), Y(-18), 0x323c58).line(X(9), Y(0), X(6), Y(-18), 0x323c58);
   // Closed
-  for (const [a, b] of [[[-29, -20], [29, -34]], [[-29, -36], [29, -18]]]) { d.limb(a, b, 2.8, CANVAS); for (const [x, y] of [a, b]) d.dot(x * 0.9, y, 2, 2, 0x606c90); }
-  q.S(M().rect(X(-11), Y(-34), 22, 13), GOLD, { R: 3 }); d.dot(0, -29.6, 2, 5, 0x7c2010); d.dot(0, -25, 2, 2, 0x7c2010);
+  if (!open) {
+    for (const [a, b] of [[[-29, -20], [29, -34]], [[-29, -36], [29, -18]]]) { d.limb(a, b, 2.8, CANVAS); for (const [x, y] of [a, b]) d.dot(x * 0.9, y, 2, 2, 0x606c90); }
+    q.S(M().rect(X(-11), Y(-34), 22, 13), GOLD, { R: 3 }); d.dot(0, -29.6, 2, 5, 0x7c2010); d.dot(0, -25, 2, 2, 0x7c2010);
+  } else { for (const [x, y, u, v] of [[-34, -1, -18, 2], [20, 2, 36, 0], [-38, -3, -30, 3]]) d.limb([x, y], [u, v], 2.2, CANVAS); }
   for (const [x, y, c] of [[-38, -20, COPPER], [-36, -36, COPPER], [38, -16, COPPER], [36, -42, SILVER], [-22, -60, SILVER]]) { d.form([[x - 3, y, 1], [x - 1, y - 4, 1], [x + 3, y - 1, 1], [x, y + 3, 1]], c, { R: 2, w: 0, bias: 0.1 }); }
   d.form([[-44, -36], [-34, -60], [-14, -70], [16, -71], [36, -60], [45, -36], [38, -40], [32, -51], [22, -53], [12, -60], [0, -57], [-12, -60], [-24, -52], [-32, -52], [-38, -42]], FUR, { R: 7, w: 0 });
   for (const s of [-1, 1]) { d.limb([s * 34, -46], [s * 34, -40], 0.8, BLACK); d.form([[s * 34 - 3.6, -40, 1], [s * 34 + 3.6, -40, 1], [s * 34 + 3, -31, 1], [s * 34 - 3, -31, 1]], GOLD, { R: 3, bias: 0.14 }); }
@@ -95,7 +97,7 @@ const things = {
   cone: () => { const d = stand(16, 16, 8, 13); d.form([[0, 0, 1], [-4.4, -3], [-3.6, -7], [0, -9.6, 1], [3.6, -7], [4.4, -3]], BARK, { R: 4, bias: 0.06, tex: (x, y) => ((x + y) % 3 === 0 || (x - y + 60) % 3 === 0 ? -0.2 : 0.06) }); d.form([[-2.6, -8], [0, -10.6], [2.6, -8]], FUR, { R: 2, w: 0 }); return d; },
   herb: () => crop(1, 4),
   ore0: () => ore(COPPER), ore1: () => ore(SILVER),
-  oak: oldTree, mine,
+  oak: oldTree, mine: () => mine(), mineOpen: () => mine(true),
 };
 function berryBush(d) { for (const [x, y, r] of [[-7, -6, 6.6], [7, -6, 6.6], [0, -10, 7.6], [0, -5, 7]]) d.blob(x, y, r, r * 0.84, SPRUCE, { tex: (a, b) => Math.sin(a * 1.4) * Math.sin(b * 1.2) * 0.14 }); d.form([[-9, -11.4], [0, -18], [9, -11.4], [4, -12.6], [0, -11], [-4, -13]], FUR, { R: 4, w: 0 }); }
 /** A Christmas star: red leaves around a golden middle. */

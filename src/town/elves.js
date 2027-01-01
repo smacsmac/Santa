@@ -1,6 +1,7 @@
 // The five who were locked up with Santa at the very beginning. They ran, they
 // got lost, and they have sat round this fire ever since. They know a lot about
 // dreams, and they are the ones who ask whether everybody wants to come along.
+// One of the five is missing: Plum looked into the flames for too long.
 import { drawText } from '../core/font.js';
 import { tr } from '../core/lang.js';
 import { bigText, wrap } from '../stage/draw.js';
@@ -12,19 +13,22 @@ import { frame } from './panel.js';
 import { button } from './hud.js';
 import { themeOf } from './theme.js';
 import { say, wait } from './talk.js';
+import { emerge, isPlum } from './mine.js';
 
 export const FIVE = { basil: 'BASIL', rosie: 'ROSIE', plum: 'PLUM', berry: 'BERRY', ginger: 'HONEY' };
 const fill = (str, o) => Object.entries(o).reduce((s, [k, v]) => s.replace(`{${k}}`, v), tr(str));
-/** What they say when nothing else is going on. */
+/** What they say when nothing else is going on. elder: Plum, after her hundred winters. */
 const LINES = {
-  basil: ['I KEEP WATCH. NO PENGUIN HAS EVER FOUND US HERE!', 'DO NOT TELL ANYBODY ABOUT THIS PLACE. IT IS OUR SECRET!', 'MY MARSHMALLOW IS ALMOST READY. ALMOST... OH NO. TOO LATE.'],
+  basil: ['I KEEP WATCH. NO PENGUIN HAS EVER FOUND US HERE!', 'DO NOT TELL ANYBODY ABOUT THIS PLACE. IT IS OUR SECRET!', 'MY MARSHMALLOW IS ALMOST READY. ALMOST... OH NO. TOO LATE.', 'SOMEBODY PAINTED THIS WALL A HUNDRED YEARS AGO. OR TOMORROW. DREAMS ARE LIKE THAT.'],
   rosie: ['EVERY MORNING, THE MUSHROOMS ARE BACK. HELP YOURSELF!', 'THE FIRE LIKES FLOWERS BEST. AT LEAST I THINK SO.', 'IT IS SO COSY HERE THAT WE FORGOT TO GO HOME.'],
-  plum: ['SOMEBODY PAINTED THIS WALL A HUNDRED YEARS AGO. OR TOMORROW. DREAMS ARE LIKE THAT.', 'NOTHING CAN HAPPEN TO YOU IN A DREAM. YOU BLINK, AND YOU TRY AGAIN.', 'WATCH HOW SOMEBODY MOVES BEFORE HE STRIKES. THAT IS THE WHOLE SECRET.'],
-  berry: ['HAVE YOU TRIED THE SPRING? IT TASTES OF PEPPERMINT!', 'I DREAMT THAT I COULD FLY. THEN I FELL OFF MY LOG.', 'ZZZ... WHAT? NO, NO, I WAS NOT ASLEEP!'],
-  ginger: ['WE HAD TO LEAVE IN SUCH A HURRY! ALL I TOOK WAS MY HAT.', 'MARSHMALLOWS, MARSHMALLOWS, MARSHMALLOWS! SORRY. I AM HUNGRY.', 'THE STRING OF LIGHTS? FROM THE FORTRESS. THE PENGUINS NEVER NOTICED!'],
+  berry: ['HAVE YOU TRIED THE SPRING? IT TASTES OF PEPPERMINT!', 'I DREAMT THAT I COULD FLY. THEN I FELL OFF MY LOG.', 'ZZZ... WHAT? NO, NO, I WAS NOT ASLEEP!', 'NOTHING CAN HAPPEN TO YOU IN A DREAM. YOU BLINK, AND YOU TRY AGAIN.'],
+  ginger: ['WE HAD TO LEAVE IN SUCH A HURRY! ALL I TOOK WAS MY HAT.', 'MARSHMALLOWS, MARSHMALLOWS, MARSHMALLOWS! SORRY. I AM HUNGRY.', 'THE STRING OF LIGHTS? FROM THE FORTRESS. THE PENGUINS NEVER NOTICED!', 'WATCH HOW SOMEBODY MOVES BEFORE HE STRIKES. PLUM ALWAYS SAYS THAT.'],
+  elder: ['A REAL FIRE, REAL FRIENDS, REAL MARSHMALLOWS. I AM THE HAPPIEST ELF IN THE WORLD.', 'DID I TELL YOU ABOUT THE GREAT SNOWBALL WAR? IT LASTED FORTY WINTERS...', 'THE STRONGEST PUSH COMES FROM A CALM HEART. AND FROM A GOOD BREAKFAST.', 'IF YOU NEED SOMEBODY WHO CAN FLIP, JUST CALL ME!'],
 };
+/** As long as she has not come back, they think of her. */
+const MISSING = { basil: 'PLUM KNOWS EVERYTHING ABOUT DREAMS. SHE WILL FIND A WAY OUT. I HOPE...', rosie: 'I SAW RED SAND IN THE FLAMES, FAR IN THE WEST. AND SOMEBODY WAS HUMMING...', berry: 'I KEEP HER GLASSES CLEAN. SHE WILL NEED THEM!', ginger: 'I SAVED TWELVE MARSHMALLOWS FOR PLUM. WELL... ELEVEN.' };
 /** What each of them has seen in the flames: a little help for whoever is looking for the star. */
-const SEEN = { toys: ['rosie', 'IN THE FLAMES, I SAW A MEADOW FULL OF GIANT TOYS. SOMETHING WAS SHINING ON TOP!'], isle: ['berry', 'THERE IS A BELL ON THE ISLAND IN THE LAKE. FLYING IS FASTER THAN SWIMMING!'], camp: ['basil', 'THE THIEVES ONLY HAVE ONE GUARD. THE OTHERS ARE ASLEEP. SHHH!'], grove: ['ginger', 'I SAW A STAR HANGING IN THE BIRCH TREES, FAR IN THE EAST.'], ruin: ['plum', 'THE TALL KNIGHT IS NOT WICKED. SOMEBODY HAS TO WAKE HIM, THAT IS ALL.'] };
+const SEEN = { toys: ['rosie', 'IN THE FLAMES, I SAW A MEADOW FULL OF GIANT TOYS. SOMETHING WAS SHINING ON TOP!'], isle: ['berry', 'THERE IS A BELL ON THE ISLAND IN THE LAKE. FLYING IS FASTER THAN SWIMMING!'], camp: ['basil', 'THE THIEVES ONLY HAVE ONE GUARD. THE OTHERS ARE ASLEEP. SHHH!'], grove: ['ginger', 'I SAW A STAR HANGING IN THE BIRCH TREES, FAR IN THE EAST.'], ruin: ['basil', 'THE TALL KNIGHT IS NOT WICKED. SOMEBODY HAS TO WAKE HIM, THAT IS ALL.'] };
 const next = (t, list) => { t.said = ((t.said ?? Math.floor(Math.random() * list.length)) + 1) % list.length; return list[t.said]; };
 
 const met = (S) => S.told.has('elves'), inBag = (p) => PLANTS.filter((id) => count(p.bag, id));
@@ -32,30 +36,51 @@ const met = (S) => S.told.has('elves'), inBag = (p) => PLANTS.filter((id) => cou
 export function* greet(S, p) {
   const who = base(p.look); S.told.add('elves'); S.sound('squeak'); p.dir = 'u';
   yield* say(S, p, 'basil', 'WHO GOES THERE? A PENGUIN?!');
+  if (who === 'elf') { S.told.add('lost'); yield* reunion(S, p); S.hint(p, S.how('throw', p)); return; }
   yield* say(S, p, 'rosie', { santa: 'NO... LOOK! THE RED HAT! IT IS SANTA!', princess: 'NO... LOOK! IT IS THE PRINCESS!' }[who] ?? 'NO... LOOK! THE GREEN HAT! IT IS ROBIN!'); S.fire.joy = 80; S.sound('cheer');
-  yield* say(S, p, 'plum', who === 'santa' ? 'YOU OPENED OUR CELLS, REMEMBER? WE RAN AND RAN... AND GOT LOST IN THE SNOW.' : 'SANTA OPENED OUR CELLS. WE RAN AND RAN... AND GOT LOST IN THE SNOW.');
+  yield* say(S, p, 'berry', who === 'santa' ? 'YOU OPENED OUR CELLS, REMEMBER? WE RAN AND RAN... AND GOT LOST IN THE SNOW.' : 'SANTA OPENED OUR CELLS. WE RAN AND RAN... AND GOT LOST IN THE SNOW.');
   yield* say(S, p, 'ginger', 'THEN WE FOUND THIS CAVE, AND A FIRE THAT NEVER GOES OUT.');
   yield* say(S, p, 'berry', 'AND MARSHMALLOWS! DO NOT FORGET THE MARSHMALLOWS.');
-  yield* say(S, p, 'plum', 'IT IS NO ORDINARY FIRE, THOUGH. IT LOVES PLANTS. THROW ONE IN, AND YOU WILL SEE...');
+  yield* say(S, p, 'basil', 'IT IS NO ORDINARY FIRE, THOUGH. IT LOVES PLANTS. THROW ONE IN, AND YOU WILL SEE...');
+  yield* missing(S, p);
   if (!inBag(p).length) yield* say(S, p, 'rosie', 'NO PLANT? MUSHROOMS GROW IN EVERY CORNER HERE. HELP YOURSELF!');
   S.hint(p, S.how('throw', p)); S.save();
+}
+/** There used to be five of them. */
+function* missing(S, p) {
+  S.told.add('lost'); yield* say(S, p, 'rosie', 'THERE ARE FIVE OF US, YOU KNOW. BUT OUR PLUM LOOKED INTO THE PURPLE FLAMES FOR TOO LONG...');
+  yield* say(S, p, 'berry', 'SHE FELL ASLEEP, AND IN THE MORNING, ONLY HER GLASSES WERE LEFT ON HER LOG.'); yield* say(S, p, 'basil', 'SHE MUST BE SOMEWHERE INSIDE THE DREAM. IF YOU GO THERE, WILL YOU LOOK FOR HER?');
+}
+/** For whoever has known them since before it happened. */
+export function* missed(S, p) { S.told.add('lost'); S.sound('squeak'); p.dir = 'u'; yield* say(S, p, 'rosie', 'THERE YOU ARE! SOMETHING TERRIBLE HAS HAPPENED. PLUM IS GONE!'); yield* missing(S, p); S.save(); }
+/** A few nights for them, a hundred winters for her. */
+export function* reunion(S, p) {
+  const e = S.elder; p.dir = 'u'; p.moving = false; S.told.add('elves'); S.told.add('lost'); S.sound('alert');
+  if (e) { e.crumbs = [[15.9 * T, 15.8 * T], [15.1 * T, 14.7 * T]]; e.guest = true; for (let i = 0; i < 140 && e.crumbs.length; i++) { const [x, y] = e.crumbs[0], n = Math.hypot(x - e.x, y - e.y); if (n < 2) { e.crumbs.shift(); continue; } e.x += ((x - e.x) / n) * Math.min(n, 2.2); e.y += ((y - e.y) / n) * Math.min(n, 2.2); e.step += 0.14; e.moving = true; e.dir = Math.abs(x - e.x) > Math.abs(y - e.y) ? (x < e.x ? 'l' : 'r') : 'u'; yield; } e.moving = false; e.dir = 'u'; }
+  yield* say(S, p, 'basil', 'HALT! WHO IS THAT? AN EYE PATCH? A SWORD OF LIGHT?!'); yield* say(S, p, 'elf', 'BASIL... STILL KEEPING WATCH. AND YOUR MARSHMALLOW IS BURNING AGAIN.');
+  yield* say(S, p, 'rosie', 'THAT VOICE... PLUM?! BUT YOU WERE ONLY GONE FOR A FEW NIGHTS!'); S.fire.joy = 189; S.fire.flare = 0.8; S.sound('cheer'); S.sting('win'); if (e) e.cheer = 150; else if (isPlum(p)) p.cheer = 150;
+  const R = S.region(p); for (const c of ['#ff5878', '#ffd048', '#58d870', '#50b8ff', '#d080ff']) R.bits.push(...S.puff(FIRE.x, FIRE.y, 14, c, 150).map((b) => ({ ...b, z: b.z + 60 + Math.random() * 50, life: b.life + 60 }))); yield* wait(110);
+  yield* say(S, p, 'elf', 'FOR ME, IT WAS A HUNDRED WINTERS. AND I THOUGHT OF YOU IN EVERY SINGLE ONE.'); yield* say(S, p, 'berry', 'WE KEPT YOUR GLASSES! LOOK, NOT A SCRATCH!'); yield* say(S, p, 'elf', 'KEEP THEM, LITTLE ONE. THESE DAYS, I ONLY NEED ONE HALF.');
+  yield* say(S, p, 'ginger', 'AND ELEVEN MARSHMALLOWS! ALL FOR YOU!'); yield* say(S, p, 'elf', e ? 'THANK YOU FOR BRINGING ME HOME. WHENEVER YOU NEED SOMEBODY WHO CAN FLIP: HERE I AM!' : 'IT IS GOOD TO BE HOME.');
+  S.told.add('plum'); S.elder = null; S.circle(); S.shout = { text: tr('PLUM IS HOME!'), over: tr('FIVE ELVES ROUND ONE FIRE'), t: 0 }; S.sting('friend'); S.save();
 }
 /** The first time the fire turns purple. */
 export function* marvel(S, p) {
   S.told.add('violet'); yield* wait(70);
   yield* say(S, p, 'rosie', 'OOOOH! LOOK! THE FIRE IS DREAMING!');
-  yield* say(S, p, 'plum', 'LOOK INTO THE FLAMES, CLOSE YOUR EYES... AND YOU ARE THERE.');
+  yield* say(S, p, 'ginger', 'LOOK INTO THE FLAMES, CLOSE YOUR EYES... AND YOU ARE THERE.');
   yield* say(S, p, 'berry', 'A WHOLE WORLD! MOUNTAINS, A LAKE, GRASS UP TO MY NOSE!');
   yield* say(S, p, 'basil', 'AND IN THE DREAM, EVERYBODY IS SANTA. EVEN ME!'); S.save();
 }
 /** Anybody round the fire. */
-export const elf = (S, p, t) => (FIVE[t.who] ? chat(S, p, t) : null);
+export const elf = (S, p, t) => (FIVE[t.who] || t.who === 'elder' ? chat(S, p, t) : null);
 function* chat(S, p, t) {
-  const { who } = t, { s: got, seen } = S.dream, tip = Object.entries(SEEN).find(([id, [w]]) => w === who && !got.includes(id) && (id !== 'ruin' || got.length > 3)); S.sound('squeak');
+  const { who } = t, face = who === 'elder' ? 'elf' : who, { s: got, seen } = S.dream, tip = Object.entries(SEEN).find(([id, [w]]) => w === who && !got.includes(id) && (id !== 'ruin' || got.length > 3)); S.sound('squeak');
   if (!met(S)) { yield* greet(S, p); return; }
-  if (S.dream.done && !(t.proud > 0)) { t.proud = 1; yield* say(S, p, who, { basil: 'THE KNIGHT WAVED AT US FROM THE FLAMES. HE LOOKS SO HAPPY!', rosie: 'THE STAR SHINES ALL THE WAY INTO OUR CAVE. THANK YOU!', plum: 'THERE ARE SIX GIFTS IN THE DREAM. HAVE YOU FOUND THEM ALL?', berry: 'CAN WE GO BACK TO THE DREAM? I LOVE THE GRASS!', ginger: 'IN THE DREAM, I ATE A COOKIE AS BIG AS THE MOON.' }[who]); return; }
+  if (S.dream.done && !(t.proud > 0)) { t.proud = 1; yield* say(S, p, face, { basil: 'THE KNIGHT WAVED AT US FROM THE FLAMES. HE LOOKS SO HAPPY!', rosie: 'THE STAR SHINES ALL THE WAY INTO OUR CAVE. THANK YOU!', elder: 'THERE ARE SIX GIFTS IN THE DREAM. HAVE YOU FOUND THEM ALL?', berry: 'CAN WE GO BACK TO THE DREAM? I LOVE THE GRASS!', ginger: 'IN THE DREAM, I ATE A COOKIE AS BIG AS THE MOON.' }[who]); return; }
   if (seen && tip && t.tip !== tip[0]) { t.tip = tip[0]; yield* say(S, p, who, tip[1][1]); return; }
-  yield* say(S, p, who, next(t, LINES[who]));
+  if (!S.told.has('plum') && !(t.sad > 0)) { t.sad = 1; yield* say(S, p, who, MISSING[who]); return; }
+  yield* say(S, p, face, next(t, LINES[who]));
 }
 /** A friend's hand, for whoever has come without anything that grows. */
 function* lend(S, p) { const R = S.region(p), t = R.things.find((q) => q.who === 'rosie'); yield* say(S, p, 'rosie', 'NO PLANT? WAIT, I HAVE ONE LEFT!'); toss(S, R, 'shroom', { x: (t.x + 0.5) * T, y: (t.y + 1) * T }, p); }
@@ -81,20 +106,21 @@ function* rise(S, p, [x, y]) { const [X, Y] = SEAT; S.sound('jump'); for (let i 
 // --- Into the dream, and out of it --------------------------------------------------------------------------------------------
 /** Everybody stops and watches: nobody is left behind, or called away in the middle of something, without having said yes. */
 export function* slumber(S, p) {
-  const { game, fire: f } = S, door = game.scenes.dream, duo = S.team.length > 1; S.sound('star');
+  const { game, fire: f } = S, door = game.scenes.dream, duo = S.team.length > 1, sage = S.told.has('plum') && !S.team.some(isPlum) ? 'elf' : 'rosie'; S.sound('star'); // whoever knows most about dreams
   for (let i = 0; i < 1200 && door.state === 'busy'; i++) yield; // the book is still being fetched
-  if (door.state !== 'ready') { yield* say(S, S, 'plum', 'HMM... THIS SCREEN DOES NOT KNOW HOW TO DREAM. TRY ANOTHER COMPUTER, OR ANOTHER BROWSER!'); door.open(); return; }
-  if (duo) { if (!(yield* vote(S, p))) { yield* say(S, S, 'plum', 'ANOTHER TIME, THEN. THE FIRE CAN WAIT!'); return; } } else if ((yield* say(S, S, 'plum', 'SIT DOWN WITH US. SHALL WE CLOSE OUR EYES?', [{ s: 'INTO THE DREAM!' }, 'NOT YET'])) !== 0) return;
+  if (door.state !== 'ready') { yield* say(S, S, sage, 'HMM... THIS SCREEN DOES NOT KNOW HOW TO DREAM. TRY ANOTHER COMPUTER, OR ANOTHER BROWSER!'); door.open(); return; }
+  if (duo) { if (!(yield* vote(S, p))) { yield* say(S, S, sage, 'ANOTHER TIME, THEN. THE FIRE CAN WAIT!'); return; } } else if ((yield* say(S, S, sage, 'SIT DOWN WITH US. SHALL WE CLOSE OUR EYES?', [{ s: 'INTO THE DREAM!' }, 'NOT YET'])) !== 0) return;
   const at = yield* sit(S, p), before = S.dream.s.length, over = S.dream.done; p.look2 = [FIRE.x, FIRE.y - 34]; S.sting('lullaby'); f.joy = 0;
   for (let i = 0; i <= 120; i++) { const k = i / 120; f.flare = Math.max(f.flare, Math.min(1, k * 1.4)); S.haze = Math.max(0, (k - 0.35) / 0.65) ** 1.5; if (i === 50) S.sound('surge'); yield; }
   S.haze = 1; S.save(); door.failed = false; game.nap('dream', { town: S, seat: p.seat });
   yield; // the town holds its breath here, for as long as the dream lasts
+  if (S.dream.out === 'mine') { f.flare = f.wish = f.hue = 0; yield* emerge(S); return; } // not every way out of a dream leads back to where it began
   const now = S.dream.s.length, won = S.dream.done && !over, n = (S.dream.n = (S.dream.n ?? 0) + (door.failed ? 0 : 1)); S.tuned = null; f.flare = 0.6; f.wish = 0;
   for (let i = 0; i <= 70; i++) { S.haze = 1 - i / 70; if (i === 20) S.tune(); yield; } S.haze = 0; p.look2 = null;
-  if (door.failed) { yield* say(S, S, 'plum', 'HMM... THIS SCREEN DOES NOT KNOW HOW TO DREAM. TRY ANOTHER COMPUTER, OR ANOTHER BROWSER!'); yield* rise(S, p, at); return; }
+  if (door.failed) { yield* say(S, S, sage, 'HMM... THIS SCREEN DOES NOT KNOW HOW TO DREAM. TRY ANOTHER COMPUTER, OR ANOTHER BROWSER!'); yield* rise(S, p, at); return; }
   if (won) yield* feast(S, p); else {
     if (n === 1) { yield* say(S, S, 'rosie', 'YOU ARE BACK! WELL? WHAT DID YOU SEE?'); yield* say(S, S, p.look, 'A WHOLE VALLEY! AND A LITTLE FLAME THAT TALKS!'); yield* say(S, S, 'basil', 'THAT IS EMBER! ALWAYS JUMPING OUT OF THE FIRE...'); }
-    if (now > before) { S.sound('star'); yield* say(S, S, 'plum', now > before + 1 ? 'LOOK AT THE WALL! NEW STARS ARE SHINING ON THE OLD PAINTING.' : 'LOOK AT THE WALL! A NEW STAR IS SHINING ON THE OLD PAINTING.'); }
+    if (now > before) { S.sound('star'); yield* say(S, S, sage, now > before + 1 ? 'LOOK AT THE WALL! NEW STARS ARE SHINING ON THE OLD PAINTING.' : 'LOOK AT THE WALL! A NEW STAR IS SHINING ON THE OLD PAINTING.'); }
     if (n === 1) yield* say(S, S, 'ginger', 'THE FIRE IS CALM AGAIN. ONE MORE PLANT, AND YOU CAN GO BACK!');
   }
   yield* rise(S, p, at); S.save();
@@ -104,7 +130,7 @@ function* feast(S, p) {
   const R = S.region(p); S.fire.joy = 189; S.sound('cheer'); S.sting('win'); for (const c of ['#ff5878', '#ffd048', '#58d870', '#50b8ff', '#d080ff']) R.bits.push(...S.puff(FIRE.x, FIRE.y, 14, c, 150).map((b) => ({ ...b, z: b.z + 60 + Math.random() * 50, life: b.life + 60 }))); yield* wait(90);
   yield* say(S, S, 'rosie', 'THE STAR! IT SHINES AGAIN! WE SAW IT IN THE FLAMES!'); yield* say(S, S, 'basil', 'AND THE TALL KNIGHT WAVED AT US! HIP, HIP, HOORAY!');
   for (const q of S.team) if (room(q.bag, 'starry')) { stow(q.bag, 'starry', 2); S.got(q, 'starry', 2); } S.sound('heal');
-  yield* say(S, S, 'plum', 'WE MADE THIS FOR YOU, OUT OF THE LAST SPARKS: STAR SYRUP!', null, null); S.told.add('starlit');
+  yield* say(S, S, 'berry', 'WE MADE THIS FOR YOU, OUT OF THE LAST SPARKS: STAR SYRUP!', null, null); S.told.add('starlit');
 }
 
 // --- Do we all want to? -------------------------------------------------------------------------------------------------------------

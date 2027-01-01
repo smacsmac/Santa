@@ -15,10 +15,10 @@ const G = 5; // tiles of sea between two cards
 /** Where each region lies on the map, in tiles. It is the way the gates go, more or less. */
 const CARDS = { beach: [0, 78], farm: [38 + G, 71], forest: [102 + G * 2, 73], river: [50, 20], town: [104 + G, 0] };
 const SIZE = { beach: [38, 42], farm: [64, 50], forest: [66, 50], river: [54, 46], town: [90, 66] }, ALL = [200, 124];
-const PLACES = { farm: 'THE FARM', beach: 'THE BEACH', river: 'THE RIVER', forest: 'THE FOREST', town: 'THE TOWN CENTRE', shop: 'THE FISHING SHOP', inn: 'THE GOLDEN PUDDING', stable: 'THE STABLE', castle: 'THE CASTLE', cave: 'THE ELVES\' CAVE', home: 'IN THE IGLOO' };
+const PLACES = { farm: 'THE FARM', beach: 'THE BEACH', river: 'THE RIVER', forest: 'THE FOREST', town: 'THE TOWN CENTRE', shop: 'THE FISHING SHOP', inn: 'THE GOLDEN PUDDING', stable: 'THE STABLE', castle: 'THE CASTLE', cave: 'THE ELVES\' CAVE', mine: 'THE OLD MINE', home: 'IN THE IGLOO' };
 const LAND = ['#eef4ff', '#a87c5c', '#74482c', '#d8bc94', '#f0d8a0', '#3c80c8', '#a8dcf4', '#c4d4f0', '#b07848', '#c4d4f0', '#58a8e4', '#b07848', '#c8b0a8'];
 /** Whoever lives here and is not played by anybody: a face, and where to find it. */
-const LOCALS = [['nougat', 'farm', () => [SPOT.nougat[0] + 0.5, SPOT.nougat[1] + 1]], ['walrus', 'shop'], ['cook', 'inn'], ['pip', 'inn'], ['lili', 'inn'], ['squirrel', 'forest', () => [SPOT.squirrel[0] + 0.5, SPOT.squirrel[1] + 1]], ['fox', 'castle'], ['albert', 'castle'], ['rose', 'castle'], ['amelie', 'castle'], ['leo', 'castle'], ['owl', 'castle'], ['pierrot', 'castle'], ['praline', 'castle'], ['basil', 'cave'], ['rosie', 'cave'], ['plum', 'cave'], ['berry', 'cave'], ['ginger', 'cave']];
+const LOCALS = [['nougat', 'farm', () => [SPOT.nougat[0] + 0.5, SPOT.nougat[1] + 1]], ['walrus', 'shop'], ['cook', 'inn'], ['pip', 'inn'], ['lili', 'inn'], ['squirrel', 'forest', () => [SPOT.squirrel[0] + 0.5, SPOT.squirrel[1] + 1]], ['fox', 'castle'], ['albert', 'castle'], ['rose', 'castle'], ['amelie', 'castle'], ['leo', 'castle'], ['owl', 'castle'], ['pierrot', 'castle'], ['praline', 'castle'], ['basil', 'cave'], ['rosie', 'cave'], ['berry', 'cave'], ['ginger', 'cave']];
 /** Not on any map until somebody has been there: [x, y] on the card of the farm. */
 const CAVE = [30, 45];
 
@@ -29,13 +29,15 @@ function outside(S, place, x, y) {
   if (CARDS[place]) return [place, x / T, Math.min(y / T, SIZE[place][1] - 0.6), null];
   const h = place.startsWith('home') ? S.homes[place[4]] : place === 'stable' ? S.barn : null, k = place === 'stable' ? KINDS.stable : h?.big ? KINDS.igloo2 : KINDS.igloo;
   if (h) return ['farm', h.x + k.w / 2, h.y + k.d - 1, place];
-  const at = SPOT[place]; return at ? [{ castle: 'town' }[place] ?? 'river', at[0] + KINDS[place].w / 2, at[1] + KINDS[place].d - 1, place] : null;
+  const at = SPOT[place]; return at ? [{ castle: 'town', mine: 'forest' }[place] ?? 'river', at[0] + KINDS[place].w / 2, at[1] + KINDS[place].d - 1, place] : null;
 }
 /** Everybody who may be seen on this player's map. */
 function crowd(S, p) {
   const list = [p, ...S.team.filter((q) => q !== p)].map((q) => ({ who: q.look, name: tr(folkName(q.own)), place: q.place, at: outside(S, q.place, q.x, q.y), dot: COLOUR[q.own], me: q === p, on: true }));
+  if (S.elder) list.push({ who: 'elf', name: tr(title('elf')), place: S.elder.place, at: outside(S, S.elder.place, S.elder.x, S.elder.y), dot: COLOUR[6], on: true });
   if (p.folk) {
     for (const [who, place, at] of LOCALS) list.push({ who, name: tr(title(who)), place, at: at ? [place, ...at(), null] : outside(S, place) });
+    if (S.told.has('plum') && !S.team.some((q) => q.look.startsWith('elf'))) list.push({ who: 'elf', name: tr(title('elf')), place: 'cave', at: outside(S, 'cave') });
     const [x, y] = SPOT.fire; S.crew().slice(S.team.length).forEach((who, i) => list.push({ who, name: tr(title(who)), place: 'beach', at: ['beach', x + [2.5, -1.5, 0.5][i], y + [2, 2, 4][i], null] }));
     for (const q of S.team) for (const d of herdOf(S, q)) if (d !== q.ride) list.push({ deer: d, name: deerName(d), place: d.place, at: outside(S, d.place, d.x, d.y), dot: COLOUR[q.own] });
   }

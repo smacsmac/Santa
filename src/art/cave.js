@@ -96,6 +96,9 @@ const things = {
   /** Blankets, a pillow, and a hat on a nail. */
   cot(col) { const d = stand(48, 30, 24, 25); for (let i = 0; i < 16; i++) d.limb([-20 + i * 2.6, 1], [-22 + i * 2.7 + ((i * 5) % 4), -3 - (i % 3)], 0.9, YELLOW, { w: 0 }); d.form([[-21, -2], [-20, -10], [-10, -12], [12, -12], [21, -9], [21, -2], [0, 0]], col, { R: 6 }); d.form([[-20, -8], [-20, -15], [-10, -16], [-8, -9]], FUR, { R: 4 }); for (const x of [0, 9]) d.band([[x, -11.6], [x + 1, -1.4]], 1.1, FUR, { w: 0 }); return d; },
   perch() { const d = stand(36, 24, 18, 19); d.limb([-11, -4.6], [10, -4.6], 4.6, BARK); d.blob(11.4, -4.6, 2.6, 4.6, WOOD); d.dot(11.4, -4.6, 2, 3, 0x8c5c38); d.form([[-9, -8], [6, -8], [8, -5], [-10, -5]], CRIMSON, { R: 3 }); return d; },
+  /** Somebody used to sit here. */
+  logseat() { const d = stand(36, 24, 18, 19); d.limb([-12, -4], [11, -4], 4.2, BARK); d.blob(12, -4, 2.4, 4.2, WOOD); d.dot(12, -4, 2, 3, 0x8c5c38); return d; },
+  specs() { const d = things.logseat(); for (const x of [-5, 4]) d.q.p.outline(d.q.M().ellipse(d.cx + x, d.foot - 10, 4, 3.6), 0xffe8a0); d.dot(-0.6, -10, 2, 1, 0xffe8a0); for (const x of [-6, 3]) d.dot(x, -11, 2, 2, 0xffffff); return d; },
   /** From outside: a dark mouth in the snow, with a light in it that should not be there. */
   cave() {
     const d = stand(112, 92, 56, 84), { q } = d, { p, M } = q; d.form([[-52, 2], [-51, -30], [-41, -56], [-20, -70], [14, -72], [38, -60], [51, -34], [53, 2]], ROCK, { R: 18, tex: (x, y) => (fbm(x / 9, y / 7, 7) - 0.5) * 0.55 });
@@ -108,10 +111,10 @@ const things = {
 
 // --- The five of them ---------------------------------------------------------------------------------------------------------
 /** Colour of the clothes and of the hair, and which side of the fire: d: behind it, r: looking right, l: looking left. */
-export const ELVES = { basil: { side: 'r', stick: true }, rosie: { side: 'r' }, plum: { side: 'd' }, berry: { side: 'd', stick: true }, ginger: { side: 'l', stick: true } };
-const LOOKS = { basil: [LEAF, BRICK], rosie: [ROSE, YELLOW], plum: [GRAPE, RAVEN], berry: [BLUE, YELLOW], ginger: [AMBER, BRICK] };
+export const ELVES = { basil: { side: 'r', stick: true }, rosie: { side: 'r' }, plum: { side: 'd' }, elder: { side: 'd' }, berry: { side: 'd', stick: true }, ginger: { side: 'l', stick: true } };
+const LOOKS = { basil: [LEAF, BRICK], rosie: [ROSE, YELLOW], plum: [GRAPE, RAVEN], elder: [GRAPE, RAVEN], berry: [BLUE, YELLOW], ginger: [AMBER, BRICK] };
 /** Everybody has a colour of their own. */
-const skinOf = (who) => (who === 'plum' ? HONEY : PEACH), blush = (who) => (who === 'plum' ? 0xf48c78 : 0xf88c94);
+const skinOf = (who) => (who === 'plum' || who === 'elder' ? HONEY : PEACH), blush = (who) => (who === 'plum' ? 0xf48c78 : 0xf88c94);
 const see = (d, spots, face) => { for (const [x, y] of spots) { if (face === 'blink') d.dot(x, y + 1, 4, 1, DARK); else if (face === 'joy') { d.dot(x, y - 0.5, 3, 1, DARK); d.dot(x - 1.5, y + 0.6, 1, 1, DARK); d.dot(x + 1.5, y + 0.6, 1, 1, DARK); } else { d.dot(x, y, 3, 5, DARK); d.dot(x - 0.6, y - 1, 1, 2, 0xffffff); } } };
 /** On a log by the fire. */
 function sitter(who, { face = 'open' } = {}) {
@@ -126,6 +129,7 @@ function sitter(who, { face = 'open' } = {}) {
     d.blob(0, y, 8.8, 7.8, SKIN, { R: 7, bias: 0.12 }); see(d, [[-3.6, y + 1], [3.6, y + 1]], face); for (const s of [-1, 1]) d.dot(s * 6, y + 4, 2, 1, blush(who)); if (say) { d.dot(0, y + 5, 4, 3, DARK); d.dot(0, y + 6, 2, 1, 0xf47c80); } else d.dot(0, y + 5, 3, 1, 0xb04050);
     d.form([[-8.6, y + 2, 1], [-9, y - 4], [0, y - 7], [9, y - 4], [8.6, y + 2, 1], [5, y - 3], [0, y - 2], [-5, y - 3]], hair, { R: 3 });
     d.form([[-9, y - 4], [-6, y - 11], [2, y - 17], [9, y - 14], [6, y - 11], [9, y - 4]], col, { R: 6 }); d.band([[-9, y - 4], [0, y - 5.6], [9, y - 4]], 1.8, FUR); d.blob(10, y - 13, 2.2, 2.2, GOLD);
+    if (who === 'elder') { d.limb([-8, y - 2], [8, y - 4.6], 0.7, BARK, { w: 0 }); d.blob(3.8, y + 1, 3, 3, BARK); for (const [a, b] of [[-7.4, 3], [-5.6, 4], [-3.8, 4.6]]) d.dot(a, y + b, 1, 2, 0x50e8f4); d.form([[-9, y - 3], [-6.6, y - 3.6], [-7.4, y + 6], [-9.4, y + 5]], [0x5c5c84, 0xa8a8cc, 0xe0e4f4, 0xffffff].map((c) => c), { R: 2, w: 0 }); d.blob(-7.6, y - 5, 2.1, 2.1, ROSE); d.dot(-7.6, y - 5, 1, 1, 0xffe080); d.form([[-3, y - 12], [1, y - 13], [2, y - 9.4], [-2.4, y - 8.6]], LEAF, { R: 2 }); d.band([[-6.6, -19], [0, -17.4], [6.6, -19]], 1.9, GRAPE); }
     return d.p;
   }
   // From the side, always drawn looking right
@@ -158,5 +162,5 @@ function portrait(who, face) {
 export const caveSteps = [
   (a) => { a.halls.cave = cavern().canvas(); for (const [k, f] of Object.entries(things)) if (k !== 'cot') a.town[k] = still(f()); a.town.cots = [LEAF, ROSE, BLUE].map((c) => still(things.cot(c))); },
   (a) => { a.town.blaze = HUES.map((_, hue) => Array.from({ length: LOOP }, (_, i) => still(blaze(i, hue)))); },
-  (a) => { for (const who of Object.keys(ELVES)) { a.keeper[who] = { ...Object.fromEntries(['stand', 'blink', 'talk', 'joy'].map((f) => [f, sitter(who, { face: f === 'stand' ? 'open' : f }).canvas()])), cx: 26, foot: 53 }; a.faces[who] = Object.fromEntries(['open', 'talk', 'blink'].map((f) => [f, portrait(who, f).canvas()])); } },
+  (a) => { for (const who of Object.keys(ELVES)) { a.keeper[who] = { ...Object.fromEntries(['stand', 'blink', 'talk', 'joy'].map((f) => [f, sitter(who, { face: f === 'stand' ? 'open' : f }).canvas()])), cx: 26, foot: 53 }; if (who !== 'elder') a.faces[who] = Object.fromEntries(['open', 'talk', 'blink'].map((f) => [f, portrait(who, f).canvas()])); } },
 ];
