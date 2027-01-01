@@ -60,7 +60,7 @@ in vec3 vW, vN; in vec4 vC; in vec3 vM; uniform vec4 uTint; uniform vec2 uFlash;
 void main() {
   vec3 n = normalize(vN), v = normalize(uEye.xyz - vW); if (!gl_FrontFacing) n = -n;
   vec3 c = figure(mix(vC.rgb, uTint.rgb, uTint.a), n, v, vW, vC.a, vM, shade(vW + n * 0.03, 1.2));
-  c = mix(c, vec3(1.0, 0.96, 0.9) * 1.4, uFlash.x); c += uTint.rgb * uFlash.y * pow(1.0 - max(dot(n, v), 0.0), 2.0) * 2.0;
+  c = mix(c, c * 1.75 + vec3(0.22, 0.17, 0.1), uFlash.x); c += uTint.rgb * uFlash.y * pow(1.0 - max(dot(n, v), 0.0), 2.0) * 2.0;
   vec4 h = haze(vW); oCol = vec4(tone(mix(c, h.rgb, h.a)), vM.y * 0.5 + uFlash.y * 0.2); }`, { figure: true }) };
 export const personShadow = { attribs: person.attribs, vs: VERT(`${SKIN} void main() { vec3 w, n; skin(w, n); gl_Position = uNearM * vec4(w, 1.0); gl_Position.xyz = gl_Position.xyz * 2.0 - 1.0; }`), fs: '#version 300 es\nprecision highp float; void main() {}' };
 
@@ -155,18 +155,20 @@ void main() { vec3 n = normalize(vN), v = normalize(uEye.xyz - vW); float d = le
 export const stonesShadow = { attribs: stones.attribs, vs: VERT(`${MANY} uniform mat4 uCast; void main() { vec3 l = aPos * aAt.w; gl_Position = uCast * vec4(aAt.xyz + spin(aTurn, l) + aNrm * 0.0, 1.0); }`), fs: personShadow.fs };
 /** A card always looks at us, but is lit as if it lay on a round crown. */
 const CARD = `uniform vec4 uCard; uniform vec3 uRight, uTop; out vec2 vU;
-vec3 card(out vec3 mid, out vec2 c, float want) { float rank = float(gl_VertexID / 4) / uCard.y, live = smoothstep(0.0, 0.08, want - rank); c = aMat.xy * 2.0 - 1.0; mid = aAt.xyz + spin(aTurn, aPos * aAt.w); live *= smoothstep(0.5, 1.7, length(mid - uEye.xyz)); float a = aMat.w * 6.2832; if (uCard.x == 2.0) { vec3 o = spin(aTurn, aNrm); o.y = o.y > 0.95 ? 1.0 : -0.34 * length(o.xz); a = atan(dot(o, uTop), dot(o, uRight)) + (aMat.w - 0.5) * 0.7; } a += sin(uEye.w * 1.3 + aMat.w * 40.0) * 0.05 * uWind.z; float s = aMat.z * 1.6 * aAt.w * live * 0.62 / pow(max(want, 0.05), 0.42);
+/** Leaves between the camera and whoever plays step aside. */
+float aside(vec3 m) { vec3 a = uPush[0].xyz + vec3(0.0, 0.95, 0.0) - uEye.xyz, b = m - uEye.xyz; float k = clamp(dot(a, b) / max(dot(a, a), 0.01), 0.0, 0.9); return smoothstep(0.45, 1.35, length(b - a * k)) * smoothstep(0.7, 2.3, length(b)); }
+vec3 card(out vec3 mid, out vec2 c, float want, float see) { float rank = float(gl_VertexID / 4) / uCard.y, live = smoothstep(0.0, 0.08, want - rank); c = aMat.xy * 2.0 - 1.0; mid = aAt.xyz + spin(aTurn, aPos * aAt.w); if (see > 0.5) live *= aside(mid); float a = aMat.w * 6.2832; if (uCard.x == 2.0) { vec3 o = spin(aTurn, aNrm); o.y = o.y > 0.95 ? 1.0 : -0.34 * length(o.xz); a = atan(dot(o, uTop), dot(o, uRight)) + (aMat.w - 0.5) * 0.7; } a += sin(uEye.w * 1.3 + aMat.w * 40.0) * 0.05 * uWind.z; float s = aMat.z * 1.6 * aAt.w * live * 0.62 / pow(max(want, 0.05), 0.42);
   mid = sway(mid, mid.y - aAt.y, 1.0); vec2 r = vec2(c.x * cos(a) - c.y * sin(a), c.x * sin(a) + c.y * cos(a)) * s; vU = vec2((aMat.x + uCard.x) * 0.25, aMat.y); return mid + uRight * r.x + uTop * r.y; }
 `;
 export const cards = { attribs: stones.attribs, vs: VERT(`${MANY}${CARD}${SHADE} out vec3 vW, vN; out vec4 vC; out float vS;
-void main() { vec3 mid; vec2 c; float d = length(aAt.xyz - uEye.xyz), want = clamp(pow(uCard.z / d, 1.15), 0.085, 1.0); vW = card(mid, c, want); vec3 n = spin(aTurn, aNrm); vN = normalize(n + (uSide.xyz * (vW - mid).x + uUp.xyz * (vW.y - mid.y)) * 0.0 + (vW - mid) * 0.5 / max(aAt.w, 0.2)); vC = vec4(lin(aCol.rgb) * (1.0 + aHow.x * vec3(1.0, 0.6, 0.2)), aCol.a); vS = shadeV(mid + uSun.xyz * 0.55 * aAt.w + n * 0.35); gl_Position = uVP * vec4(vW, 1.0); }`), fs: FRAG(`
+void main() { vec3 mid; vec2 c; float d = length(aAt.xyz - uEye.xyz), want = clamp(pow(uCard.z / d, 1.15), 0.085, 1.0); vW = card(mid, c, want, 1.0); vec3 n = spin(aTurn, aNrm); vN = normalize(n + (uSide.xyz * (vW - mid).x + uUp.xyz * (vW.y - mid.y)) * 0.0 + (vW - mid) * 0.5 / max(aAt.w, 0.2)); vC = vec4(lin(aCol.rgb) * (1.0 + aHow.x * vec3(1.0, 0.6, 0.2)), aCol.a); vS = shadeV(mid + uSun.xyz * 0.55 * aAt.w + n * 0.35); gl_Position = uVP * vec4(vW, 1.0); }`), fs: FRAG(`
 in vec3 vW, vN; in vec4 vC; in vec2 vU; in float vS; uniform sampler2D uLeaf; uniform float uHard;
 void main() {
   vec4 t = texture(uLeaf, vU); float a = (t.a - 0.5) / max(fwidth(t.a), 0.02) + 0.5; if (uHard > 0.5 ? a < 0.5 : a < 0.02) discard;
   vec3 n = normalize(vN), v = normalize(uEye.xyz - vW), base = vC.rgb * (0.5 + 0.82 * t.r); float nl = dot(n, uSun.xyz), k = smoothstep(-0.32, 0.72, nl), back = pow(max(dot(-v, uSun.xyz), 0.0), 2.5) * smoothstep(0.5, -0.4, nl);
   vec3 c = base * (uSunCol.rgb * vS * (k * 1.05 + back * vec3(1.15, 1.05, 0.4) * 0.9 * t.g) + mix(uEarth.rgb, uSky.rgb, 0.5 + 0.5 * n.y) * vC.a * (0.72 + 0.45 * t.r) + lamps(vW, n, 0.7)); c += uSunCol.rgb * vS * smoothstep(0.55, 1.0, k) * base * 0.28 * t.r;
   vec4 h = haze(vW); oCol = vec4(tone(mix(c, h.rgb, h.a)), sat(a)); }`) };
-export const cardsShadow = { attribs: stones.attribs, vs: VERT(`${MANY}${CARD} uniform mat4 uCast; void main() { vec3 m; vec2 c; gl_Position = uCast * vec4(card(m, c, uCard.z), 1.0); }`), fs: `#version 300 es
+export const cardsShadow = { attribs: stones.attribs, vs: VERT(`${MANY}${CARD} uniform mat4 uCast; void main() { vec3 m; vec2 c; gl_Position = uCast * vec4(card(m, c, uCard.z, 0.0), 1.0); }`), fs: `#version 300 es
 precision highp float; in vec2 vU; uniform sampler2D uLeaf; void main() { if (texture(uLeaf, vU).a < 0.45) discard; }` };
 
 // --- The sky ---------------------------------------------------------------------------------------------------------------

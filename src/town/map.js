@@ -25,7 +25,7 @@ const CAVE = [30, 45];
 const known = (S, name) => !!(S.regions[name] || S.packs[name]);
 /** From inside a house to the spot on the map where it stands: [region, x, y, who shares it]. */
 function outside(S, place, x, y) {
-  if (place === 'cave') return S.told.has('cave') ? ['farm', ...CAVE, place] : null;
+  if (place === 'cave') return S.told.has('cave') ? ['farm', CAVE[0], CAVE[1] - 5, place] : null;
   if (CARDS[place]) return [place, x / T, Math.min(y / T, SIZE[place][1] - 0.6), null];
   const h = place.startsWith('home') ? S.homes[place[4]] : place === 'stable' ? S.barn : null, k = place === 'stable' ? KINDS.stable : h?.big ? KINDS.igloo2 : KINDS.igloo;
   if (h) return ['farm', h.x + k.w / 2, h.y + k.d - 1, place];

@@ -21,7 +21,7 @@ function wander() {
   p.put(0, n('E3'), 8, 0.5); p.put(0.5, n('B3'), 8, 0.34); p.put(3, n('F#5'), 6, 0.34); p.put(4, n('G5'), 6, 0.36); s.bar = 21; p.put(0, n('C3'), 8, 0.5); p.put(0.5, n('G3'), 8, 0.34); p.put(3, n('E5'), 6, 0.34); p.put(4, n('D5'), 6, 0.34); s.bar = 24;
   p.line(cut(B, 0, 4), 0.6); p.roll(['Em', 'D', 'C', 'G'], 0.36, [0, 2, 3, 4]); s.line(cut(B, 2, 4), 'flute', 0.16, 0, { vib: 1 }, 12); s.bar = 31;
   p.put(0, n('A5'), 5, 0.26); p.put(1, n('D6'), 5, 0.26); p.put(3, n('B5'), 6, 0.2); air(['Am', 'D'], 0.06); s.bar = 35; p.line(cut(B, 4, 8), 0.62); p.roll(['Em', 'G', 'D', 'G'], 0.38, [0, 2, 3]); air(['Em', 'G', 'D', 'G'], 0.07); s.bar = 44;
-  return louder(s.end(0), 1.25);
+  return louder(s.end(0), 1.8);
 }
 /** When the valley opens, and when the star is lit again. */
 function dawn(bars = 16) {
@@ -34,7 +34,7 @@ function dawn(bars = 16) {
 function aurora() {
   const s = score(84, 6), p = hands(s), glow = (list, v) => s.each(list, (c, t) => { const q = CHORD[c].slice(1).map(n); [q[2] + 12, q[0] + 24, q[1] + 24, q[0] + 24].forEach((m, k) => s.add(t + k * 1.5, 'bell', m, 3, v * (k ? 0.6 : 0.9), { pan: Math.sin(t + k) * 0.6 })); });
   p.line(A, 0.6); p.roll(AC, 0.36, [0, 2, 3, 4]); glow(AC, 0.14); s.pad(AC, 'strings', 0.1, 12); s.bar = 8; p.line(B, 0.6); p.roll(BC, 0.38, [0, 2, 3, 4]); s.pad(BC, 'choir', 0.16, 12); s.line(B, 'flute', 0.26, 0, { vib: 1 }); s.bar = 18;
-  s.line(A, 'strings', 0.42, 12); p.roll(AC, 0.42, [0, 1, 2, 3, 4, 3]); glow(AC, 0.16); s.pad(AC, 'choir', 0.18); s.bar = 27; p.put(0, n('G5'), 6, 0.3); p.put(2, n('D6'), 6, 0.3); p.put(5, n('B5'), 8, 0.24); s.pad(['C', 'G'], 'strings', 0.1, 12); s.bar = 31; return louder(s.end(0), 1.25);
+  s.line(A, 'strings', 0.42, 12); p.roll(AC, 0.42, [0, 1, 2, 3, 4, 3]); glow(AC, 0.16); s.pad(AC, 'choir', 0.18); s.bar = 27; p.put(0, n('G5'), 6, 0.3); p.put(2, n('D6'), 6, 0.3); p.put(5, n('B5'), 8, 0.24); s.pad(['C', 'G'], 'strings', 0.1, 12); s.bar = 31; return louder(s.end(0), 1.55);
 }
 /** Little thieves: mischief on tiptoe, and then a chase. */
 function scuffle() {
@@ -46,7 +46,7 @@ function scuffle() {
 // --- The knight ---------------------------------------------------------------------------------------------------------------
 const PLUM = tune('G5:.5 E5:.5 | G5:1 F#5:1 D#5:1 E5:1 | D5:.5 D5:.5 D5:1 C#5:.5 C#5:.5 C#5:1 | C5:.5 C5:.5 C5:1 B4:.5 E5:.5 C5:.5 E5:.5 | B4:3'), PC = ['Em', 'G', 'Am', 'B'];
 /** Asleep on his knees: a music box under a layer of moss. */
-function plum() { const s = score(92, 4); s.each(['Em', 'Em', 'Em', 'Em'], (c, t) => { s.add(t, 'pizz', n('E2'), 1, 0.7); s.add(t + 1, 'pizz', n('G3'), 1, 0.4); s.add(t + 2, 'pizz', n('E2'), 1, 0.55); s.add(t + 3, 'pizz', n('G3'), 1, 0.4); }); s.pad(['Em', 'Em'], 'choir', 0.16); s.bar = 4; s.line(PLUM, 'bell', 0.5, 12, { pan: 0.2 }, -1); s.each(PC, (c, t) => { for (const [k, q] of [[0, 0], [1, 1], [2, 0], [3, 2]]) s.add(t + k, 'pizz', k % 2 ? n(CHORD[c][q + 1]) : root(c) + 12, 1, k % 2 ? 0.32 : 0.55); }); s.bar = 9; return louder(s.end(0), 1.3); }
+function plum() { const s = score(92, 4); s.each(['Em', 'Em', 'Em', 'Em'], (c, t) => { s.add(t, 'pizz', n('E2'), 1, 0.7); s.add(t + 1, 'pizz', n('G3'), 1, 0.4); s.add(t + 2, 'pizz', n('E2'), 1, 0.55); s.add(t + 3, 'pizz', n('G3'), 1, 0.4); }); s.pad(['Em', 'Em'], 'choir', 0.16); s.bar = 4; s.line(PLUM, 'bell', 0.5, 12, { pan: 0.2 }, -1); s.each(PC, (c, t) => { for (const [k, q] of [[0, 0], [1, 1], [2, 0], [3, 2]]) s.add(t + k, 'pizz', k % 2 ? n(CHORD[c][q + 1]) : root(c) + 12, 1, k % 2 ? 0.32 : 0.55); }); s.bar = 9; return louder(s.end(0), 1.9); }
 function duel() {
   const s = score(138, 4), run = (list, v) => { s.each(list, (c, t, l) => { for (let k = 0; k < l * 2; k++) s.add(t + k / 2, 'bass', root(c) + (k % 4 === 3 ? 12 : 0), 0.45, v * (k % 4 ? 0.66 : 1)); for (let k = 0; k < l; k++) s.add(t + k, 'chug', root(c) + 12, 0.8, v * (k % 2 ? 0.5 : 0.85), { pan: -0.25 }); }); }, kit = (b, hard) => s.drums(b, { kick: hard ? 'x.ox..x.' : 'x...x...', snare: '..x...x.', hat: 'xoxoxoxo', ...(hard && { tom: '......xx' }) });
   s.pad(['Em', 'Em', 'C', 'B'], 'choir', 0.6); s.each(['Em', 'Em', 'C', 'B'], (c, t) => { s.add(t, 'hit', root(c) + 24, 3, 0.8); s.add(t, 'timpani', root(c) + 12, 3, 0.9); s.add(t + 3, 'timpani', root(c) + 12, 1, 0.5); }); run(['Em', 'Em', 'C', 'B'], 0.7); s.bar = 4;
@@ -54,7 +54,7 @@ function duel() {
   for (let r = 0; r < 2; r++) { run(PC, 0.9); kit(4, r); s.line(PLUM, 'bell', 0.62, 12, { pan: 0.2 }, -1); s.line(low, 'brass', 0.9, 0, {}, -1); if (r) s.line(PLUM, 'lead', 0.5, 0, {}, -1); s.pad(PC, 'strings', 0.4); s.bar += 4; }
   s.add(0, 'crash', 60, 1, 0.7); run(RC, 1); kit(8, 1); s.line(reply, 'brass', 0.95); s.line(reply, 'strings', 0.7, 12); s.pad(RC, 'choir', 0.5); s.bar += 8;
   s.add(0, 'crash', 60, 1, 0.5); s.pad(PC, 'strings', 0.5); s.drums(4, { tom: 'x.xx.x.x', shake: 'xxxxxxxx' }); s.each(PC, (c, t) => { s.add(t, 'timpani', root(c) + 12, 4, 0.9); for (let k = 0; k < 8; k++) s.add(t + k / 2, 'pizz', root(c) + 24 + [0, 12, 7, 12][k % 4], 0.5, 0.6); }); s.line(PLUM, 'flute', 0.8, 12, {}, -1); s.line(PLUM, 'pizz', 0.7, 0, {}, -1); s.bar += 4; run(PC, 1); kit(4, 1); s.line(PLUM, 'strings', 0.95, 12, {}, -1); s.line(low, 'brass', 1, 0, {}, -1); s.line(PLUM, 'bell', 0.5, 24, {}, -1); s.pad(PC, 'choir', 0.5); s.bar += 4;
-  return louder(s.end(4), 1.05);
+  return louder(s.end(4), 0.86);
 }
 export const TUNES = { wander, dawn, aurora, scuffle, plum, duel };
 const sting = (bpm, parts) => { const s = score(bpm); for (const [line, inst, vel, up = 0] of parts) s.line(tune(line), inst, vel, up); return louder({ events: s.end(0).events, eighth: 60 / bpm / 2 }, 1.6); };

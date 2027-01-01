@@ -13,7 +13,7 @@ import { button } from './hud.js';
 import { themeOf } from './theme.js';
 import { say, wait } from './talk.js';
 
-export const FIVE = { basil: 'BASIL', rosie: 'ROSIE', plum: 'PLUM', berry: 'BERRY', ginger: 'GINGER' };
+export const FIVE = { basil: 'BASIL', rosie: 'ROSIE', plum: 'PLUM', berry: 'BERRY', ginger: 'HONEY' };
 const fill = (str, o) => Object.entries(o).reduce((s, [k, v]) => s.replace(`{${k}}`, v), tr(str));
 /** What they say when nothing else is going on. */
 const LINES = {
@@ -94,7 +94,7 @@ export function* slumber(S, p) {
   if (door.failed) { yield* say(S, S, 'plum', 'HMM... THIS SCREEN DOES NOT KNOW HOW TO DREAM. TRY ANOTHER COMPUTER, OR ANOTHER BROWSER!'); yield* rise(S, p, at); return; }
   if (won) yield* feast(S, p); else {
     if (n === 1) { yield* say(S, S, 'rosie', 'YOU ARE BACK! WELL? WHAT DID YOU SEE?'); yield* say(S, S, p.look, 'A WHOLE VALLEY! AND A LITTLE FLAME THAT TALKS!'); yield* say(S, S, 'basil', 'THAT IS EMBER! ALWAYS JUMPING OUT OF THE FIRE...'); }
-    if (now > before) { S.sound('star'); yield* say(S, S, 'plum', now > before + 1 ? 'LOOK AT THE WALL! MORE STARS ARE SHINING ON THE OLD PAINTING.' : 'LOOK AT THE WALL! ANOTHER STAR IS SHINING ON THE OLD PAINTING.'); }
+    if (now > before) { S.sound('star'); yield* say(S, S, 'plum', now > before + 1 ? 'LOOK AT THE WALL! NEW STARS ARE SHINING ON THE OLD PAINTING.' : 'LOOK AT THE WALL! A NEW STAR IS SHINING ON THE OLD PAINTING.'); }
     if (n === 1) yield* say(S, S, 'ginger', 'THE FIRE IS CALM AGAIN. ONE MORE PLANT, AND YOU CAN GO BACK!');
   }
   yield* rise(S, p, at); S.save();
