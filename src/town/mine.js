@@ -58,7 +58,7 @@ function* freed(S) {
 /** Everybody who was dreaming wakes up here. */
 export function* emerge(S) {
   const first = !S.told.has('mined') && !played(S) && !S.told.has('plum'); S.dream.out = undefined; S.haze = 0; S.glare = 1; S.woke = S.t;
-  S.team.forEach((q, i) => { if (q.milk) standUp(q); if (q.ride) getOff(S, q, true); if (q.tame) { q.tame.d.mode = 'graze'; q.tame = null; } Object.assign(q, { place: 'mine', x: RIFT.x - 6 - i * 30, y: RIFT.y + 40 + i * 6, z: 0, vz: 0, air: false, dir: 'd', way: null, cam: null, slip: [0, 0], look2: null, line: null, act: null, ui: null, asleep: false, rescue: null, going: null, fade: 0, trail: [] }); });
+  S.team.forEach((q, i) => { if (q.milk) standUp(q); if (q.ride) getOff(S, q, true); if (q.tame) { q.tame.d.mode = 'graze'; q.tame = null; } Object.assign(q, { place: 'mine', x: RIFT.x - 6 - i * 30, y: RIFT.y + 40 + i * 6, z: 0, vz: 0, air: false, dir: 'd', way: null, cam: null, slip: [0, 0], look2: null, hints: [], line: null, act: null, ui: null, asleep: false, rescue: null, going: null, fade: 0, trail: [] }); });
   if (first) { S.told.add('mined'); S.told.add('lost'); } S.elder = null; muster(S); if (S.elder) Object.assign(S.elder, { place: 'mine', x: RIFT.x + 24, y: RIFT.y + 46, dir: 'd' }); S.tuned = null; S.visit(); S.tune(); S.save();
   for (let i = 0; i <= 80; i++) { S.glare = 1 - i / 80; if (i === 30) S.sound('star'); yield; } S.glare = 0; S.shout = { text: tr('THE OLD MINE'), over: tr('CHRISTMAS TOWN'), t: 0 }; S.sting('found'); yield* wait(70);
   if (S.elder && first) {

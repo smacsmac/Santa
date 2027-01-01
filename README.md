@@ -64,6 +64,7 @@ Dans **Christmas Town** (niveau 2), les boutons servent à la vie de tous les jo
 - **Santa** a son sabre laser. **La princesse** aussi, et elle saute plus haut.
 - **Robin**, chevalier du Nord, se débloque au niveau 1. Il a une épée et un bouclier, qui arrête et renvoie les boules de neige venues de face.
 - **On change de héros à tout moment** avec la touche ci-dessus, parmi ceux qu'on a déjà sauvés.
+- **Un quatrième personnage** attend qu'on le retrouve, quelque part, très loin...
 - **Les deux joueurs peuvent prendre le même** : le deuxième Santa est en vert, la deuxième princesse en bleu glace, le deuxième Robin en bleu. Chaque joueur garde ses propres couleurs de sabre.
 
 ## Niveau 0 : L'échappée
@@ -79,7 +80,7 @@ Santa s'évade de la prison des manchots, retrouve son jetpack, traverse une fen
 - **5 elfes** sont en cage : un bouton rouge ouvre chaque cage. Ils attendent Santa sur le bateau.
 - **Sabre laser** : neuf couleurs au choix, pour Santa quand il le trouve et pour la princesse quand elle est libérée. Il coupe les lianes, allume les cristaux, brise les statues, renverse les manchots et renvoie les boules de neige.
 - **La princesse** saute plus haut que Santa, avec son propre jetpack et son propre sabre. Elle suit Santa toute seule ; dès que le deuxième joueur appuie sur un bouton, c'est lui qui la joue. Un héros qui perd tous ses cœurs revient dans une boule de verre tant que l'autre est debout.
-- **Une fois la princesse sauvée**, on peut la choisir au menu, jouer à deux dès le début et rejouer le niveau avec les sabres. Le temple reste alors fermé.
+- **Une fois la princesse sauvée**, on peut la choisir au menu, jouer à deux dès le début et rejouer le niveau avec les sabres. Le temple n'est alors plus obligatoire : devant la porte, Haut permet d'y entrer quand même. Un tout autre prisonnier y attend dans la cellule.
 
 ## Niveau 1 : Le bateau
 
@@ -111,7 +112,7 @@ Le bateau s'envole, la vue pivote, et on continue de gauche à droite, du crépu
 - **Frapper dans le vide** plusieurs fois de suite essouffle : mieux vaut viser que d'appuyer sans arrêt.
 - **Avec Robin à l'arrière**, le bouclier arrête une boule manquée, puis il lui faut un instant pour revenir.
 - **La baleine** lance le bateau vers une guirlande de bonbons. Le **chocolat chaud** permet de tout casser.
-- **La prison flottante** : chaque boule renvoyée abîme le cadenas. Quand il cède, Robin saute à bord.
+- **La prison flottante** : chaque boule renvoyée abîme le cadenas. Quand il cède, Robin saute à bord. Avant cela, il n'est jamais du voyage (sauf si on l'a choisi au menu) : on part avec Santa et la princesse.
 - **Le Capitaine Glaçon** revient pour un duel : on lui renvoie ses boulets, y compris les géants.
 - **Seul**, on conduit, l'autre héros défend l'arrière, et X permet de l'aider.
 
@@ -260,7 +261,7 @@ La plus grande région de l'île. On y arrive par l'est de la rivière ou par le
 
 Les barrières se posent l'une après l'autre et se relient toutes seules. La hache (la pioche pour la fontaine) démonte la machine, un coffre vide, une barrière, un bac ou un nichoir, et rend tout ce qu'ils ont coûté.
 
-Les barrières rouges et blanches marquent les chemins vers la suite : le nord de la plage, les mines.
+La barrière rouge et blanche au nord de la plage marque un chemin vers la suite. La vieille mine de la forêt, elle, est clouée de l'extérieur : il faudrait que quelqu'un l'ouvre de l'intérieur...
 
 ### Une rumeur
 
@@ -273,7 +274,7 @@ Nougat raconte que, certaines nuits, une lueur brille derrière les arbres, tout
 
 **Le trouver.** Tout en bas de la ferme, un peu à droite du milieu, de petites traces de pas vont droit dans les arbres. Il suffit de couper quelques sapins : derrière, il y a une clairière et une grotte. Elle n'apparaît sur la carte du monde qu'une fois trouvée.
 
-**Y entrer.** Les cinq elfes du niveau 0 y vivent autour d'un feu qui ne s'éteint jamais. On choisit une plante dans sa barre (un champignon, par exemple : il en pousse dans la grotte) et on la lance dans le feu avec le bouton bleu. Le feu devient violet, et le bouton vert s'affiche au-dessus. À deux, le jeu pose la question à chaque joueur, et on ne part que si les deux disent oui.
+**Y entrer.** Les elfes du niveau 0 y vivent autour d'un feu qui ne s'éteint jamais. Ils ne sont plus que quatre : Prune a regardé les flammes trop longtemps, et seules ses lunettes sont restées sur sa bûche. On choisit une plante dans sa barre (un champignon, par exemple : il en pousse dans la grotte) et on la lance dans le feu avec le bouton bleu. Le feu devient violet, et le bouton vert s'affiche au-dessus. À deux, le jeu pose la question à chaque joueur, et on ne part que si les deux disent oui.
 
 **Le rêve.** Une vallée en 3D, pour un seul joueur : des montagnes, un lac, des forêts, de l'herbe qui bouge dans le vent, et le soleil qui se couche peu à peu. Braise, une petite flamme, explique tout. Il faut retrouver les cinq morceaux d'une étoile, réveiller un grand chevalier, et six cadeaux cachés donnent des cœurs en plus. On peut se réveiller à tout moment avec le menu de pause : on retourne dans la grotte, là où on était, et ce qu'on a trouvé est gardé. À deux, le même menu permet de passer la main à l'autre.
 
@@ -283,9 +284,16 @@ Nougat raconte que, certaines nuits, une lueur brille derrière les arbres, tout
 | Sauter ; garder appuyé en l'air : jetpack | Espace | A | Sauter |
 | Coup de sabre ; garder appuyé puis lâcher : toupie | X, ou clic gauche | X ou RT | Sabre |
 | Garde : le sabre protège, et on ne quitte plus l'ennemi des yeux | Z ou Q, ou clic droit | LT | Garde |
-| Rouler ; garder appuyé : courir | C | B ou RB | Roule |
+| Rouler ; garder appuyé : courir | C | B (ou RB, avant la poussée) | Roule |
+| La poussée, une fois apprise | F ou R | RB | Main bleue |
 | Demander le chemin à Braise | V ou E | Y | ? |
 | Pause, se réveiller | Échap | Start | En haut à droite |
+
+**Prune.** À l'ouest de la vallée s'étend un petit désert rouge. Au fond, derrière un coin de rocher, quelqu'un chantonne dans une grotte : c'est Prune. Pour ses amis, elle est partie depuis quelques nuits ; pour elle, cent hivers ont passé. Elle porte un bandeau sur l'oeil, des tatouages et un sabre laser, et elle apprend à Santa **la poussée**, une vague de lumière bleue qui fait rouler les rochers et bouscule les ennemis. Trois rochers sur trois dalles ouvrent la sortie... qui ne mène pas à la grotte des elfes, mais dans la vieille mine de la forêt. Là, on pousse un wagonnet contre les planches, et la mine est ouverte. Prune suit alors les joueurs jusqu'à ses amis, au sud de la ferme.
+
+**Jouer avec elle.** Dès que la mine est ouverte, Prune est le quatrième personnage, dans tous les niveaux et pour toujours. Elle n'a pas de jetpack : elle saute **deux fois**, la deuxième avec une pirouette. (Dans le ciel du niveau 0, elle en emprunte un, à contrecoeur.) Sur une machine qui ne peut pas faire le rêve, on peut aussi la débloquer dans les Options, une fois la princesse sauvée.
+
+**Recommencer.** Le menu de pause du rêve permet de tout reprendre à zéro : étoiles, cadeaux, désert et grotte. Prune et la mine ouverte restent acquises.
 
 - **En garde**, on tourne autour de l'ennemi. Saut et direction : un pas de côté, ou un **salto arrière**. Le salto marche aussi sans la garde, avec le stick en arrière et le saut en même temps.
 - **Esquiver au dernier moment** ralentit le temps : c'est l'occasion de frapper.
@@ -320,7 +328,8 @@ Le jeu tient un **journal** : Options, puis Journal (ou la page `log.html` à c�
 - [x] Carte du monde, thèmes de couleur, grand igloo à deux pièces, bâtiments à déplacer, traînées des rennes
 - [x] Christmas Town, cinquième partie : le centre-ville, le château, son salon et le bar de Clémentine
 - [x] Bouton bleu à garder appuyé pour couper, et un secret, quelque part dans la ferme
-- [ ] Christmas Town, la suite : les boutiques du centre-ville, l'étage du château, les mines
+- [x] Un quatrième personnage à trouver, une entrée de mine à ouvrir, et le temple de la plage qu'on peut revisiter
+- [ ] Christmas Town, la suite : les boutiques du centre-ville, l'étage du château, les profondeurs de la mine
 
 ## Organisation du code
 
@@ -331,8 +340,8 @@ Aucune installation ni compilation : du JavaScript simple. Tous les dessins et t
 - `src/stage/` : le niveau (`level.js` = plan des salles, `player.js` = mouvements des héros, `team.js` = le duo et le partenaire automatique, `saber.js` = sabres laser, `foes.js` = ennemis, `things.js` et `relics.js` = objets et pièges, `story.js` = cinématiques, `flight.js` = vol, `finale.js` = fin)
 - `src/voyage/` : le bateau (`roles.js` = qui conduit et qui défend, `course.js` = plan du parcours, `items.js` = obstacles et bonbons, `boat.js` = bateau et équipage, `gunner.js` = lance-neige, `pirates.js` = manchots pirates et Capitaine, `sea.js` = mer, ciel et coucher de soleil, `view.js` = perspective, `tale.js` = petites scènes)
 - `src/deck/` : le bateau vu de côté (`course.js` = plan du parcours, `items.js` = obstacles et trésors, `boat.js` = saut et plongée, `guard.js` = renvoi des boules, `foes.js` = pirates, prison et Capitaine, `night.js` = ciel et mer, `tale.js` = petites scènes)
-- `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `folk.js` = les six habitants et ce qui est à chacun, `farmer.js` = mouvements et outils, `way.js` = les huit directions, `cave.js` et `elves.js` = un endroit secret, `toolbox.js` = outils perdus et coffre qui saute, `bin.js` = poubelle, `fishing.js` = pêche, poissons et canards, `reindeer.js` = rennes, `dairy.js` = traite et machine à fromage, `castle.js` = habitants du château et de la ville, `drinks.js` = effets des boissons, `citizens.js` = passants, `city.js` = lumières de la ville, `map.js` = carte du monde, `theme.js` = couleurs, `cosy.js` = grand igloo, `trail.js` = traînées, `birds.js` = rouges-gorges, `build.js` = constructions de Nougat, `items.js` = objets, plats et cannes, `panel.js` = sac, coffres, album des poissons et noms des rennes, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
-- `src/dream/` : ce qu'il y a au bout du secret, un petit moteur 3D fait maison (WebGL2, sans bibliothèque) : `dream.js` = l'histoire et la boucle, `render.js`, `gl.js` et `glsl.js` = l'image, `land.js`, `place.js` et `props.js` = le paysage, `sculpt.js`, `sdf.js`, `spec.js` et `rig.js` = les personnages, `moves.js` = leurs gestes, `hero3.js` et `foes3.js` = Santa et les ennemis, `cam.js` = la caméra, `fx3.js` = étincelles et flammes, `hands.js` = commandes, `hud3.js` = affichage, `sound3.js`, `voices.js` et `tunes.js` = le son. Tout est construit par `forge.js`, en arrière-plan, et chargé seulement quand on trouve la grotte
+- `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `folk.js` = les six habitants et ce qui est à chacun, `farmer.js` = mouvements et outils, `way.js` = les huit directions, `cave.js`, `elves.js` et `mine.js` = des endroits secrets, `toolbox.js` = outils perdus et coffre qui saute, `bin.js` = poubelle, `fishing.js` = pêche, poissons et canards, `reindeer.js` = rennes, `dairy.js` = traite et machine à fromage, `castle.js` = habitants du château et de la ville, `drinks.js` = effets des boissons, `citizens.js` = passants, `city.js` = lumières de la ville, `map.js` = carte du monde, `theme.js` = couleurs, `cosy.js` = grand igloo, `trail.js` = traînées, `birds.js` = rouges-gorges, `build.js` = constructions de Nougat, `items.js` = objets, plats et cannes, `panel.js` = sac, coffres, album des poissons et noms des rennes, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
+- `src/dream/` : ce qu'il y a au bout du secret, un petit moteur 3D fait maison (WebGL2, sans bibliothèque) : `dream.js` = l'histoire et la boucle, `render.js`, `gl.js` et `glsl.js` = l'image, `land.js`, `place.js` et `props.js` = le paysage, `sculpt.js`, `sdf.js`, `spec.js` et `rig.js` = les personnages, `moves.js` = leurs gestes, `hero3.js` et `foes3.js` = Santa et les ennemis, `cave.js` = ce qui se cache dans le désert, `cam.js` = la caméra, `fx3.js` = étincelles et flammes, `hands.js` = commandes, `hud3.js` = affichage, `sound3.js`, `voices.js` et `tunes.js` = le son. Tout est construit par `forge.js`, en arrière-plan, et chargé seulement quand on trouve la grotte
 - `src/art/` : village, Santa, princesse, portraits, logo, villageois, prison, usine, île, temple, forêt. Les décors du niveau sont peints en arrière-plan (`worker.js`) pendant les menus
 - `src/audio/` : instruments, musique, moteur sonore
 - `src/core/` : outils de dessin pixel art, police, commandes, particules, sauvegarde, et le journal (`log.js`, montré par `log.html`)
