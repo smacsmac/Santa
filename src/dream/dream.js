@@ -13,7 +13,8 @@ import { Glass } from './hud3.js';
 import { Cave, BLUE, DUSK } from './cave.js';
 import { HOME, HALL, desert } from './hollow.js';
 import { Summit } from './summit.js';
-import { PEAK, TOP, CAMP as FOOT, spot, white } from './peak.js';
+import { PEAK, TOP, CAMP as FOOT, spot } from './peak.js';
+import { powder } from './track.js';
 import * as V from './moves.js';
 import { clamp, lerp, step, damp, turn, add, sub, mul, mad, mix3, norm, len, flat, qeuler, mmul, perspective, lookAt, TAU } from './math.js';
 
@@ -37,18 +38,18 @@ export const forget = () => { made = null; };
 export const able = () => { try { const g = document.createElement('canvas').getContext('webgl2'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return !!g; } catch { return false; } };
 
 // --- What lies where -----------------------------------------------------------------------------------------------------------------
-const SHARDS = [{ id: 'toys', x: 37, z: 8, up: 4.3 }, { id: 'isle', x: -88, z: 1.6, up: 1.1, bell: true }, { id: 'camp', x: PLACE.camp[0], z: PLACE.camp[1], up: 2.3, camp: true }, { id: 'grove', x: 116, z: 23, up: 4.1 }, { id: 'ruin', x: PLACE.ruin[0], z: PLACE.ruin[1] - 6, up: 3.4, last: true }];
-const GIFTS = [[-7.5, 189.5], [-22, 92], [-124, -116], [156, -76], [-130, 34], [66, -153], spot(0.62, 0.47), [PEAK.x - 3, PEAK.z - 2.6]];
-const THIEVES = [{ x: 8, z: 147, mild: true, first: true }, { x: 30, z: 17, state: 'sleep' }, { x: 45, z: 4 }, { x: -3, z: 21 }, { x: 103, z: 15, state: 'sleep' }, { x: 119, z: 31 }, { x: -29.5, z: -95, state: 'sleep', camp: 1 }, { x: -22.6, z: -89.6, state: 'sleep', camp: 1 }, { x: -24, z: -81, camp: 1 }, { x: -31.5, z: -88, camp: 1, kind: 'chief' }, { x: 27, z: -60 }, { x: 33, z: -66, state: 'sleep' }, { x: -117, z: -108, state: 'sleep' }, { x: -112, z: -112, state: 'sleep' }, { x: 149, z: -70, state: 'sleep' }];
+const SHARDS = [{ id: 'toys', x: 37, z: 8, up: 4.3 }, { id: 'isle', x: -88, z: 1.6, up: 1.1, bell: true }, { id: 'camp', x: PLACE.camp[0], z: PLACE.camp[1], up: 2.3, camp: true }, { id: 'grove', x: PLACE.grove[0] + 4, z: PLACE.grove[1] + 3, up: 4.1 }, { id: 'ruin', x: PLACE.ruin[0], z: PLACE.ruin[1] - 6, up: 3.4, last: true }];
+const GIFTS = [[-7.5, 189.5], [-22, 92], [-124, -116], [176.5, -11], [-130, 34], [66, -153], spot(0.62, 0.47), [PEAK.x + 4.2, PEAK.z - 1.6]];
+const THIEVES = [{ x: 8, z: 147, mild: true, first: true }, { x: 30, z: 17, state: 'sleep' }, { x: 45, z: 4 }, { x: -3, z: 21 }, { x: 69, z: -1, state: 'sleep' }, { x: 86, z: 15 }, { x: -29.5, z: -95, state: 'sleep', camp: 1 }, { x: -22.6, z: -89.6, state: 'sleep', camp: 1 }, { x: -24, z: -81, camp: 1 }, { x: -31.5, z: -88, camp: 1, kind: 'chief' }, { x: 27, z: -60 }, { x: 33, z: -66, state: 'sleep' }, { x: -117, z: -108, state: 'sleep' }, { x: -112, z: -112, state: 'sleep' }, { x: 127, z: -105, state: 'sleep' }];
 /** What fireworks are made of: paint, a heart and a star. k: once round, from 0 to 1. */
 const PAINT = [[1, 0.08, 0.14], [1, 0.6, 0.06], [0.08, 0.95, 0.25], [0.12, 0.4, 1], [0.8, 0.14, 1], [1, 0.2, 0.55], [0.1, 0.85, 0.9]];
 const HEART = (k) => { const t = k * TAU; return [sin(t) ** 3, (13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t)) / 16]; }, FIVE = (k) => { const i = Math.floor(k * 10), u = k * 10 - i, at = (j) => [(j % 2 ? 0.42 : 1) * sin((j * PI) / 5), (j % 2 ? 0.42 : 1) * cos((j * PI) / 5)], [a, b] = [at(i), at(i + 1)]; return [lerp(a[0], b[0], u), lerp(a[1], b[1], u)]; };
 /** Nobody has to keep their eyes closed for longer than this. */
 export const SLOW = 40;
-const SAFE = [[8, 172], [7, 131], [20, 47], [30, 27], [-7, 7], [-88, 3.5], [97, 23], [10, -22], [-13, -76], [50, -91], [FOOT[0] + 2.4, FOOT[1] + 2.6]];
+const SAFE = [[8, 172], [7, 131], [20, 47], [30, 27], [-7, 7], [-88, 3.5], [97, 23], [72, 14], [10, -22], [-13, -76], [50, -91], [FOOT[0] + 2.4, FOOT[1] + 2.6]];
 /** Nobody changes his mind in the middle of these. */
 const BUSY = new Set(['wind', 'swing', 'crouch', 'belly', 'blow', 'leap', 'spin']);
-const NAMES = [[...PLACE.wake, 12, 'THE RING OF STONES'], [...PLACE.edge, 16, 'THE EDGE OF THE SKY'], [37, 10, 20, 'THE MEADOW OF TOYS'], [-88, -2, 10, 'BELL ISLAND'], [-16, 12, 15, 'MIRROR LAKE'], [...PLACE.camp, 20, "THE THIEVES' CAMP"], [112, 20, 24, 'THE BIRCH GROVE'], [...PLACE.ruin, 30, 'THE OLD STONES'], [...PLACE.wood, 40, 'THE WHISPERING WOOD'], [...PLACE.pine, 36, 'THE HIGH PINES'], [PEAK.x, PEAK.z, 47, 'GINGERBREAD PEAK'], [-98, 106, 36, 'THE RED SANDS'], [HOME[0], HOME[1], 9, 'THE HUMMING CAVE'], [HALL[0], HALL[1], 11, 'THE HALL OF THE THREE ROCKS']];
+const NAMES = [[...PLACE.wake, 12, 'THE RING OF STONES'], [...PLACE.edge, 16, 'THE EDGE OF THE SKY'], [37, 10, 20, 'THE MEADOW OF TOYS'], [-88, -2, 10, 'BELL ISLAND'], [-16, 12, 15, 'MIRROR LAKE'], [...PLACE.camp, 20, "THE THIEVES' CAMP"], [...PLACE.grove, 24, 'THE BIRCH GROVE'], [...PLACE.ruin, 30, 'THE OLD STONES'], [...PLACE.wood, 40, 'THE WHISPERING WOOD'], [...PLACE.pine, 36, 'THE HIGH PINES'], [PEAK.x, PEAK.z, 47, 'GINGERBREAD PEAK'], [160, -20, 52, 'ICE CREAM MOUNTAIN'], [-98, 106, 36, 'THE RED SANDS'], [HOME[0], HOME[1], 9, 'THE HUMMING CAVE'], [HALL[0], HALL[1], 11, 'THE HALL OF THE THREE ROCKS']];
 
 export class Dream {
   /** o: { input, sound, seat, who: [looks], tint(seat, t), toGame, rect, calm, memory, save, end, sounds } */
@@ -125,7 +126,7 @@ export class Dream {
   rests(f) { for (const p of this.team) if (p.turn === f) p.turn = null; }
   /** The nearest dreamer. */
   near(p) { return this.crew.reduce((a, q) => (flat(q.hero.p, p) < flat(a.hero.p, p) ? q : a)); }
-  snowy(p) { return !this.me.inside && white(p[0], p[2], p[1]); }
+  snowy(p) { return !this.me.inside && powder(p[0], p[2], p[1]); }
   soft(p) { return p[1] > 0.1 && !this.snowy(p) && desert(p[0], p[2]) < 0.4 && !this.cave?.in && p[1] - this.ground.height(p[0], p[2]) < 0.15 && flat(p, [PLACE.ruin[0], 0, PLACE.ruin[1]]) > 20; }
   aimAt(h) { const a = this.locked; return a ? atan2(a.p[0] - h.p[0], a.p[2] - h.p[2]) : this.held ?? h.yaw; }
   /** Whom a cut is meant for. */
@@ -140,6 +141,9 @@ export class Dream {
   chance(f) { if (this.rushing || f.gone) return; this.rushing = { f, t: 1.5 }; this.slow(0.16, 1.5); this.hero.safe = max(this.hero.safe, 1.6); this.fx.ring(add(this.hero.p, [0, 0.8, 0]), [1, 1, 1], 1.2); }
   /** Somebody has just put both hands on a wall. */
   climbs() { this.once('climb', 'YOU ARE CLIMBING! {jump}: A LEAP UPWARDS. {roll}: LET GO.', { hold: 2 }); }
+  /** The ring is half empty, or there is nothing left in it. */
+  tiring() { this.once('ring', 'THE GREEN RING IS YOUR STRENGTH. REST ON A WHITE LEDGE BEFORE IT IS EMPTY!', { hold: 2 }); }
+  tired(h) { if (h.state !== 'climb') this.once('breath', 'PUFF! WAIT UNTIL THE RING IS FULL AGAIN.', { hold: 1.2 }); }
   rushed() { this.tempo = 1; this.tempoT = 0; }
   hurt() { this.red = 1; this.ears.duck(0.4, 0.3); }
   woken(f) { if (f.first) this.teach ??= 0; }

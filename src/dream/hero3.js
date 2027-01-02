@@ -5,7 +5,7 @@ import * as V from './moves.js';
 import { Cloth } from './wings.js';
 import { clamp, lerp, step, damp, turn, dampAngle, add, sub, mul, mad, norm, len, flat, TAU, qeuler, qmul, qfrom, qrot, qnlerp } from './math.js';
 
-const WALK = 2.4, RUN = 5.3, SPRINT = 7.7, CIRCLE = 3.1, FALLING = 21, RISING = 13, CLIMB = 2.7, STEEP = 0.62, FLYING = ['air', 'launch', 'soar', 'glide'];
+const WALK = 2.4, RUN = 5.3, SPRINT = 7.7, CIRCLE = 3.1, FALLING = 21, RISING = 13, CLIMB = 1.7, BREATH = 11.5, REFILL = 2.8, STEEP = 0.62, FLYING = ['air', 'launch', 'soar', 'glide'];
 /** leap: how quickly they leave the ground; boost: the same, when jump is held down; jet: a rocket on the back. Whoever has none jumps a second time in the air, and unfolds a pair of wings. */
 export const KINDS = { santa: { body: SANTA, leap: 7.5, boost: 14.6, jet: true, pitch: 1 }, princess: { body: PRINCESS, leap: 8.1, boost: 15.2, jet: true, pitch: 1.42 }, plum: { body: PLUM, leap: 7.5, boost: 15, jet: false, pitch: 1.24 } };
 
@@ -22,7 +22,7 @@ export class Solid {
 
 export class Hero {
   constructor(W, tint, kind = 'santa', mesh = kind) {
-    this.W = W; this.name = kind; this.kind = KINDS[kind]; this.mesh = mesh; this.body = new Bones(this.kind.body); this.wing = 0; this.tint = tint; this.p = [0, 0, 0]; this.v = [0, 0, 0]; this.yaw = Math.PI; this.most = 8; this.hp = 8; this.lit = 0; this.wait = 0; this.pose = { ...EASE }; this.spin = 0; this.ph = 0; this.clock = 0; this.safe = 0; this.flash = 0; this.blade = { from: [0, 0, 0], to: [0, 0, 0] }; this.trail = []; this.strip = new Float32Array(260 * 6); this.fuel = 1; this.free = false; this.aim = 0; this.lean = 0; this.guardAge = 9; this.air = 0; this.chill = 0; this.cosy = 0; this.slack = 0; this.to('stand');
+    this.W = W; this.name = kind; this.kind = KINDS[kind]; this.mesh = mesh; this.body = new Bones(this.kind.body); this.wing = 0; this.tint = tint; this.p = [0, 0, 0]; this.v = [0, 0, 0]; this.yaw = Math.PI; this.most = 8; this.hp = 8; this.lit = 0; this.wait = 0; this.pose = { ...EASE }; this.spin = 0; this.ph = 0; this.clock = 0; this.safe = 0; this.flash = 0; this.blade = { from: [0, 0, 0], to: [0, 0, 0] }; this.trail = []; this.strip = new Float32Array(260 * 6); this.fuel = 1; this.free = false; this.aim = 0; this.lean = 0; this.guardAge = 9; this.air = 0; this.chill = 0; this.cosy = 0; this.slack = 0; this.pep = this.lungs ??= 1; this.spent = false; this.rest = this.gasp = 0; this.to('stand');
   }
   to(s, o) { this.was = this.state; this.state = s; this.t = 0; this.o = o ?? {}; }
   place(x, z, yaw) { this.p = [x, this.W.ground.height(x, z), z]; this.v = [0, 0, 0]; this.yaw = yaw; this.body.sway.was = null; this.trail = []; }
@@ -39,7 +39,7 @@ export class Hero {
   step(dt, c) {
     const W = this.W; W.ground.notice(this.p); this.t += dt; this.clock += dt; this.safe -= dt; this.blink = Math.max(0, (this.blink ?? 0) - dt); this.flash = Math.max(0, this.flash - dt * 5); this.wait -= dt; this.guardAge = c.guard ? this.guardAge + dt : 9; if (c.block) this.guardAge = 0; if (c.guard || this.busy) this.wait = Math.max(this.wait, 4); this.lit = clamp(this.lit + (this.wait > 0 ? dt * 7 : -dt * 4)); if (this.wait <= 0 && this.lit > 0 && this.lit + dt * 4 >= 1) W.say('dark', this.p);
     const m = Math.hypot(c.mx, c.mz), floor = W.solid.floor(this.p[0], this.p[2], this.p[1]), deep = W.ground.height(this.p[0], this.p[2]) < -0.62 && floor < -0.62; this.floor = floor;
-    if (c.hit) this.want = 0.28; else this.want = (this.want ?? 0) - dt; if (c.jump) this.hopWant = 0.14; else this.hopWant = (this.hopWant ?? 0) - dt; if (c.force) this.shoveWant = 0.3; else this.shoveWant = (this.shoveWant ?? 0) - dt;
+    this.recover(dt); if (c.hit) this.want = 0.28; else this.want = (this.want ?? 0) - dt; if (c.jump) this.hopWant = 0.14; else this.hopWant = (this.hopWant ?? 0) - dt; if (c.force) this.shoveWant = 0.3; else this.shoveWant = (this.shoveWant ?? 0) - dt;
     this.slack -= dt; this.sway = (this.sway ?? 9) + dt; if (this.state === 'stand' && this.sway > 0.34 && this.behind(c, m)) { this.sway = 0; this.faced = this.yaw; }
     this[`_${this.state}`]?.(dt, c, m, floor); if (deep && this.p[1] < -0.3 && !['swim', 'scene', 'down'].includes(this.state)) { this.to('swim'); W.say('splash', this.p); W.fx.splash(this.p, 16); }
     this.move(dt, c); this.dress(dt, c, m);
@@ -50,7 +50,7 @@ export class Hero {
   grounded() { return this.p[1] <= this.floor + 0.04; }
   common(c, m) { // whatever can be begun while standing or running
     if (this.hopWant > 0) { this.hopWant = 0; if (c.guard ? m > 0.35 : this.thrown(c, m)) return this.dodge(c); return this.leap(c, m); }
-    if (c.roll) return this.tumble(c, m); if (this.shoveWant > 0) return this.shove(c, m); if (this.want > 0) { this.want = 0; this.cut(0, c); return true; } return false;
+    if (c.roll) return this.tumble(c, m); if (this.shoveWant > 0 && this.fresh(0.15)) return this.shove(c, m); if (this.want > 0) { this.want = 0; this.cut(0, c); return true; } return false;
   }
   /** Does the stick point behind him? */
   behind(c, m, yaw = this.yaw) { const s = Math.sin(yaw), k = Math.cos(yaw), a = c.mx * s + c.mz * k; return m > 0.55 && a < -0.35 * m && -a >= Math.abs(c.mx * k - c.mz * s) * 0.9; }
@@ -80,7 +80,7 @@ export class Hero {
   /** A turn that was begun is finished, whatever comes next. */
   unwind(dt) { if (!this.spin) return; const to = this.spin > 130 ? 360 : this.spin < -130 ? -360 : 0; this.spin = damp(this.spin, to, 15, dt); if (Math.abs(this.spin - to) < 2) this.spin = 0; }
   /** Jump held down: one short breath, and up into the sky. */
-  launch() { const { W, p } = this, room = W.ground.under(...p) ? W.ground.ceiling(p[0], p[2]) - 1.75 - p[1] : 99; this.o.press = false; if (room < 2) return false; this.to('launch', { v: Math.min(this.kind.boost, Math.sqrt(2 * RISING * room)) }); W.say('breath', p); return true; }
+  launch() { const { W, p } = this, room = W.ground.under(...p) ? W.ground.ceiling(p[0], p[2]) - 1.75 - p[1] : 99; this.o.press = false; if (room < 2 || !this.fresh(0.1)) return false; this.tire(0.28); this.to('launch', { v: Math.min(this.kind.boost, Math.sqrt(2 * RISING * room)) }); W.say('breath', p); return true; }
   _launch(dt, c, m, floor) {
     const { W, p, o } = this, { jet } = this.kind; if (m > 0.1) { this.face(Math.atan2(c.mx, c.mz), 5, dt); const u = Math.max(5.6, Math.min(8, Math.hypot(this.v[0], this.v[2]))); this.go((c.mx / m) * u, (c.mz / m) * u, 14, dt); } else { this.lean = damp(this.lean, 0, 5, dt); this.go(0, 0, 4, dt); }
     if (!c.hold) { this.v[1] = Math.min(this.v[1], 9) * (o.up ? 0.7 : 1); this.to('air', { jump: true, sprung: true }); if (jet && o.up) W.say('jetoff', p); return; }
@@ -109,7 +109,7 @@ export class Hero {
   _swim(dt, c, m, floor) { const W = this.W; this.air = this.spin = 0; this.twice = false; const up = Math.max(floor, -0.66); this.p[1] = damp(this.p[1], up + 0.03 * Math.sin(this.clock * 2.4), 7, dt); this.v[1] = 0; this.go(c.mx * 2.7, c.mz * 2.7, 7, dt); if (m > 0.1) this.face(Math.atan2(c.mx, c.mz), 5, dt); this.ph += dt * (2 + 5 * m); if (Math.random() < dt * (1 + 5 * m)) W.fx.ripple([this.p[0], 0.03, this.p[2]]); if (floor > -0.6) { this.to('stand'); return; } if (this.hopWant > 0) { this.hopWant = 0; this.v[1] = 6.6; this.p[1] = -0.2; this.to('air', { jump: true, sprung: true, press: true }); W.say('splash', this.p); W.fx.splash(this.p, 14); } }
   _roll(dt, c, m) { const k = this.t / 0.5, f = this.fwd; this.spin = 360 * step(0.06, 0.86, k); const v = lerp(8.8, 5.2, clamp(k)); this.v[0] = f[0] * v; this.v[2] = f[2] * v; if (k > 0.6 && this.hopWant > 0) { this.spin = 0; this.hopWant = 0; this.leap(c, m); return; } if (k > 0.55 && this.want > 0) { this.spin = 0; this.want = 0; this.cut(3, c); return; } if (k >= 1) { this.spin = 0; this.ph = 0; this.to('stand'); } if (this.p[1] > this.floor + 0.5) { this.spin = 0; this.to('air', {}); } }
   /** The blue light: first he draws breath, then both hands go out. */
-  shove(c, m) { this.shoveWant = 0; const W = this.W, way = m > 0.3 ? Math.atan2(c.mx, c.mz) : this.yaw, rock = W.meant(this, way); this.yaw = rock ? Math.atan2(rock.p[0] - this.p[0], rock.p[2] - this.p[2]) : way; this.spin = this.turning = 0; this.wait = 0; this.to('push'); W.say('hush', this.p); return true; }
+  shove(c, m) { this.shoveWant = 0; const W = this.W, way = m > 0.3 ? Math.atan2(c.mx, c.mz) : this.yaw, rock = W.meant(this, way); this.yaw = rock ? Math.atan2(rock.p[0] - this.p[0], rock.p[2] - this.p[2]) : way; this.spin = this.turning = 0; this.wait = 0; this.to('push'); W.say('hush', this.p); this.tire(0.42); return true; }
   _push(dt, c, m) { const k = this.t / 0.56; this.go(0, 0, 30, dt); if (!this.o.out && k > 0.36) { this.o.out = true; this.W.push(this); this.v = mul(this.fwd, -1.6); } if (k > 0.62 && (this.hopWant > 0 || c.roll || this.shoveWant > 0)) { if (this.common(c, m)) return; } if (k >= 1) this.to('stand'); }
   _hop(dt, c, m, floor) { this.v[1] -= 19 * dt; if (this.t > 0.1 && this.p[1] <= floor + 0.03 && this.v[1] < 0) { this.p[1] = floor; this.v[1] = 0; this.v[0] *= 0.35; this.v[2] *= 0.35; this.W.say('land', this.p, 0.4); this.W.fx.dust(this.p, 5, [0, 0, 0]); this.to('stand'); this.squat = 0.4; if (this.want > 0) { this.want = 0; this.cut(0, c); } } }
   _flip(dt, c, m, floor) { this.v[1] -= 19.5 * dt; const k = clamp(this.t / 0.56); this.spin = -360 * step(0.1, 0.94, k); if (!c.guard && this.t > 0.38 && this.p[1] > floor + 0.5 && (c.hold || this.hopWant > 0)) { this.fly(); return; } if (this.t > 0.2 && this.p[1] <= floor + 0.03 && this.v[1] < 0) { this.spin = 0; this.p[1] = floor; this.v[1] = 0; this.v[0] *= 0.25; this.v[2] *= 0.25; this.W.say('land', this.p, 0.5); this.W.fx.dust(this.p, 7, [0, 0, 0]); this.to('stand'); this.squat = 0.55; } }
@@ -117,20 +117,25 @@ export class Hero {
   // --- On a wall ------------------------------------------------------------------------------------------------------------------
   /** Hands on the wall, if there is one in front of him and he wants to go there. near: he stands on it already. */
   cling(c, m, near = false) {
-    const W = this.W, G = W.ground, { p } = this; if (m < 0.25 || this.slack > 0 || W.arena || G.under(p[0], p[1] + 0.3, p[2])) return false; const d = [c.mx / m, c.mz / m];
+    const W = this.W, G = W.ground, { p } = this; if (m < 0.25 || this.slack > 0 || this.spent || this.pep < 0.05 || W.arena || G.under(p[0], p[1] + 0.3, p[2])) return false; const d = [c.mx / m, c.mz / m];
     for (let s = 0; s <= (near ? 0.01 : 0.7); s += 0.14) {
       const x = p[0] + d[0] * s, z = p[2] + d[1] * s, h = G.height(x, z); if (!near && h < p[1] + 0.1) continue; const n = G.normal(x, z, 0.7), k = Math.hypot(n[0], n[2]); if (n[1] > STEEP || -(n[0] * d[0] + n[2] * d[1]) < 0.35 * k || G.height(x - (n[0] / k) * 1.1, z - (n[2] / k) * 1.1) < h + 1.15 || W.solid.floor(x, z, h) > h + 0.1) return false;
       if (!near) { p[0] = x; p[2] = z; p[1] = Math.min(h, p[1] + 0.35); } this.wall = n; this.yaw = Math.atan2(-n[0], -n[2]); this.v = [0, 0, 0]; this.spin = this.turning = this.air = 0; this.twice = false; this.hopWant = this.want = 0; this.to('climb', {}); W.say('grab', p); W.fx.dust(p, 5, [0, 0, 0]); W.climbs?.(this); return true;
     } return false;
   }
-  /** Hand over hand. Up is always up the wall, wherever one looks from. Nobody gets tired in a dream. */
+  /** How much strength is left: the green ring. Climbing, pushing and the great leap use it up, and a moment with both feet on the ground brings it back. */
+  tire(n) { this.pep -= n; this.rest = 0.45; if (this.pep > 0) return; this.pep = 0; if (!this.spent) { this.spent = true; this.W.say('puffed', this.p); } }
+  recover(dt) { this.gasp = Math.max(0, this.gasp - dt); if (['climb', 'air', 'launch', 'soar', 'glide', 'push'].includes(this.state)) return; this.rest -= dt; if (this.rest > 0 || this.pep >= this.lungs) return; this.pep = Math.min(this.lungs, this.pep + (dt / REFILL) * (1 - 0.3 * this.chill)); if (this.pep >= this.lungs) this.spent = false; }
+  /** Strong enough for it? If not, one has to hear and see why. */
+  fresh(n) { if (!this.spent && this.pep >= n) return true; this.shoveWant = 0; if (this.gasp <= 0) { this.gasp = 0.5; this.W.say('puffed', this.p, 0.6); this.W.tired?.(this); } return false; }
+  /** Hand over hand. Up is always up the wall, wherever one looks from. */
   _climb(dt, c, m) {
     const W = this.W, G = W.ground, { p, o } = this, n = G.normal(p[0], p[2], 0.8), k = Math.hypot(n[0], n[2]) || 1e-3, up = [-n[0] / k, -n[2] / k], x = c.sx ?? 0, y = -(c.sy ?? 0), off = (v, lift) => { this.v = [-up[0] * v, lift, -up[1] * v]; this.slack = 0.45; };
     this.want = 0; this.wall = n; this.face(Math.atan2(up[0], up[1]), 12, dt); this.lean = 0;
     if (c.roll) { off(1.6, 0.5); this.to('air', {}); W.say('hop', p, 0.6); return; } // letting go
-    if (this.hopWant > 0) { this.hopWant = 0; if (y < -0.45) { off(5.4, 6.4); this.yaw += Math.PI; this.to('air', { jump: true, sprung: true, press: true }); W.say('jump', p); W.fx.dust(p, 7, [0, 0, 0]); return; } if (!(o.leap > -0.1)) { o.leap = 0.34; o.dir = Math.abs(x) > 0.3 ? [Math.sign(x) * 0.75, y > 0.3 ? 0.66 : 0.3] : [0, 1]; W.say('jump', p, 0.8); W.fx.dust(p, 6, [0, 0, 0]); } }
-    o.leap = (o.leap ?? -1) - dt; const jumps = o.leap > 0, v = jumps ? 7.2 * step(0, 0.16, o.leap) + 1 : CLIMB * (c.dash ? 1.45 : 1) * (1 - 0.4 * this.chill), a = (jumps ? o.dir[1] : y) * v, b = (jumps ? o.dir[0] : x) * v, lie = clamp(n[1], 0.08, 1), vx = up[0] * a * lie - up[1] * b, vz = up[1] * a * lie + up[0] * b;
-    this.v[0] = damp(this.v[0], vx, 22, dt); this.v[2] = damp(this.v[2], vz, 22, dt); this.v[1] = 0; const u = Math.hypot(a, b), was = Math.floor(this.ph / Math.PI); this.hand = damp(this.hand ?? 0, clamp(u / 2), 9, dt); this.ph += dt * (jumps ? 3 : u * 3.1); if (!jumps && u > 0.3 && Math.floor(this.ph / Math.PI) !== was) { W.say('grip', p); W.fx.dust(add(p, [0, 0.9, 0]), 1, [0, 0, 0]); }
+    if (this.hopWant > 0) { this.hopWant = 0; if (y < -0.45) { this.tire(0.1); off(5.4, 6.4); this.yaw += Math.PI; this.to('air', { jump: true, sprung: true, press: true }); W.say('jump', p); W.fx.dust(p, 7, [0, 0, 0]); return; } if (!(o.leap > -0.1)) { this.tire(0.14); o.leap = 0.34; o.dir = Math.abs(x) > 0.3 ? [Math.sign(x) * 0.75, y > 0.3 ? 0.66 : 0.3] : [0, 1]; W.say('jump', p, 0.8); W.fx.dust(p, 6, [0, 0, 0]); } }
+    o.leap = (o.leap ?? -1) - dt; const jumps = o.leap > 0, v = jumps ? 5.6 * step(0, 0.16, o.leap) + 1 : CLIMB * (c.dash ? 1.4 : 1) * (1 - 0.3 * this.chill), a = (jumps ? o.dir[1] : y) * v, b = (jumps ? o.dir[0] : x) * v, lie = clamp(n[1], 0.08, 1), vx = up[0] * a * lie - up[1] * b, vz = up[1] * a * lie + up[0] * b;
+    this.v[0] = damp(this.v[0], vx, 22, dt); this.v[2] = damp(this.v[2], vz, 22, dt); this.v[1] = 0; const u = Math.hypot(a, b), was = Math.floor(this.ph / Math.PI); this.hand = damp(this.hand ?? 0, clamp(u / 1.5), 9, dt); this.ph += dt * (jumps ? 3 : u * 3.6); if (!jumps && u > 0.2) { this.tire((dt / BREATH) * (c.dash ? 1.9 : 1) * clamp(u / CLIMB + 0.35)); if (this.pep < 0.45) W.tiring?.(this); } if (this.spent && !jumps) { off(1, 0.4); this.to('air', {}); W.say('hop', p, 0.5); return; } /* no strength left: down he goes, and softly he lands */ if (!jumps && u > 0.3 && Math.floor(this.ph / Math.PI) !== was) { W.say('grip', p); W.fx.dust(add(p, [0, 0.9, 0]), 1, [0, 0, 0]); }
     const flat2 = (q) => G.normal(p[0] + up[0] * q, p[2] + up[1] * q, 0.5)[1] > 0.72, done = W.solid.floor(p[0], p[2], p[1]) > G.height(p[0], p[2]) + 0.1; if (done || (n[1] > 0.66 && (y < 0 || flat2(0.5)))) { const q = y > 0.1 && !done ? 3.4 : 0.5; this.v = [up[0] * q, 0, up[1] * q]; this.squat = 0.5; this.to('stand'); this.slack = 0.12; if (y > 0.1) W.say('land', p, 0.3); }
   }
   _sled(dt, c, m) { this.W.peak.ride(this, dt, c, m); }

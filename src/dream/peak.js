@@ -13,8 +13,9 @@ const smoothmin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k;
 /** No circle is perfect, least of all one made of dough. */
 const wobble = (a) => 4.4 * (noise2(Math.sin(a) * 1.7 + 5, Math.cos(a) * 1.7 + 9, 501) - 0.5) + 1.6 * (noise2(Math.sin(a) * 5 + 5, Math.cos(a) * 5 + 9, 503) - 0.5);
 const nook = (q) => 0.24 * step(0.075, 0.035, Math.abs(q - REST));
-/** How much of the wall one has climbed: nearly straight, with soft edges, and here and there a shelf to stand on. */
-function wall(g, a, n) { const s = step(0.52, 0.66, noise2(a * 5.1 + n * 7.7, n * 3.3, 505)), v = lerp(g, step(0, 1, g), 0.3); return lerp(v, step(0, 0.44, g) * 0.5 + step(0.6, 1, g) * 0.5, s * 0.85); }
+/** How much of the wall one has climbed: nearly straight, and nobody's arms are strong enough for all of it. But here and there is a ledge to stand on, now a low one and now a high one. */
+const LEDGES = [13, 13, 10, 7, 5];
+function wall(g, a, n) { const N = LEDGES[n + 1] ?? 5, k = ((a - FROM) / TAU + n * 0.37 + 9) * N, i = Math.floor(k), u = Math.abs(k - i - 0.5), s = step(0.43, 0.37, u), c = i % 2 ? 0.64 : 0.37, v = lerp(g, step(0, 1, g), 0.3), W = 0.19; if (s <= 0) return v; const t = g < c - W ? c * step(-0.25, 1, g / (c - W)) : g < c + W ? c : c + (1 - c) * step(0, 1.25, (g - c - W) / (1 - c - W)); return lerp(v, t, s); }
 /** Where somebody is on the mountain. q: how many turns up the road; f: 0 at the outer edge of the road, 0.55 where the wall begins, 1 on top of it. */
 export function lane(x, z) {
   const dx = x - P.x, dz = z - P.z, r = Math.hypot(dx, dz), a = Math.atan2(dx, -dz), t = (((a - FROM) / TAU) % 1 + 1) % 1, u = (P.wide + wobble(a) - r) / P.turn - t, n = Math.floor(u); return { r, a, t, u, n, f: u - n, q: n + t };
@@ -45,7 +46,7 @@ export function icing(x, z, h, g) {
   const d = Math.hypot(x - P.x, z - P.z), [o, k] = runout(x, z), b = noise2(x / 3.1, z / 3.1, 511), trail = step(5, 3.4, o + (b - 0.5) * 2.4) * step(27, 17, k + (b - 0.5) * 8); if (d > NEAR) return { snow: trail, cake: 0, bare: trail };
   const L = lane(x, z), on = L.u >= 0 ? 1 : 0, road = P.road + (L.n === 1 ? nook(L.q) : 0), high = step(SNOWLINE - 6, SNOWLINE + 8, h + (b - 0.5) * 9), flat = step(1.5, 0.75, g); let snow = 0;
   if (on && L.f < road + 0.03) snow = 1; const up = L.u < 0 ? (L.u > -WALL ? 1 + L.u / WALL : 0) : L.f > road ? (L.f - road) / (1 - road) : 0; if (up > 0) { const drip = 0.1 + 0.42 * step(0.42, 0.78, noise2(L.a * (13 - L.n * 2.4), L.n * 9.1, 513)) + 0.12 * (b - 0.5); snow = Math.max(snow, step(1 - drip - 0.05, 1 - drip + 0.04, up)); }
-  snow = Math.max(snow, high * flat, h > TOP - 1.2 ? 1 : 0, trail); return { snow, cake: step(-WALL - 0.12, -WALL, L.u) * step(0.5, 0.9, g), bare: Math.max(snow, step(-WALL - 0.1, -WALL + 0.02, L.u)) };
+  if (up > 0.08 && up < 0.94) snow = Math.max(snow, step(1.9, 1.1, g)); snow = Math.max(snow, high * flat, h > TOP - 1.2 ? 1 : 0, trail); return { snow, cake: step(-WALL - 0.12, -WALL, L.u) * step(0.5, 0.9, g), bare: Math.max(snow, step(-WALL - 0.1, -WALL + 0.02, L.u)) };
 }
 /** How cold it is up here: 0 in the valley, 1 near the top. */
 export const frost = (p) => (nearPeak(p[0], p[2], 60) ? step(SNOWLINE - 8, SNOWLINE + 14, p[1]) : 0) || step(62, 80, p[1]);

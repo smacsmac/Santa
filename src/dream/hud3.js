@@ -1,4 +1,5 @@
 // What is written on the glass in front of the dream: as little as possible.
+import { STARS } from './track.js';
 import { drawText, text } from '../core/font.js';
 import { tr } from '../core/lang.js';
 import { plate, bigText, wrap } from '../stage/draw.js';
@@ -44,7 +45,7 @@ export class Glass {
   }
   /** What belongs to one of them: everything between L and R. */
   pane(g, p, L, R, half) {
-    const D = this.D, show = 1 - clamp(p.film); if (show > 0.02) { g.globalAlpha = show; const l = half && L > 9 ? R - 93 : L; this.hearts(g, p.hero, l); this.shards(g, l); this.warmth(g, p, l, L, R); if (D.hint > 0 && !D.line) this.moves(g, R); g.globalAlpha = 1; this.marks(g); if (half) this.friend(g, p, L, R); }
+    const D = this.D, show = 1 - clamp(p.film); if (show > 0.02) { g.globalAlpha = show; const l = half && L > 9 ? R - 93 : L; this.hearts(g, p.hero, l); this.shards(g, l); this.warmth(g, p, l, L, R); if (D.hint > 0 && !D.line) this.moves(g, R); g.globalAlpha = 1; this.marks(g); this.ring(g, p); if (p.run?.t > 0) { const s = `${Math.floor(p.run.t / 60)}:${(p.run.t % 60).toFixed(1).padStart(4, '0')}`; this.line(g, s, (L + R) / 2 - 16, 14); if (p.run.s > 0) this.line(g, `${p.run.n}/${STARS.length}`, (L + R) / 2 - 12, 26, 'gold'); } if (half) this.friend(g, p, L, R); }
     if (D.place && D.placeT > 0 && !D.arena) { const a = clamp(Math.min(D.placeT, 4.2 - D.placeT) * 1.6), s = tr(D.place), size = half ? 1 : 2; g.globalAlpha = a * show; const y = half ? 62 : D.line ? (this.top ?? 300) - 38 : 300, x = half ? Math.round((L + R) / 2 - s.length * 4) : L + 26; drawText(g, s, x, y, { align: 'left', size, style: 'white' }); g.fillStyle = '#ffffff'; g.fillRect(x, y + 11 * size, Math.round(s.length * 8 * size * step(4.2, 3.2, D.placeT)), 1); g.globalAlpha = 1; }
   }
   /** Where the other one is, when they are far away or need a hand. */
@@ -58,6 +59,11 @@ export class Glass {
   arrow(g, x, y, d, c) { for (let i = 0; i < 6; i++) { g.fillStyle = '#140c1e'; g.fillRect(x + d * (i - 3), y - 7 + i, 2, 15 - i * 2); } for (let i = 0; i < 5; i++) { g.fillStyle = c; g.fillRect(x + d * (i - 3), y - 5 + i, 1, 11 - i * 2); } }
   hearts(g, h, L) { for (let i = 0; i < h.most / 2; i++) { const x = L + 12 + (i % 10) * 15, y = 12 + Math.floor(i / 10) * 14, v = h.hp - i * 2, beat = h.hp <= 2 && v > 0 && this.t % 0.7 < 0.14 ? 1 : 0; g.drawImage(this.none, x, y); if (v >= 2) g.drawImage(this.full, x, y - beat); else if (v === 1) g.drawImage(this.full, 0, 0, 7, 12, x, y - beat, 7, 12); } }
   shards(g, L) { const D = this.D; if (!D.known) return; for (let i = 0; i < 5; i++) { const on = i < D.got, x = L + 12 + i * 14, y = 30; g.globalAlpha *= 1; g.drawImage(on ? this.star : this.gap, x, y); if (on && Math.floor(this.t * 2.2 - i * 0.7) % 9 === 0) { g.fillStyle = '#ffffff'; g.fillRect(x + 5, y + 2, 1, 5); g.fillRect(x + 3, y + 4, 5, 1); } } }
+  /** The green ring next to somebody who is using their strength. Who has longer breath gets a second one around it. */
+  ring(g, p) {
+    const h = p.hero, all = h.lungs ?? 1, full = h.pep >= all; p.ringT = full ? Math.max(0, (p.ringT ?? 0) - 1 / 60) : 0.7; if (p.ringT <= 0 || p.scene) return; const q = this.D.project([h.p[0], h.p[1] + 1.05, h.p[2]]); if (!q) return; const [x, y] = [Math.round(q[0] + 31), Math.round(q[1] - 12)], a = g.globalAlpha, tired = h.spent || h.gasp > 0, blink = this.t % 0.3 < 0.15; g.globalAlpha = a * clamp(p.ringT * 3);
+    for (const [from, r, w] of all > 1 ? [[0, 8, 4], [1, 12, 2]] : [[0, 8, 4]]) { const size = Math.min(1, all - from), v = clamp((h.pep - from) / size), n = Math.round(r * 7); for (const [grow, c] of [[1, '#140c1e'], [0, tired && !h.spent ? '#8a2030' : '#284030']]) { g.strokeStyle = c; g.lineWidth = w + grow * 2; g.beginPath(); g.arc(x, y, r, 0, 6.2832 * (from ? size : 1)); g.stroke(); } for (let i = 0; i < n * v; i++) { const t = (i / n) * 6.2832 * (from ? size : 1) - 1.5708; g.fillStyle = h.spent ? (blink ? '#ff8070' : '#e02c38') : h.pep < 0.28 ? (blink ? '#fff0a0' : '#ff9a30') : '#58e048'; for (let k = 0; k < w; k++) g.fillRect(Math.round(x + Math.cos(t) * (r - w / 2 + k + 0.5) - 0.5), Math.round(y + Math.sin(t) * (r - w / 2 + k + 0.5) - 0.5), 1, 1); } } g.globalAlpha = a;
+  }
   /** How warm one still is. Nothing bad happens when it is gone: one only walks more slowly. */
   warmth(g, p, l, L, R) {
     const h = p.hero, k = clamp(Math.max((p.cold ?? 0) * 6, h.chill * 4)), a = g.globalAlpha; if (k <= 0.02) return; if (h.chill > 0.05) { g.globalAlpha = a * clamp(h.chill * 1.1) * 0.8; for (const [x, sx] of [[L, 1], [R, -1]]) for (const [y, sy] of [[0, 1], [H, -1]]) { g.save(); g.translate(x, y); g.scale(sx, sy); g.drawImage(this.rime, 0, 0); g.restore(); } }
