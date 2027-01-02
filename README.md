@@ -276,18 +276,32 @@ Nougat raconte que, certaines nuits, une lueur brille derrière les arbres, tout
 
 **Y entrer.** Les elfes du niveau 0 y vivent autour d'un feu qui ne s'éteint jamais. Ils ne sont plus que quatre : Prune a regardé les flammes trop longtemps, et seules ses lunettes sont restées sur sa bûche. On choisit une plante dans sa barre (un champignon, par exemple : il en pousse dans la grotte) et on la lance dans le feu avec le bouton bleu. Le feu devient violet, et le bouton vert s'affiche au-dessus. À deux, le jeu pose la question à chaque joueur, et on ne part que si les deux disent oui.
 
-**Le rêve.** Une vallée en 3D, pour un seul joueur : des montagnes, un lac, des forêts, de l'herbe qui bouge dans le vent, et le soleil qui se couche peu à peu. Braise, une petite flamme, explique tout. Il faut retrouver les cinq morceaux d'une étoile, réveiller un grand chevalier, et six cadeaux cachés donnent des cœurs en plus. On peut se réveiller à tout moment avec le menu de pause : on retourne dans la grotte, là où on était, et ce qu'on a trouvé est gardé. À deux, le même menu permet de passer la main à l'autre.
+**Le rêve.** Une vallée en 3D, seul ou à deux : des montagnes, un lac, des forêts, de l'herbe qui bouge dans le vent, et le soleil qui se couche peu à peu. Braise, une petite flamme, explique tout. Il faut retrouver les cinq morceaux d'une étoile, réveiller un grand chevalier, et six cadeaux cachés donnent des cœurs en plus. On peut se réveiller à tout moment avec le menu de pause : on retourne dans la grotte, là où on était, et ce qu'on a trouvé est gardé.
+
+![Le rêve à deux](preview-dream-duo.jpg)
+
+**À deux, l'écran se partage** : chacun a sa moitié, sa caméra et sa petite flamme. Les grandes scènes de l'histoire reprennent tout l'écran, avec les deux héros dedans. Les morceaux d'étoile et les cadeaux comptent pour les deux.
+
+- Qui n'a plus de cœurs tombe par terre : l'autre accourt, reste une seconde tout près, et le héros se relève. Si personne ne vient, il revient tout seul au bout de dix secondes.
+- Quand l'autre est loin, une petite flèche montre où.
+- Dans le menu de pause, **Écran partagé** redonne tout l'écran à un seul joueur ; le même menu permet alors de passer la main à l'autre.
+
+**Les héros.** On rêve avec le personnage choisi au village. Santa et la princesse ont leur jetpack. Prune, elle, a une **combinaison ailée** : elle saute deux fois, la deuxième avec une pirouette, puis plane. En tenant le bouton pour rouler, elle pique, prend de la vitesse, et remonte sur son élan. Robin n'a pas encore de modèle en 3D : il prend la place d'un héros libre, Santa ou la princesse. Et si les deux joueurs veulent le même héros, le deuxième porte d'autres couleurs.
+
+**Le grand saut.** Tenir le bouton pour sauter, les pieds au sol, lance le héros haut dans les airs. Il suffit de ne pas lâcher pour continuer à voler ou à planer : plus besoin de trouver une colline. Une pression brève reste un petit saut.
 
 | Dans le rêve | Clavier et souris | Manette | Tactile |
 | --- | --- | --- | --- |
 | Marcher, regarder autour | Flèches ou ZQSD / WASD, la souris | Stick gauche, stick droit | Pouce gauche, pouce droit |
-| Sauter ; garder appuyé en l'air : jetpack | Espace | A | Sauter |
+| Sauter ; garder appuyé : grand saut, puis voler ou planer | Espace | A | Sauter |
 | Coup de sabre ; garder appuyé puis lâcher : toupie | X, ou clic gauche | X ou RT | Sabre |
 | Garde : le sabre protège, et on ne quitte plus l'ennemi des yeux | Z ou Q, ou clic droit | LT | Garde |
 | Rouler ; garder appuyé : courir | C | B (ou RB, avant la poussée) | Roule |
 | La poussée, une fois apprise | F ou R | RB | Main bleue |
 | Demander le chemin à Braise | V ou E | Y | ? |
 | Pause, se réveiller | Échap | Start | En haut à droite |
+
+À deux sur le même clavier, le deuxième joueur a le pavé numérique : 8 4 5 6 pour marcher, 0 pour sauter, Entrée pour le sabre, le point pour rouler, 7 pour la garde, 1 pour la poussée, - pour Braise, * pour la pause, / pour remettre la caméra derrière le héros. La caméra tourne avec Suppr et Page suivante.
 
 **Prune.** À l'ouest de la vallée s'étend un petit désert rouge. Au fond, derrière un coin de rocher, quelqu'un chantonne dans une grotte : c'est Prune. Pour ses amis, elle est partie depuis quelques nuits ; pour elle, cent hivers ont passé. Elle porte un bandeau sur l'oeil, des tatouages et un sabre laser, et elle apprend à Santa **la poussée**, une vague de lumière bleue qui fait rouler les rochers et bouscule les ennemis. Trois rochers sur trois dalles ouvrent la sortie... qui ne mène pas à la grotte des elfes, mais dans la vieille mine de la forêt. Là, on pousse un wagonnet contre les planches, et la mine est ouverte. Prune suit alors les joueurs jusqu'à ses amis, au sud de la ferme.
 
@@ -341,7 +355,7 @@ Aucune installation ni compilation : du JavaScript simple. Tous les dessins et t
 - `src/voyage/` : le bateau (`roles.js` = qui conduit et qui défend, `course.js` = plan du parcours, `items.js` = obstacles et bonbons, `boat.js` = bateau et équipage, `gunner.js` = lance-neige, `pirates.js` = manchots pirates et Capitaine, `sea.js` = mer, ciel et coucher de soleil, `view.js` = perspective, `tale.js` = petites scènes)
 - `src/deck/` : le bateau vu de côté (`course.js` = plan du parcours, `items.js` = obstacles et trésors, `boat.js` = saut et plongée, `guard.js` = renvoi des boules, `foes.js` = pirates, prison et Capitaine, `night.js` = ciel et mer, `tale.js` = petites scènes)
 - `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `folk.js` = les six habitants et ce qui est à chacun, `farmer.js` = mouvements et outils, `way.js` = les huit directions, `cave.js`, `elves.js` et `mine.js` = des endroits secrets, `toolbox.js` = outils perdus et coffre qui saute, `bin.js` = poubelle, `fishing.js` = pêche, poissons et canards, `reindeer.js` = rennes, `dairy.js` = traite et machine à fromage, `castle.js` = habitants du château et de la ville, `drinks.js` = effets des boissons, `citizens.js` = passants, `city.js` = lumières de la ville, `map.js` = carte du monde, `theme.js` = couleurs, `cosy.js` = grand igloo, `trail.js` = traînées, `birds.js` = rouges-gorges, `build.js` = constructions de Nougat, `items.js` = objets, plats et cannes, `panel.js` = sac, coffres, album des poissons et noms des rennes, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
-- `src/dream/` : ce qu'il y a au bout du secret, un petit moteur 3D fait maison (WebGL2, sans bibliothèque) : `dream.js` = l'histoire et la boucle, `render.js`, `gl.js` et `glsl.js` = l'image, `land.js`, `place.js` et `props.js` = le paysage, `sculpt.js`, `sdf.js`, `spec.js` et `rig.js` = les personnages, `moves.js` = leurs gestes, `hero3.js` et `foes3.js` = Santa et les ennemis, `cave.js` = ce qui se cache dans le désert, `cam.js` = la caméra, `fx3.js` = étincelles et flammes, `hands.js` = commandes, `hud3.js` = affichage, `sound3.js`, `voices.js` et `tunes.js` = le son. Tout est construit par `forge.js`, en arrière-plan, et chargé seulement quand on trouve la grotte
+- `src/dream/` : ce qu'il y a au bout du secret, un petit moteur 3D fait maison (WebGL2, sans bibliothèque) : `dream.js` = l'histoire et la boucle, `render.js`, `gl.js` et `glsl.js` = l'image, `land.js`, `place.js` et `props.js` = le paysage, `sculpt.js`, `sdf.js`, `spec.js` et `rig.js` = les personnages, `moves.js` = leurs gestes, `hero3.js` et `foes3.js` = les héros et les ennemis, `wings.js` = les ailes de Prune, `dreamer.js` = ce qui appartient à chacun des deux joueurs, `cave.js` = ce qui se cache dans le désert, `cam.js` = la caméra, `fx3.js` = étincelles et flammes, `hands.js` = commandes, `hud3.js` = affichage, `sound3.js`, `voices.js` et `tunes.js` = le son. Tout est construit par `forge.js`, en arrière-plan, et chargé seulement quand on trouve la grotte
 - `src/art/` : village, Santa, princesse, portraits, logo, villageois, prison, usine, île, temple, forêt. Les décors du niveau sont peints en arrière-plan (`worker.js`) pendant les menus
 - `src/audio/` : instruments, musique, moteur sonore
 - `src/core/` : outils de dessin pixel art, police, commandes, particules, sauvegarde, et le journal (`log.js`, montré par `log.html`)

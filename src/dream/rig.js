@@ -47,7 +47,7 @@ export function plus(a, b, t = 1) { const o = { ...a }; for (const k in b) o[k] 
 
 /** Turns a pose into a matrix for every bone. who: { p, yaw, size }; `ride`: one more turn around the middle of the body, for somersaults. */
 export class Bones {
-  constructor(spec) { this.spec = spec; this.m = spec.rest.map((r) => new Float32Array(r)); this.skin = new Float32Array(BONES * 12); this.hat = spec.hat.map(() => ({ q: [0, 0], v: [0, 0] })); this.sway = { x: [0, 0], v: [0, 0], was: null, vel: [0, 0, 0] }; this.solve(EASE, { p: [0, -999, 0], yaw: 0 }); } // from the start it is somewhere, even if nobody can see it
+  constructor(spec) { this.spec = spec; this.m = spec.rest.map((r) => new Float32Array(r)); this.skin = new Float32Array(BONES * 12); this.drop = 0; this.hat = spec.hat.map(() => ({ q: [0, 0], v: [0, 0] })); this.sway = { x: [0, 0], v: [0, 0], was: null, vel: [0, 0, 0] }; this.solve(EASE, { p: [0, -999, 0], yaw: 0 }); } // from the start it is somewhere, even if nobody can see it
   solve(pose, { p, yaw, size = 1, lean = null }) {
     const { spec: s, m } = this, R = (a) => qeuler(a[0], a[1], a[2]), sq = pose.squash[0], wide = 1 / Math.sqrt(Math.max(0.2, sq));
     // The whole figure: turned about its waist, then put in its place
@@ -60,7 +60,7 @@ export class Bones {
     const [open, mood, mouth] = pose.face, w = this.sway.x;
     for (const [c, k] of [['L', 1], ['R', -1]]) { joint(`eye${c}`, 'head', side(s.eye, k), s.head, [0, 0, 0], [1, clamp(open, 0.08, 1.15), 1]); joint(`brow${c}`, 'head', add(side(s.brow, k), [0, mood < 0 ? mood * 0.016 * s.k : mood * 0.03 * s.k, 0]), s.head, [0, 0, mood * 20 * k * (mood < 0 ? 1 : -0.5)]); }
     if (s.jaw) joint('mouth', 'head', add(s.mouth, [0, -0.085 * mouth, 0]), s.head, [6 * mouth, 0, 0]); else joint('mouth', 'head', s.mouth, s.head, [0, 0, 0], [0.5 + mouth * 0.5, Math.max(0.12, mouth), 1]);
-    joint('beard', 'head', s.beard, s.head, [clamp(w[1] * 0.8, -26, 12), 0, clamp(w[0] * 0.7, -24, 24)]);
+    joint('beard', 'head', s.beard, s.head, s.braid ? [clamp(-w[1] * 1.1 - this.drop * 0.8, -8, 62), 0, clamp(-w[0] * 0.7, -24, 24)] : [clamp(w[1] * 0.8, -26, 12), 0, clamp(w[0] * 0.7, -24, 24)]);
     let up = 'head', from = s.head; this.hat.forEach((h, i) => { joint(`hat${i + 1}`, up, s.hat[i], from, [h.q[1], 0, h.q[0]]); up = `hat${i + 1}`; from = s.hat[i]; });
     // Arms, in the space of the whole figure, with the chest carrying them
     const k = s.k, chest = m[B.chest], hips = m[B.hips];
@@ -82,6 +82,8 @@ export class Bones {
     // Seen from the head: pushed back by the wind of moving, and pulled down by weight when the head leans
     const loc = (v) => [dot(v, h.x), dot(v, h.y), dot(v, h.z)], [vx, vy, vz] = loc(s.vel), [ax, , az] = loc(acc.map((v) => clamp(v, -60, 60))), [gx, , gz] = loc([0, -1, 0]), pull = [clamp(vx * 5 + ax * 0.25 - gx * 34, -52, 52), clamp(-vz * 5 - az * 0.25 + gz * 34, -52, 52)];
     for (let i = 0; i < 2; i++) { s.v[i] += ((pull[i] - s.x[i]) * 130 - s.v[i] * 13) * dt; s.x[i] += s.v[i] * dt; }
+    this.drop += (clamp(vy * 5, -50, 8) - this.drop) * clamp(dt * 6); // what hangs flies up behind whoever falls
+    if (this.spec.hangs) { this.hat.forEach((q, j) => { for (let i = 0; i < 2; i++) { const to = -pull[i] * [0.5, 0.42, 0.36][j] - (i ? this.drop * [0.5, 0.45, 0.4][j] : 0); q.v[i] += ((to - q.q[i]) * [110, 84, 60][j] - q.v[i] * [11, 8, 6.5][j]) * dt; q.q[i] = clamp(q.q[i] + q.v[i] * dt, i ? -6 : -34, i ? 64 : 34); } }); return; }
     this.hat.forEach((q, j) => { for (let i = 0; i < 2; i++) { const to = pull[i] * [0.34, 0.6, 0.7][j] + (i === 0 ? clamp(vy * 7, -50, 34) * [0.3, 0.5, 0.6][j] : 0); q.v[i] += ((to - q.q[i]) * [120, 84, 60][j] - q.v[i] * [11, 8, 6.5][j]) * dt; q.q[i] = clamp(q.q[i] + q.v[i] * dt, -80, 80); } });
   }
 }

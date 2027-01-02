@@ -70,7 +70,7 @@ export function* marvel(S, p) {
   yield* say(S, p, 'rosie', 'OOOOH! LOOK! THE FIRE IS DREAMING!');
   yield* say(S, p, 'ginger', 'LOOK INTO THE FLAMES, CLOSE YOUR EYES... AND YOU ARE THERE.');
   yield* say(S, p, 'berry', 'A WHOLE WORLD! MOUNTAINS, A LAKE, GRASS UP TO MY NOSE!');
-  yield* say(S, p, 'basil', 'AND IN THE DREAM, EVERYBODY IS SANTA. EVEN ME!'); S.save();
+  yield* say(S, p, 'basil', 'AND IN THE DREAM, EVERYBODY CAN FLY. EVEN ME!'); S.save();
 }
 /** Anybody round the fire. */
 export const elf = (S, p, t) => (FIVE[t.who] || t.who === 'elder' ? chat(S, p, t) : null);
@@ -158,5 +158,5 @@ export function drawVote(g, S) {
       const s = tr('NOT NOW'), w = s.length * 8; button(g, S, p, 'red', mid - w / 2 - 12, y + 136, false); drawText(g, s, mid + 14, y + 132, { style: C.text });
     } g.restore();
   }
-  g.globalAlpha = open; [a.first ? 'PLAYER 2 GOES FIRST, AND THE OTHER ONE WATCHES.' : 'PLAYER 1 GOES FIRST, AND THE OTHER ONE WATCHES.', 'YOU CAN SWAP PLACES IN THE MENU.'].forEach((l, n) => drawText(g, tr(l), 320, 262 + n * 14, { style: 'white' })); bigText(g, tr('THE FIRE IS CALLING!'), 320, 58, 'fire', 1); g.globalAlpha = 1;
+  g.globalAlpha = open; ['ONE DREAM FOR TWO, SIDE BY SIDE ON ONE SCREEN!', 'YOU CAN CHANGE THAT IN THE MENU OF THE DREAM.'].forEach((l, n) => drawText(g, tr(l), 320, 262 + n * 14, { style: 'white' })); bigText(g, tr('THE FIRE IS CALLING!'), 320, 58, 'fire', 1); g.globalAlpha = 1;
 }

@@ -76,9 +76,9 @@ void skin(out vec3 w, out vec3 n) { vec4 a = vec4(0), b = vec4(0), c = vec4(0); 
 export const person = { attribs: ['aPos', 'aNrm', 'aCol', 'aMat', 'aBone', 'aLoad'], vs: VERT(`${SKIN}
 out vec3 vW, vN; out vec4 vC; out vec3 vM;
 void main() { skin(vW, vN); vC = vec4(lin(aCol.rgb), aCol.a); vM = aMat.xyz; gl_Position = uVP * vec4(vW, 1.0); }`), fs: FRAG(`
-in vec3 vW, vN; in vec4 vC; in vec3 vM; uniform vec4 uTint; uniform vec2 uFlash;
+in vec3 vW, vN; in vec4 vC; in vec3 vM; uniform vec4 uTint; uniform vec2 uFlash; uniform float uThin;
 void main() {
-  float by = length(uEye.xyz - vW); if (by < 0.75 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > (by - 0.35) * 2.5) discard; // too close to see past
+  float by = length(uEye.xyz - vW), grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (grain > (by - 0.35) * 2.5 || grain < uThin) discard; // too close to see past, or a friend in the way
   vec3 n = normalize(vN), v = normalize(uEye.xyz - vW); if (!gl_FrontFacing) n = -n;
   vec3 c = figure(mix(vC.rgb, uTint.rgb, uTint.a), n, v, vW, vC.a, vM, shade(vW + n * 0.03, 1.2));
   c = mix(c, c * 1.75 + vec3(0.22, 0.17, 0.1), uFlash.x); c += uTint.rgb * uFlash.y * pow(1.0 - sat(dot(n, v)), 2.0) * 2.0;
@@ -286,16 +286,16 @@ void main() { float d = length(vec2(vQ.x, max(0.0, abs(vQ.y - vL * 0.5) - vL * 0
 /** What the blade leaves behind when it is swung. */
 export const ribbon = { attribs: ['aPos', 'aHow'], vs: VERT(`layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aHow; out vec3 vH; void main() { vH = aHow; gl_Position = uVP * vec4(aPos, 1.0); }`), fs: `#version 300 es
 precision highp float; in vec3 vH; uniform vec3 uTint; layout(location = 0) out vec4 oCol; void main() { float a = vH.y * vH.y, e = smoothstep(0.0, 0.25, vH.x), k = a * e * (0.3 + 0.7 * vH.x * vH.x), w = smoothstep(0.7, 1.0, vH.x) * a; oCol = vec4(mix(uTint, vec3(1), 0.25 + w * 0.7) * (k * 0.8 + w * 0.75), k * 0.6); }` };
-export const motes = { attribs: ['aAt', 'aCol', 'aHow'], vs: VERT(`layout(location = 0) in vec4 aAt; layout(location = 1) in vec4 aCol; layout(location = 2) in vec4 aHow; out vec2 vQ; out vec4 vC; flat out int vK; out float vR;
-void main() { vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0; vK = int(floor(aHow.w)); vR = fract(aHow.w); float l = length(aHow.xyz); vec3 w = aAt.xyz; vQ = c; vC = aCol;
-  if (vK == 5) { w += vec3(c.x, 0.0, c.y) * aAt.w; } else if (l > 1e-4) { vec3 ax = aHow.xyz / l, s = normalize(cross(ax, uEye.xyz - w)); w += ax * c.y * (l * 0.5 + aAt.w) + s * c.x * aAt.w; } else { float a = vR * 6.2832; vec2 r = vec2(c.x * cos(a) - c.y * sin(a), c.x * sin(a) + c.y * cos(a)); w += (uSide.xyz * r.x + uUp.xyz * r.y) * aAt.w; }
-  gl_Position = uVP * vec4(w, 1.0); }`), fs: FRAG(`in vec2 vQ; in vec4 vC; flat in int vK; in float vR; uniform float uMatte;
-void main() { float d = length(vQ), a = 0.0, hot = 0.0;
-  if (vK == 0) a = exp(-d * d * 3.2) * (1.0 - smoothstep(0.6, 1.0, d)); else if (vK == 1) { a = (1.0 - smoothstep(0.0, 1.0, abs(vQ.x))) * (1.0 - smoothstep(0.2, 1.0, abs(vQ.y))); hot = (1.0 - smoothstep(0.0, 0.45, abs(vQ.x))); a *= a; }
-  else if (vK == 2) { vec2 q = abs(vQ); a = sat(0.055 / (q.x * q.y * 9.0 + 0.045) - 0.12) * (1.0 - smoothstep(0.35, 1.0, d)); hot = (1.0 - smoothstep(0.0, 0.3, d)); }
-  else if (vK == 3) { float n = textureLod(uNoise, vQ * 0.16 + vR, 0.0).r * 0.6 + textureLod(uNoise, vQ * 0.33 - vR, 0.0).g * 0.4; a = (1.0 - smoothstep(0.25, 1.0, d + (n - 0.5) * 1.1)); }
-  else if (vK == 4) { vec2 q = vQ * vec2(1.7, 1.0); a = (1.0 - smoothstep(0.86, 1.0, length(vec2(q.x * (1.0 + 0.5 * vQ.y), q.y)))); }
-  else if (vK == 5) { a = (1.0 - smoothstep(0.0, 0.18, abs(d - 0.8))) * (1.0 - smoothstep(0.94, 1.0, d)); a *= a; }
+export const motes = { attribs: ['aAt', 'aCol', 'aHow'], vs: VERT(`layout(location = 0) in vec4 aAt; layout(location = 1) in vec4 aCol; layout(location = 2) in vec4 aHow; out vec2 vQ; out vec4 vC; out float vK, vR;
+void main() { vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0; vK = floor(aHow.w); vR = fract(aHow.w); float l = length(aHow.xyz); vec3 w = aAt.xyz; vQ = c; vC = aCol;
+  if (vK == 5.0) { w += vec3(c.x, 0.0, c.y) * aAt.w; } else if (l > 1e-4) { vec3 ax = aHow.xyz / l, s = normalize(cross(ax, uEye.xyz - w)); w += ax * c.y * (l * 0.5 + aAt.w) + s * c.x * aAt.w; } else { float a = vR * 6.2832; vec2 r = vec2(c.x * cos(a) - c.y * sin(a), c.x * sin(a) + c.y * cos(a)); w += (uSide.xyz * r.x + uUp.xyz * r.y) * aAt.w; }
+  gl_Position = uVP * vec4(w, 1.0); }`), fs: FRAG(`in vec2 vQ; in vec4 vC; in float vK, vR; uniform float uMatte;
+void main() { float d = length(vQ), a = 0.0, hot = 0.0; int k = int(vK + 0.5); // a number with a point: some machines lose whole ones on the way here
+  if (k == 0) a = exp(-d * d * 3.2) * (1.0 - smoothstep(0.6, 1.0, d)); else if (k == 1) { a = (1.0 - smoothstep(0.0, 1.0, abs(vQ.x))) * (1.0 - smoothstep(0.2, 1.0, abs(vQ.y))); hot = (1.0 - smoothstep(0.0, 0.45, abs(vQ.x))); a *= a; }
+  else if (k == 2) { vec2 q = abs(vQ); a = sat(0.055 / (q.x * q.y * 9.0 + 0.045) - 0.12) * (1.0 - smoothstep(0.35, 1.0, d)); hot = (1.0 - smoothstep(0.0, 0.3, d)); }
+  else if (k == 3) { float n = textureLod(uNoise, vQ * 0.16 + vR, 0.0).r * 0.6 + textureLod(uNoise, vQ * 0.33 - vR, 0.0).g * 0.4; a = (1.0 - smoothstep(0.25, 1.0, d + (n - 0.5) * 1.1)); }
+  else if (k == 4) { vec2 q = vQ * vec2(1.7, 1.0); a = (1.0 - smoothstep(0.86, 1.0, length(vec2(q.x * (1.0 + 0.5 * vQ.y), q.y)))); }
+  else if (k == 5) { a = (1.0 - smoothstep(0.0, 0.18, abs(d - 0.8))) * (1.0 - smoothstep(0.94, 1.0, d)); a *= a; }
   else { float y = vQ.y * 0.5 + 0.5, n = textureLod(uNoise, vec2(vR * 3.0 + vQ.x * 0.1, y * 0.2 - uEye.w * 0.42 + vR), 0.0).r - 0.5, m = textureLod(uNoise, vec2(vQ.x * 0.24 - vR, y * 0.42 - uEye.w * 0.8), 0.0).g - 0.5, x = vQ.x + n * 1.5 * y; y *= 1.12 + m * 0.5; float w = 0.7 * sqrt(sat(y * 4.5)) * pow(sat(1.0 - y), 0.8) * (1.0 + m * 1.3 * y), q = w - abs(x); a = smoothstep(0.0, 0.13, q); hot = smoothstep(0.12, 0.6, q) * (1.0 - y) * 0.8; }
   a *= vC.a; if (a < 0.004) discard; vec3 c = mix(vC.rgb, vec3(1), hot * 0.75); oCol = uMatte > 0.5 ? vec4(c * a, a) : vec4(c * a * 1.25, a * 0.42); }`) };
 /** Seeds on the wind by day, fireflies by night: there is no end to them, and nobody has to count them. */

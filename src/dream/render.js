@@ -4,7 +4,17 @@ import { GL } from './gl.js';
 import * as G from './glsl.js';
 import { Ground, HALF, PLACE } from './land.js';
 import { PATCH } from './hollow.js';
+import { PATTERN, CLOTH } from './wings.js';
 import { clamp, lerp, step, sub, add, mul, dot, cross, norm, len, mmul, perspective, lookAt, frustum, inside, ortho } from './math.js';
+
+// --- Other clothes ---------------------------------------------------------------------------------------------------------
+/** From one pair of colours to another: whatever lies between the first two ends up between the second two. */
+const DYES = { santa2: [[0xe03842, 0xb02036, 0x2f9c4c, 0x1f7038], [0x8fe3c4, 0xc8f6e4, 0xe06468, 0xf8a498], [0x5cb89c, 0x5cb89c, 0xb84860, 0xb84860]], princess2: [[0xc078e0, 0x8e4abc, 0x58b8ec, 0x2c7cc0], [0xf078b4, 0xb84c8c, 0xf0bc3c, 0xb87c1c], [0x8a4a9c, 0x8a4a9c, 0x2c6ca4, 0x2c6ca4]], plum2: [[0x8a58d0, 0x6a3ab0, 0xe8ac28, 0xb06c14], [0x728c40, 0x4c6430, 0x1c9088, 0x10585c]] };
+function dye(mesh, list) {
+  const m = mesh.verts, B = new Uint8Array((m.buffer ?? m).slice(m.byteOffset ?? 0, (m.byteOffset ?? 0) + m.byteLength)), c = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255], L = list.map((l) => l.map(c)), seen = new Map();
+  for (let i = 16; i < B.length; i += 32) { const k = (B[i] << 16) | (B[i + 1] << 8) | B[i + 2]; let to = seen.get(k); if (to === undefined) { to = null; const p = [B[i], B[i + 1], B[i + 2]]; for (const [a, b, x, y] of L) { const d = sub(b, a), n = dot(d, d), t = n ? dot(sub(p, a), d) / n : 0, u = Math.max(-0.35, Math.min(1.35, t)); if (len(sub(p, add(a, mul(d, u)))) < 12) { to = add(x, mul(sub(y, x), u)).map((v) => Math.max(0, Math.min(255, Math.round(v)))); break; } } seen.set(k, to); } if (to) { B[i] = to[0]; B[i + 1] = to[1]; B[i + 2] = to[2]; } }
+  return { ...mesh, verts: B };
+}
 
 // --- The hours ------------------------------------------------------------------------------------------------------------
 // Where the sun stands (from north towards east, and how high), its colour, the light of the sky and of the ground, haze, glow, and the sky overhead.
@@ -82,32 +92,39 @@ export class View {
     const fb = gl.buffer(this.fl.all.length * 4, g.ARRAY_BUFFER, g.DYNAMIC_DRAW); this.fl.buf = fb; this.fl.mesh = gl.mesh(O.flower, [{ buf: fb, stride: 32, each: 1, list: [[6, 4, g.FLOAT, false, 0], [7, 4, g.FLOAT, false, 16]] }]);
     this.wonder = gl.mesh(O.wonder.mesh); this.lamps = { n: O.wonder.lights.length / 4, vao: gl.vao([{ buf: gl.buffer(O.wonder.lights), stride: 16, each: 1, list: [[0, 4, g.FLOAT, false, 0]] }]) };
     for (const k in O.people) this.people[k] = gl.mesh(O.people[k]);
+    { const buf = gl.buffer(CLOTH, g.ARRAY_BUFFER, g.DYNAMIC_DRAW), idx = gl.buffer(PATTERN, g.ELEMENT_ARRAY_BUFFER); this.loom = { buf, n: PATTERN.length, type: g.UNSIGNED_SHORT, vao: gl.vao([{ buf, stride: 32, list: [[0, 3, g.FLOAT, false, 0], [1, 3, g.BYTE, true, 12], [2, 4, g.UNSIGNED_BYTE, true, 16], [3, 4, g.UNSIGNED_BYTE, true, 20], [4, 4, g.UNSIGNED_BYTE, false, 24, true], [5, 4, g.UNSIGNED_BYTE, true, 28]] }], idx) }; }
     const spark = (n) => { const buf = gl.buffer(n * 48, g.ARRAY_BUFFER, g.DYNAMIC_DRAW); return { buf, max: n, vao: gl.vao([{ buf, stride: 48, each: 1, list: [[0, 4, g.FLOAT, false, 0], [1, 4, g.FLOAT, false, 16], [2, 4, g.FLOAT, false, 32]] }]) }; }; this.sparks = [spark(1400), spark(900)];
     const rb = gl.buffer(24 * 260, g.ARRAY_BUFFER, g.DYNAMIC_DRAW); this.tail = { buf: rb, vao: gl.vao([{ buf: rb, stride: 24, list: [[0, 3, g.FLOAT, false, 0], [1, 3, g.FLOAT, false, 12]] }]) };
     this.outfit();
   }
+  /** The same person in other clothes, for when two want to be the same. */
+  twin(name, mesh) { this.people[name] = this.gl.mesh(dye(mesh, DYES[name] ?? [])); }
   /** Everything whose size depends on how good the picture should be. */
   outfit() {
-    const { gl, q } = this, { g } = gl; this.dress(); for (const k of ['farA', 'farB', 'wideA', 'wideB', 'nearT', 'dome0', 'dome1', 'dome2']) this[k]?.free();
-    const sh = (n) => gl.target({ w: n, h: n, color: false, depth: true, shadow: true }); this.farA = sh(q.far); this.farB = sh(q.far); this.wideA = sh(q.wide); this.wideB = sh(q.wide); this.nearT = sh(q.near); for (const k of [0, 1, 2]) { this[`dome${k}`] = gl.target({ w: q.dome, h: q.dome }); gl.into(this[`dome${k}`]); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); }
-    this.bake = { far: null, wide: null }; this.cloud = { a: 0, b: 1, c: 2, tile: 0, mix: 1 }; this.size = null;
+    const { gl, q } = this, { g } = gl; this.dress(); for (const k of ['farA', 'farB', 'mateA', 'mateB', 'wideA', 'wideB', 'nearT', 'dome0', 'dome1', 'dome2']) { this[k]?.free(); this[k] = null; }
+    const sh = (this.shade = (n) => gl.target({ w: n, h: n, color: false, depth: true, shadow: true })); this.farA = sh(q.far); this.farB = sh(q.far); this.wideA = sh(q.wide); this.wideB = sh(q.wide); this.nearT = sh(q.near); for (const k of [0, 1, 2]) { this[`dome${k}`] = gl.target({ w: q.dome, h: q.dome }); gl.into(this[`dome${k}`]); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); }
+    this.bake = { far: null, wide: null, mate: null }; this.cloud = { a: 0, b: 1, c: 2, tile: 0, mix: 1 }; this.size = null;
   }
   /** The picture itself, as large as the window and the speed of the machine allow. */
-  resize(w, h) {
-    const { gl, q } = this, W = Math.max(64, Math.round(w * q.scale)), H = Math.max(36, Math.round(h * q.scale)); if (this.size && this.size[0] === W && this.size[1] === H && this.size[2] === w && this.size[3] === h) return;
-    this.size = [W, H, w, h]; if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } for (const t of [this.main, this.scene, ...(this.mist ?? []), this.shaft]) t?.free();
-    const most = gl.g.getParameter(gl.g.MAX_SAMPLES); this.main = q.samples > 1 ? gl.target({ w: W, h: H, samples: Math.min(q.samples, most), depth: true }) : null; this.scene = gl.target({ w: W, h: H, depth: !this.main }); this.mist = []; let a = Math.max(8, W >> 2), b = Math.max(8, H >> 2); for (let i = 0; i < q.bloom; i++) { this.mist.push(gl.target({ w: a, h: b })); a = Math.max(4, a >> 1); b = Math.max(4, b >> 1); } this.shaft = gl.target({ w: Math.max(8, W >> 2), h: Math.max(8, H >> 2) });
+  resize(w, h, split = false) {
+    const { gl, q } = this, W = Math.max(64, Math.round(w * q.scale)), H = Math.max(36, Math.round(h * q.scale)); if (this.size && this.size[0] === W && this.size[1] === H && this.size[2] === w && this.size[3] === h && this.split === split) return;
+    this.split = split; if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } for (const r of this.rooms ?? []) for (const t of [r.main, r.scene, ...r.mist, r.shaft]) t?.free();
+    const most = gl.g.getParameter(gl.g.MAX_SAMPLES); const room = (W) => { const main = q.samples > 1 ? gl.target({ w: W, h: H, samples: Math.min(q.samples, most), depth: true }) : null, scene = gl.target({ w: W, h: H, depth: !main }), mist = []; let a = Math.max(8, W >> 2), b = Math.max(8, H >> 2); for (let i = 0; i < q.bloom; i++) { mist.push(gl.target({ w: a, h: b })); a = Math.max(4, a >> 1); b = Math.max(4, b >> 1); } return { main, scene, mist, shaft: gl.target({ w: Math.max(8, W >> 2), h: Math.max(8, H >> 2) }), dots: [W, H] }; };
+    this.size = [W, H, w, h]; this.rooms = [room(W)]; if (split) this.rooms.push(room(Math.max(32, W >> 1)));
   }
+  /** From here to there, in dots of the screen: the whole of it, or one half. */
+  share({ x, w }) { const W = this.canvas.width, a = Math.round(x * W); return [a, 0, Math.round((x + w) * W) - a, this.canvas.height]; }
+  aspect(w) { const [, , a, b] = this.share({ x: 0, w }); return a / b; }
 
   // --- Shadows ------------------------------------------------------------------------------------------------------------
   /** Shadows of all that stands still. They are made in the background, a few pieces at a time, and change places when done. */
-  shadows(sun, at, now) {
+  shadows(sun, at, now, mate) {
     for (const [k, half, deep, fine] of [['far', 66, 190, 1], ['wide', 262, 420, 2]]) {
-      const b = (this.bake[k] ??= { at: null, sun: null, job: null }), moved = !b.at || (k === 'far' && Math.hypot(b.at[0] - at[0], b.at[2] - at[2]) > 14) || dot(b.sun, sun) < (k === 'far' ? 0.99999 : 0.99995);
+      if (mate && k === 'wide') continue; const key = mate ? 'mate' : k; for (const s of ['A', 'B']) this[key + s] ??= this.shade(this.q.far); const b = (this.bake[key] ??= { at: null, sun: null, job: null }), moved = !b.at || (k === 'far' && Math.hypot(b.at[0] - at[0], b.at[2] - at[2]) > 14) || dot(b.sun, sun) < (k === 'far' ? 0.99999 : 0.99995);
       if (!b.job && moved) b.job = { i: 0, at: k === 'far' ? [...at] : [0, 10, 0], sun: [...sun], n: 0 }; if (!b.job) continue;
-      const { gl } = this, { g } = gl, j = b.job, T = this[`${k}B`]; j.C ??= cast(j.sun, j.at, half, deep, T.w); const steps = [() => this.castLand(j.C, j.at, half, fine), () => this.castRocks(j.C, j.at, half, k), ...this.trees.map((t) => () => this.castTrees(j.C, j.at, half, t, k))];
+      const { gl } = this, { g } = gl, j = b.job, T = this[`${key}B`]; j.C ??= cast(j.sun, j.at, half, deep, T.w); const steps = [() => this.castLand(j.C, j.at, half, fine), () => this.castRocks(j.C, j.at, half, k), ...this.trees.map((t) => () => this.castTrees(j.C, j.at, half, t, k))];
       do { gl.into(T); g.enable(g.DEPTH_TEST); g.depthMask(true); if (j.i === 0) g.clear(g.DEPTH_BUFFER_BIT); g.enable(g.POLYGON_OFFSET_FILL); g.polygonOffset(1.6, 3); steps[j.i++](); g.disable(g.POLYGON_OFFSET_FILL); } while (now && j.i < steps.length);
-      if (j.i >= steps.length) { [this[`${k}A`], this[`${k}B`]] = [this[`${k}B`], this[`${k}A`]]; b.at = j.at; b.sun = j.sun; b.m = j.C.pic; b.job = null; } else if (!now) break;
+      if (j.i >= steps.length) { [this[`${key}A`], this[`${key}B`]] = [this[`${key}B`], this[`${key}A`]]; b.at = j.at; b.sun = j.sun; b.m = j.C.pic; b.job = null; } else if (!now) break;
     }
   }
   castLand(C, at, half, fine) { const { gl, T } = this; gl.use(this.P.groundShadow, { uHeight: T.height, uCast: C.clip, uField: FIELD }); gl.g.disable(gl.g.CULL_FACE); for (const c of this.chunks) if (Math.hypot(c.cx - at[0], c.cz - at[2]) < half * 1.42 + 190 * (half < 100 ? 1 : 0) + 23) { const [f, n] = this.lods[c.cave ? 0 : fine]; gl.set({ uChunk: [c.x, c.z, 9] }); gl.draw(this.square, 0, f, n); } for (const o of this.skins) { gl.use(this.P.groundShadow, { uHeight: o.height, uCast: C.clip, uField: o.field, uChunk: [PATCH.x, PATCH.z, 0] }); gl.draw(o.mesh, 0, 0, o.n); } }
@@ -128,18 +145,18 @@ export class View {
 
   // --- One picture -----------------------------------------------------------------------------------------------------------
   /** s: { eye, to, fov, roll, hour, focus, wind, lamps, push, people, blades, trails, sparks: [glow, matte], beams, bloom, veil, bars, dream, burn, lit } */
-  draw(s, dt, { now = false } = {}) {
-    this.change(); const { gl, q, T, P } = this, { g } = gl; if (gl.lost) return; this.time = s.time; this.frameNo++; const clock = performance.now(), slow = clock - (this.drawn ?? clock) > 150; this.drawn = clock; if (gl.strict || slow || this.frameNo % 90 === 0) { gl.current = null; if (g.getError() && !gl.strict) gl.strict = 2; } gl.calls = 0; gl.tris = 0; const [W, H] = this.size, D = daylight(s.hour), F = this.data;
-    const aspect = W / H, tan = Math.tan(s.fov / 2), up = s.roll ? [Math.sin(s.roll), Math.cos(s.roll), 0] : [0, 1, 0], view = lookAt(s.eye, s.to, up), vp = mmul(perspective(s.fov, aspect, 0.12, 5200), view), planes = frustum(vp), right = [view[0], view[4], view[8]], top = [view[1], view[5], view[9]], eye = s.eye;
-    this.shadows(D.sun, s.focus, now || !this.bake.wide?.m || !this.bake.far?.m); const N = cast(D.sun, add(s.focus, [0, 0.6, 0]), 9.5, 24, q.near);
-    F.set(vp, 0); F.set(this.bake.far.m, 16); F.set(N.pic, 32); F.set([...eye, s.time], 48); F.set([...D.sun, 1], 52); F.set([...D.light, 0.62 * (1 - D.night * 0.5)], 56); F.set([...D.sky, D.bright * (s.bright ?? 1)], 60); F.set([...D.earth, 0], 64); F.set([...D.haze, D.thick * (s.thick ?? 1)], 68); F.set([...D.glow, 0.011], 72); F.set([...s.wind, 0], 76);
+  draw(s, dt, { now = false, pane = { i: 0, x: 0, w: 1 } } = {}) {
+    this.change(); const { gl, q, T, P } = this, { g } = gl; if (gl.lost) return; this.time = s.time; this.frameNo++; const clock = performance.now(), slow = clock - (this.drawn ?? clock) > 150; this.drawn = clock; if (gl.strict || slow || this.frameNo % 90 === 0) { gl.current = null; if (g.getError() && !gl.strict) gl.strict = 2; } if (!pane.i) gl.calls = gl.tris = 0; Object.assign(this, this.rooms[pane.w < 1 && this.rooms[1] ? 1 : 0]); this.at = this.share(pane); const [W, H] = this.dots, far = pane.i ? 'mate' : 'far', D = daylight(s.hour), F = this.data;
+    const aspect = this.at[2] / this.at[3], tan = Math.tan(s.fov / 2), up = s.roll ? [Math.sin(s.roll), Math.cos(s.roll), 0] : [0, 1, 0], view = lookAt(s.eye, s.to, up), vp = mmul(perspective(s.fov, aspect, 0.12, 5200), view), planes = frustum(vp), right = [view[0], view[4], view[8]], top = [view[1], view[5], view[9]], eye = s.eye;
+    this.shadows(D.sun, s.focus, now || !this.bake.wide?.m || !this.bake[far]?.m, !!pane.i); const N = cast(D.sun, add(s.focus, [0, 0.6, 0]), 9.5, 24, q.near);
+    F.set(vp, 0); F.set(this.bake[far].m, 16); F.set(N.pic, 32); F.set([...eye, s.time], 48); F.set([...D.sun, 1], 52); F.set([...D.light, 0.62 * (1 - D.night * 0.5)], 56); F.set([...D.sky, D.bright * (s.bright ?? 1)], 60); F.set([...D.earth, 0], 64); F.set([...D.haze, D.thick * (s.thick ?? 1)], 68); F.set([...D.glow, 0.011], 72); F.set([...s.wind, 0], 76);
     F.fill(0, 80, 128); s.lamps.slice(0, 4).forEach((l, i) => { F.set([...l.p, l.r], 80 + i * 8); F.set([...l.c, 0], 84 + i * 8); }); s.push.slice(0, 4).forEach((l, i) => F.set([...l.p, l.r], 112 + i * 4)); F.set([W, H, tan / (H / 2), 1 / H], 128); F.set([...D.zenith, 0], 132); F.set([...right, tan * aspect], 136); F.set([...top, tan], 140); F.set([D.night, q.flowers, 0, step(0, 1, this.cloud.mix)], 144); F.set(this.bake.wide.m, 148);
-    gl.share(F); this.clouds(dt, now); g.disable(g.BLEND); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.depthMask(true); g.enable(g.CULL_FACE);
+    gl.share(F); if (!pane.i) this.clouds(dt, now); g.disable(g.BLEND); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.depthMask(true); g.enable(g.CULL_FACE);
     // Shadows of those who move
-    gl.into(this.nearT); g.clear(g.DEPTH_BUFFER_BIT); g.enable(g.POLYGON_OFFSET_FILL); g.polygonOffset(1.5, 2); for (const p of s.people) if (Math.hypot(p.body.core[0] - s.focus[0], p.body.core[2] - s.focus[2]) < 13) { gl.use(P.personShadow, { uBones: p.body.skin }); gl.draw(this.people[p.mesh]); } g.disable(g.POLYGON_OFFSET_FILL);
-    const light = { uFarMap: this.farA.depth, uWideMap: this.wideA.depth, uNearMap: this.nearT.depth, uNoise: T.noise }, dome = { uDomeA: this[`dome${this.cloud.a}`].color, uDomeB: this[`dome${this.cloud.b}`].color };
+    gl.into(this.nearT); g.clear(g.DEPTH_BUFFER_BIT); g.enable(g.POLYGON_OFFSET_FILL); g.polygonOffset(1.5, 2); for (const p of s.people) if (Math.hypot(p.body.core[0] - s.focus[0], p.body.core[2] - s.focus[2]) < 13) { gl.use(P.personShadow, { uBones: p.body.skin }); gl.draw(this.people[p.mesh]); if (p.cloth) this.hang(p.cloth, P.personShadow, {}); } g.disable(g.POLYGON_OFFSET_FILL);
+    const light = { uFarMap: this[`${far}A`].depth, uWideMap: this.wideA.depth, uNearMap: this.nearT.depth, uNoise: T.noise }, dome = { uDomeA: this[`dome${this.cloud.a}`].color, uDomeB: this[`dome${this.cloud.b}`].color };
     gl.into(this.main ?? this.scene); if (P.sky.off) g.clearColor(...D.haze.map(Math.sqrt), 0); else g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); const sees = (x, y, z, r) => inside(planes, x, y, z, r);
-    for (const p of s.people) { const c = p.body.core; if (p.hide || !sees(c[0], c[1], c[2], 2.5 * p.body.size)) continue; gl.use(P.person, { ...light, uBones: p.body.skin, uTint: p.tint ?? [0, 0, 0, 0], uFlash: p.flash ?? [0, 0] }); gl.draw(this.people[p.mesh]); }
+    for (const p of s.people) { const c = p.body.core; if (p.hide || !sees(c[0], c[1], c[2], 2.5 * p.body.size)) continue; gl.use(P.person, { ...light, uBones: p.body.skin, uTint: p.tint ?? [0, 0, 0, 0], uFlash: p.flash ?? [0, 0], uThin: p.thin ?? 0 }); gl.draw(this.people[p.mesh]); if (p.cloth) this.hang(p.cloth, P.person, { ...light, uTint: [0, 0, 0, 0], uFlash: [0, 0], uThin: p.thin ?? 0 }); }
     this.drawRocks(light, sees, eye, s); this.drawLand(light, sees, eye); this.drawTrees(light, sees, eye, right, top); this.drawGrass(light, sees, eye, s);
     if (!s.noFar) { gl.use(P.range, { ...light, uAt: [0, 0, 0, 1] }); gl.draw(this.far); const f = PLACE.far; gl.set({ uAt: [f[0], 20, f[1], 1] }); gl.draw(this.wonder); }
     g.bindVertexArray(this.none); g.disable(g.CULL_FACE); g.depthMask(false); gl.use(P.sky, { uNoise: T.noise, ...dome }); g.drawArrays(g.TRIANGLES, 0, 3); g.depthMask(true);
@@ -153,6 +170,8 @@ export class View {
     g.bindVertexArray(this.none); for (const b of s.blades) if (b.power > 0.01) { gl.use(P.blade, { uFrom: [...b.from, b.w], uTo: [...b.to, b.power], uTint: b.c }); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
     g.disable(g.BLEND); g.depthMask(true); this.develop(s, D, vp);
   }
+  /** Cloth has two sides, and a new shape every time. */
+  hang(c, prog, more) { const { gl } = this, { g } = gl; g.bindBuffer(g.ARRAY_BUFFER, this.loom.buf); g.bufferSubData(g.ARRAY_BUFFER, 0, c.buf); gl.use(prog, { ...more, uBones: c.skin }); g.disable(g.CULL_FACE); gl.draw(this.loom); g.enable(g.CULL_FACE); }
   drawLand(light, sees, eye) {
     const { gl, T, q } = this, seen = this.chunks.filter((c) => sees(c.cx, c.cy, c.cz, c.r)); for (const c of seen) c.d = Math.hypot(Math.max(0, Math.abs(c.cx - eye[0]) - 16), Math.max(0, c.lo - eye[1], eye[1] - c.hi), Math.max(0, Math.abs(c.cz - eye[2]) - 16)); seen.sort((a, b) => a.d - b.d); gl.use(this.P.ground, { ...light, uHeight: T.height, uLand: T.land, uInfo: T.info, uRipple: T.ripple, uField: FIELD });
     for (const c of seen) { const l = c.cave || c.d < q.near1 ? 0 : c.d < q.near1 * 2.2 ? 1 : c.d < q.near1 * 4.5 ? 2 : 3, [f, n] = this.lods[l]; gl.set({ uChunk: [c.x, c.z, 9 + 1.5 * 2 ** l] }); gl.draw(this.square, 0, f, n); }
@@ -197,7 +216,7 @@ export class View {
     page(mist[0], P.bright, { uPic: scene.color, uDot: dot1(scene, 1) }); const S = D.sun, e = s.eye, far = [e[0] + S[0] * 1000, e[1] + S[1] * 1000, e[2] + S[2] * 1000], w = vp[3] * far[0] + vp[7] * far[1] + vp[11] * far[2] + vp[15], sx = (vp[0] * far[0] + vp[4] * far[1] + vp[8] * far[2] + vp[12]) / w, sy = (vp[1] * far[0] + vp[5] * far[1] + vp[9] * far[2] + vp[13]) / w, seen = w > 0 ? step(1.9, 1.05, Math.max(Math.abs(sx), Math.abs(sy))) : 0, beam = seen * lerp(0.75, 0.22, D.night);
     if (beam > 0.01) page(shaft, P.rays, { uPic: mist[0].color, uDot: dot1(mist[0]), uSunAt: [sx * 0.5 + 0.5, sy * 0.5 + 0.5, 1, scene.w / scene.h] }); else { gl.into(shaft); g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); }
     for (let i = 1; i < mist.length; i++) page(mist[i], P.down, { uPic: mist[i - 1].color, uDot: dot1(mist[i - 1], 1) }); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); for (let i = mist.length - 1; i > 0; i--) page(mist[i - 1], P.up, { uPic: mist[i].color, uDot: [0.5 / mist[i].w, 0.5 / mist[i].h, 0.85, 1] }); g.disable(g.BLEND);
-    gl.into(null); gl.use(P.finish, { uPic: scene.color, uBloom: mist[0].color, uRays: shaft.color, uDot: [1 / scene.w, 1 / scene.h, this.q.scale < 1 ? 0.34 : 0.16, 1], uGrade: [s.bloom ?? 0.62, s.vivid ?? 1.1, 0.24, 0.34], uBars: [(s.bars ?? 0) * 0.085, 0.9, s.dream ?? 0, 0], uVeil: s.veil ?? [0, 0, 0, 0], uBeam: mul(D.glow, beam * 0.5) }); g.drawArrays(g.TRIANGLES, 0, 3); g.enable(g.DEPTH_TEST); if (gl.strict) { gl.trust(); gl.strict--; }
+    gl.into(null, ...this.at); gl.use(P.finish, { uPic: scene.color, uBloom: mist[0].color, uRays: shaft.color, uDot: [1 / scene.w, 1 / scene.h, this.q.scale < 1 ? 0.34 : 0.16, 1], uGrade: [s.bloom ?? 0.62, s.vivid ?? 1.1, 0.24, 0.34], uBars: [(s.bars ?? 0) * 0.085, 0.9, s.dream ?? 0, 0], uVeil: s.veil ?? [0, 0, 0, 0], uBeam: mul(D.glow, beam * 0.5) }); g.drawArrays(g.TRIANGLES, 0, 3); g.enable(g.DEPTH_TEST); if (gl.strict) { gl.trust(); gl.strict--; }
   }
   free() { this.gl.free(); }
 }

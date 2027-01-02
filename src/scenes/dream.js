@@ -20,13 +20,13 @@ export class Dreaming {
   shut() { this.book?.forget(); if (this.state === 'ready') this.state = 'shut'; }
 
   enter({ town, seat }) {
-    const { game } = this, { input, sound } = game, duo = town.team.length > 1, blade = (i, t) => { const p = town.team[i] ?? town.team[0]; return tint(bladeOf(HEROES[p.look].sword ? 'santa' : p.look, p.seat), t); };
+    const { game } = this, { input, sound } = game, blade = (i, t) => { const p = town.team[i] ?? town.team[0]; return tint(bladeOf(HEROES[p.look].sword ? 'santa' : p.look, p.seat), t); };
     this.seat = seat; input.playing = input.armed = input.choosy = input.belled = input.bucking = input.aiming = input.typing = false; input.hole = null; sound.hush();
     this.dream = new this.book.Dream({
-      input, sound, seat, pair: duo, tint: blade, calm: game.calm, memory: town.dream,
+      input, sound, seat, who: town.team.map((p) => p.look), tint: blade, calm: game.calm, memory: town.dream,
       toGame: (x, y) => { const r = screen.getBoundingClientRect(); return [((x - r.left) / r.width) * 640, ((y - r.top) / r.height) * 360]; }, rect: () => screen.getBoundingClientRect(),
-      save: (mem) => { town.dream = { ...mem }; town.save(); }, fail: () => { this.failed = true; this.dream?.close(); }, swap: () => (this.seat = 1 - this.seat),
-      again: () => (this.anew = true),
+      save: (mem) => { town.dream = { ...mem }; town.save(); }, fail: () => { this.failed = true; this.dream?.close(); },
+      again: (who) => { this.anew = true; this.seat = who; },
       end: (mem) => { town.dream = { ...mem }; this.dream = null; input.clear(); if (this.anew) { this.anew = false; town.save(); this.enter({ town, seat: this.seat }); } else game.rouse(); },
     });
     this.dream.load().catch((e) => { console.error(e); this.dream?.o.fail(); });
