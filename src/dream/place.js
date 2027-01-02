@@ -3,6 +3,7 @@
 import { PLACE, HALF, SIZE, roadAt } from './land.js';
 import { desert, hollow } from './hollow.js';
 import { PLANKS, GATES, GOAL, HALF as WIDE, along, clear as onTrack, nearCream } from './track.js';
+import { HUT, THINGS, POSTS, near as byHut } from './house.js';
 import { PEAK, REST, CAMP as FOOT, spot, downhill, lane, swept } from './peak.js';
 import { dice, clamp, lerp, step, noise2, fbm, qeuler, qmul, qaxis, TAU } from './math.js';
 
@@ -51,8 +52,11 @@ put('fire', PEAK.x, PEAK.z, 0, 1, 0, 0, 0.04, { peak: 2 }); put('log', PEAK.x - 
   for (const [i, p] of GATES.entries()) { beside('cane', p.s, WIDE + 0.6, 180, 1.1, {}, 0.3); beside('cane', p.s, -WIDE - 0.6, 0, 1.1, {}, 0.3); if (i < GATES.length - 1) { const m = (p.s + GATES[i + 1].s) / 2, e = i % 2 ? 1 : -1; beside('lantern', m, (WIDE + 0.7) * e, e > 0 ? 180 : 0, 1.15); if (i % 2 === 0) beside('snowman', m + 3, (WIDE + 1.1) * -e, e > 0 ? 90 : -90, 1 + 0.1 * (i % 3)); } }
   beside('banner', GOAL.s, 0, 0, 1); beside('snowman', GOAL.s + 4, WIDE + 2, -120, 1.25); beside('snowman', GOAL.s + 5.5, -WIDE - 2, 120, 1.1); beside('snowman', GOAL.s + 6.8, -WIDE - 3, 100, 0.8); put('bell', 1, 7.5, 0, 1.1, 0, 0, 0.05, { lift: 1 }); }
 put('cherry', 173, -15, 30, 2.3, 4, -6, 0.12); for (const [x, z, yaw, s, tx, tz] of [[178.5, -22, 20, 1.5, 16, -14], [166, -22.5, 80, 1.35, -18, 12]]) put('wafer', x, z, yaw, s, tx, tz, 0.5); for (const [x, z, yaw, s, tx, tz] of [[136, -19, 0, 2.2, 10, -14], [106, -60, 50, 1.9, -8, 12], [203, -20, 120, 2.4, 6, 18]]) put('cornet', x, z, yaw, s, tx, tz, 0.25);
+// The little house, and everything in it
+for (const [k, u, v, yaw, s, more] of THINGS) put(k, HUT.x + u, HUT.z + v, yaw, s, 0, 0, 0, { at: HUT.y + (more?.up ?? 0), ...more });
+put('fire', HUT.x, HUT.z + 3.12, 0, 0.5, 0, 0, 0, { at: HUT.y + 0.05, peak: 3 }); put('lantern', HUT.x + 1.75, HUT.z - 5.4, 200, 1, 0, 0, 0.05); put('snowman', HUT.x - 2.9, HUT.z - 6, 190, 1.05, 0, 0, 0.05); put('sign', HUT.x + 2.4, HUT.z - 11.6, 190, 1.1);
 /** How wide each of them is for somebody walking: round things, and long ones made of round things. */
-const GIRTH = { cactus: 0.44, prickle: 0.5, crystal: 0.5, lantern: 0.14, rock0: 0.9, rock1: 0.9, rock2: 1.1, pillar: 0.62, stump: 0.62, drumstone: 0.6, menhir: 0.42, bell: 1.05, tent: 1.35, crate: 0.46, fire: 0.75, sign: 0.16, log: 0.34, block: 1.25, cherry: 0.86, wafer: 0.4, cornet: 0.8, snowman: 0.5 };
+const GIRTH = { cactus: 0.44, prickle: 0.5, crystal: 0.5, lantern: 0.14, rock0: 0.9, rock1: 0.9, rock2: 1.1, pillar: 0.62, stump: 0.62, drumstone: 0.6, menhir: 0.42, bell: 1.05, tent: 1.35, crate: 0.46, fire: 0.75, sign: 0.16, log: 0.34, block: 1.25, cherry: 0.86, wafer: 0.4, cornet: 0.8, snowman: 0.5, chair: 0.46, shelf: 0.4, musicbox: 0.3, xtree: 0.55, table: 0.66, stool: 0.22, horse: 0.42, toybox: 0.42 };
 const LONG = { tally: [[-0.8, 0.4], [0, 0.42], [0.8, 0.4]], arch: [[-2.15, 0.55], [2.15, 0.55]], rampart: [[-2, 0.42], [-1.2, 0.42], [-0.4, 0.42], [0.4, 0.42], [1.2, 0.42], [2, 0.42]], cane: [[0, 0.36]], banner: [[-5.5, 0.2], [5.5, 0.2]], log: [[-0.45, 0.3], [0.1, 0.3], [0.5, 0.3]] };
 
 /** Trees, bushes, stones and flowers. Returns lists of copies: [x, y, z, size, turn x4, hue, chance, sways, glows]. */
@@ -61,9 +65,10 @@ export function plant({ height, land, info }) {
   const add = (k, x, y, z, s, q, hue, sway = 0, glow = 0) => { (out[k] ??= []).push(x, y, z, s, ...q, hue, r(), sway, glow); }, yaw = () => qeuler(0, r() * 360, 0), near = (x, z, [a, b], d) => Math.hypot(x - a, z - b) < d;
   for (const o of SET) {
     const y = o.at ?? height(o.x, o.z) - o.sink * o.s + (o.set ?? 0), q = qmul(qeuler(0, o.yaw, 0), qeuler(o.tx, 0, o.tz)), lift = o.k === 'block' ? o.s * 0.72 : 0; o.y = y; add(o.k, o.x, y + lift, o.z, o.s, q, (r() - 0.5) * 0.14, 0, o.glow ?? 0);
-    const c = Math.cos(o.yaw / deg), s = Math.sin(o.yaw / deg); for (const [a, w] of LONG[o.k] ?? (GIRTH[o.k] ? [[0, GIRTH[o.k]]] : [])) solid.push(o.x + c * a * o.s, o.z - s * a * o.s, w * o.s, y + (o.k === 'block' ? 1.75 : o.k === 'fire' ? 0.5 : o.k === 'log' ? 0.44 : o.k === 'crate' ? 0.84 : o.k === 'rampart' ? 1.9 : o.k === 'cherry' ? 1.5 : o.k === 'cornet' ? 2.3 : o.k === 'snowman' ? 1.7 : 4.2) * o.s);
+    const c = Math.cos(o.yaw / deg), s = Math.sin(o.yaw / deg); for (const [a, w] of LONG[o.k] ?? (GIRTH[o.k] ? [[0, GIRTH[o.k]]] : [])) solid.push(o.x + c * a * o.s, o.z - s * a * o.s, w * o.s, y + (o.k === 'block' ? 1.75 : o.k === 'fire' ? (o.peak === 3 ? 0.1 : 0.5) : o.k === 'log' ? 0.44 : o.k === 'crate' ? 0.84 : o.k === 'rampart' ? 1.9 : o.k === 'cherry' ? 1.5 : o.k === 'cornet' ? 2.3 : o.k === 'snowman' ? 1.7 : o.k === 'table' ? 0.62 : o.k === 'stool' ? 0.4 : o.k === 'toybox' ? 0.55 : o.k === 'chair' ? 0.5 : o.k === 'horse' ? 0.8 : 4.2) * o.s);
   }
-  const bare = (x, z) => desert(x, z) > 0.22 || (hollow(x, z)?.d ?? 9) < 5 || swept(x, z) || onTrack(x, z) || (nearCream(x, z, 92) && look(x, z) < 0.03);
+  for (const q of POSTS) solid.push(...q);
+  const bare = (x, z) => byHut(x, z, 3.2) || desert(x, z) > 0.22 || (hollow(x, z)?.d ?? 9) < 5 || swept(x, z) || onTrack(x, z) || (nearCream(x, z, 92) && look(x, z) < 0.03);
   const clear = (x, z, d) => roadAt(x, z) < d || near(x, z, PLACE.ruin, 27 + d * 0.3) || near(x, z, PLACE.camp, 11 + d * 0.4) || near(x, z, PLACE.wake, 9 + d * 0.2) || SET.some((o) => Math.hypot(x - o.x, z - o.z) < d * 0.7 + 1.3 * o.s);
   // Some trees are there on purpose: they frame what one should look at
   const chosen = [['oak', -29, 73, 1.75], ['maple', 33, -96, 1.35], ['oak', -11, 168, 1.15], ['birch', 22, 172, 1.0], ['oak', 19, 185, 1.25], ['fir', -7, 186, 1.2], ['fir', -13, 178, 1.05], ['maple', 28, 181, 1.05], ['birch', -2, 192, 1.1], ['oak', 60, -14, 1.55], ['maple', -88, -11, 1.1], ['birch', -92, 4, 0.9], ['oak', -18, -14, 1.3], ['oak', 30, 52, 1.2], ['birch', 96, 30, 1.2], ['birch', 66, 16.5, 1.25]];

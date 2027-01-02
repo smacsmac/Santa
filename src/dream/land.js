@@ -4,6 +4,7 @@ import { clamp, lerp, step, fbm, ridged, noise2, dice, TAU } from './math.js';
 import { desert, reddish, dunes, MESAS, hollow, carved, PATCH } from './hollow.js';
 import { PEAK, START, raise, icing, room, nearPeak } from './peak.js';
 import { build, space, smooth, cream, nearCream, deck } from './track.js';
+import { level, yard, lid, room as roomAt } from './house.js';
 
 export const SIZE = 512, HALF = SIZE / 2, N = SIZE + 1, WATER = 0;
 /** Where things are, for the builder as well as for the story. */
@@ -39,7 +40,7 @@ function shape(x, z) {
   const [cx, cz] = PLACE.camp, e = Math.hypot(x - cx, z - cz); h = lerp(h, 8.4, step(18, 10, e));
   // And a corner that has dried out long ago, with flat-topped rocks standing in the sand
   const dry = desert(x, z); if (dry > 0) { h = lerp(h, dunes(x, z), dry * step(15, 8, h)); for (const [a, b, r, up] of MESAS) { const q = Math.hypot(x - a, z - b) + 3.4 * (noise2(x / 6, z / 6, 57) - 0.5) + 1.2 * (noise2(x / 2.2, z / 2.2, 58) - 0.5); if (q < r + 4) h = Math.max(h, lerp(h, 4.4 + up + 0.5 * (noise2(x / 4, z / 4, 59) - 0.5), step(r, r - 2.1, q)), h + 1.1 * step(r + 4, r, q)); } }
-  return build(x, z, raise(x, z, h));
+  return build(x, z, raise(x, z, level(x, z, h)));
 }
 /** Beyond the valley nobody can walk, but the eye can: plains, a last range with snow on it. */
 export function beyond(x, z) {
@@ -77,7 +78,7 @@ export function survey(tell = () => {}) {
     const d = Math.hypot(x - rx, z - rz), f = step(24.5, 22.5, d + (c - 0.5) * 2.4); if (f > 0) { const lay = Math.floor(d / 2.6), arc = Math.floor((Math.atan2(z - rz, x - rx) / TAU) * Math.max(6, Math.round(lay * 6.3))), e = noise2(arc * 7.3, lay * 3.1, 113); col = mix(col, mix(FLAG, [176, 172, 158], e), f * (0.72 + 0.28 * step(0.35, 0.5, c))); grass *= 1 - f * (0.84 + 0.16 * step(0.66, 0.5, b)); }
     const e = step(9, 5.5, Math.hypot(x - cx, z - cz) + (b - 0.5) * 4); col = mix(col, EARTH, e * 0.8); grass *= 1 - e;
     const w = step(5.5, 3.2, Math.hypot(x - PLACE.wake[0], z - PLACE.wake[1]) + (c - 0.5) * 2); col = mix(col, FLAG, w * 0.8); grass *= 1 - w;
-    const ice = step(64, 84, h + (a - 0.5) * 16) * step(1.9, 0.9, g); col = mix(col, SNOWY, ice); grass *= 1 - step(50, 66, h); if (iced) { col = mix(col, mix(SNOWY, [214, 226, 246], c), iced.snow); grass *= 1 - iced.bare; } if (ice2.k > 0) col = mix(col, ice2.c, ice2.k); if (ice2.snow > 0) col = mix(col, mix(SNOWY, [214, 226, 246], c), ice2.snow); if (ice2.curb) col = mix(col, ice2.curb[1], ice2.curb[0]); grass *= 1 - ice2.bare;
+    const ice = step(64, 84, h + (a - 0.5) * 16) * step(1.9, 0.9, g); col = mix(col, SNOWY, ice); grass *= 1 - step(50, 66, h); const lot = Math.abs(x - 41) < 16 && Math.abs(z - 40) < 16 ? yard(x, z) : 0; col = mix(col, mix(EARTH, [188, 154, 108], c), lot * 0.9); grass *= 1 - lot; if (iced) { col = mix(col, mix(SNOWY, [214, 226, 246], c), iced.snow); grass *= 1 - iced.bare; } if (ice2.k > 0) col = mix(col, ice2.c, ice2.k); if (ice2.snow > 0) col = mix(col, mix(SNOWY, [214, 226, 246], c), ice2.snow); if (ice2.curb) col = mix(col, ice2.curb[1], ice2.curb[0]); grass *= 1 - ice2.bare;
     const tall = 0.45 + 0.8 * noise2(x / 15, z / 15, 127) * (0.6 + 0.4 * b); // how high it grows
     land[k] = col[0]; land[k + 1] = col[1]; land[k + 2] = col[2]; land[k + 3] = Math.round(255 * clamp(grass * tall));
   }
@@ -117,16 +118,18 @@ function hollows(H, land, info, height) {
 const read = (H, x, z) => { const u = clamp(x + HALF, 0, SIZE - 0.001), v = clamp(z + HALF, 0, SIZE - 0.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * N + i; return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + N] * (1 - a) + H[k + N + 1] * a) * b; };
 export class Ground {
   /** Two answers where the mountain is hollow: what one sees from outside, and what is there for somebody inside. */
-  constructor(H, whole = H, roof = null) { this.H = H; this.whole = whole; this.roof = roof; this.high = this.up = false; }
+  constructor(H, whole = H, roof = null) { this.H = H; this.whole = whole; this.roof = roof; this.high = this.up = this.home = false; }
   /** Where there is a bridge, and somebody is on top of it. */
-  bridge(x, y, z) { const d = deck(x, z); return d !== null && y > d - 1.1 ? d : null; }
+  bridge(x, y, z) { const d = deck(x, z); if (d !== null && y > d - 1.1) return d; const l = this.home ? null : lid(x, z); return l && y > l.top - 0.6 ? l.top : null; }
+  /** How high somebody may jump before the head hits something. */
+  over(x, y, z) { if (this.under(x, y, z)) return this.ceiling(x, z); const l = lid(x, z); return l && y < l.under ? l.under : 1e9; }
   /** How high the ceiling is, and a great deal where there is only sky. */
   ceiling(x, z) { const u = x - PATCH.x, v = z - PATCH.z, W = PATCH.n + 1, R = this.roof; if (!R || !(u >= 0 && v >= 0 && u < PATCH.n && v < PATCH.n)) return 1e9; const i = Math.floor(u), j = Math.floor(v), k = j * W + i, a = u - i, b = v - j; return R[k] < 0 || R[k + 1] < 0 || R[k + W] < 0 || R[k + W + 1] < 0 ? 1e9 : (R[k] * (1 - a) + R[k + 1] * a) * (1 - b) + (R[k + W] * (1 - a) + R[k + W + 1] * a) * b; }
   /** Is this point inside the mountain, and not on top of it? */
   under(x, y, z) { const c = this.ceiling(x, z); return c < 1e8 && y < (c + read(this.whole, x, z)) / 2; }
   /** From here on everybody is asked as if they were where Santa is: on the mountain, or under it. */
-  notice(p) { this.up = this.bridge(p[0], p[1], p[2]) !== null; this.high = this.ceiling(p[0], p[2]) < 1e8 && !this.under(p[0], p[1], p[2]); }
-  height(x, z) { if (this.up) { const d = deck(x, z); if (d !== null) return d; } return read(this.high && this.ceiling(x, z) < 1e8 ? this.whole : this.H, x, z); }
+  notice(p) { this.home = roomAt(p) > 0; this.up = this.bridge(p[0], p[1], p[2]) !== null; this.high = this.ceiling(p[0], p[2]) < 1e8 && !this.under(p[0], p[1], p[2]); }
+  height(x, z) { if (this.up) { const d = deck(x, z) ?? lid(x, z)?.top; if (d !== undefined) return d; } return read(this.high && this.ceiling(x, z) < 1e8 ? this.whole : this.H, x, z); }
   heightAt(x, y, z) { const d = this.bridge(x, y, z); if (d !== null) return d; const c = this.ceiling(x, z); if (c > 1e8) return read(this.H, x, z); const h = read(this.whole, x, z); return y < (c + h) / 2 ? read(this.H, x, z) : h; }
   normal(x, z, e = 0.6) { const a = (this.height(x - e, z) - this.height(x + e, z)) / (2 * e), b = (this.height(x, z - e) - this.height(x, z + e)) / (2 * e), n = Math.hypot(a, 1, b); return [a / n, 1 / n, b / n]; }
   /** First point of the ground along a ray, or null. */

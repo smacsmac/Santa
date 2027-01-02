@@ -27,7 +27,7 @@ export class Summit {
   /** The sabre touches what is left of a fire. */
   strike(h, o) { const { W } = this; for (const f of W.fires) if (f.out && flat(f.p, h.p) < 0.8 + o.reach && abs(f.p[1] - h.p[1]) < 1.8) this.kindle(f); }
   kindle(f) {
-    const { W } = this; f.out = false; if (!this.mem.lit.includes(f.peak)) this.mem.lit.push(f.peak); W.keep(); W.say('kindle', f.p); W.ears.cue('safe'); W.fx.ring(add(f.p, [0, 0.6, 0]), GLOW, 2); W.fx.wave(f.p, GLOW, 4); W.cam.shake(0.15); W.buzz(0.4, 120); for (let i = 0; i < 40; i++) W.fx.put({ p: add(f.p, [rr(-0.3, 0.3), rr(0.1, 0.5), rr(-0.3, 0.3)]), v: [rr(-1.6, 1.6), rr(2, 5.4), rr(-1.6, 1.6)], life: rr(0.7, 1.8), s: rr(0.02, 0.05), c: R() < 0.5 ? [1, 0.8, 0.4] : [1, 0.5, 0.15], k: 0, drag: 0.8, g: 0.6 });
+    const { W } = this; if (f.peak === 3) { W.home.lit(); return; } f.out = false; if (!this.mem.lit.includes(f.peak)) this.mem.lit.push(f.peak); W.keep(); W.say('kindle', f.p); W.ears.cue('safe'); W.fx.ring(add(f.p, [0, 0.6, 0]), GLOW, 2); W.fx.wave(f.p, GLOW, 4); W.cam.shake(0.15); W.buzz(0.4, 120); for (let i = 0; i < 40; i++) W.fx.put({ p: add(f.p, [rr(-0.3, 0.3), rr(0.1, 0.5), rr(-0.3, 0.3)]), v: [rr(-1.6, 1.6), rr(2, 5.4), rr(-1.6, 1.6)], life: rr(0.7, 1.8), s: rr(0.02, 0.05), c: R() < 0.5 ? [1, 0.8, 0.4] : [1, 0.5, 0.15], k: 0, drag: 0.8, g: 0.6 });
     W.news(f.peak === 2 ? 'THE HIGHEST FIRE OF ALL!' : 'A WARM PLACE!', { low: true, sub: f.peak === 2 ? 'EVERYBODY IN THE VALLEY CAN SEE IT' : 'THE WARMTH STAYS WITH YOU FOR A WHILE' });
   }
 

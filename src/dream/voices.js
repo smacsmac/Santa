@@ -38,6 +38,7 @@ export function voices() {
   s.bong = { data: normalise(make(3.6, (t) => { let v = 0; for (const [f, a, d] of [[0.5, 0.5, 0.7], [1, 1, 0.95], [1.19, 0.6, 1.5], [1.5, 0.45, 1.9], [2, 0.6, 1.6], [2.74, 0.32, 2.9], [3.76, 0.2, 4.2], [4.07, 0.16, 5]]) v += a * tone(392 * f, t) * exp(-t * d); return v * min(1, t / 0.003) * min(1, (3.6 - t) / 0.5) + white() * 0.2 * exp(-t * 130); })) };
   s.twinkle = { data: normalise(make(1.5, (t) => { let v = 0; [1175, 1480, 1760, 2349, 2960].forEach((f, i) => { const d = i * 0.075; if (t > d) v += (tone(f, t - d) + 0.25 * tone(f * 2.76, t - d) * exp(-(t - d) * 9)) * exp(-(t - d) * 4.2); }); return v * min(1, (1.5 - t) / 0.3); })) };
   s.ember = { data: normalise(make(0.34, (t) => { const u = t < 0.13 ? t : t - 0.13, f = t < 0.13 ? 1180 : 1560; return sin(TAU * f * u + 1.4 * sin(TAU * 3.01 * f * u) * exp(-u * 20)) * exp(-u * 15); })) };
+  s.purr = { data: normalise(filter(make(2.5, (t) => { const u = (t * 25) % 1; return (white() * 0.5 + tone(74, t)) * exp(-u * 3.4) * (0.62 + 0.38 * sin(t * 5.4 - 1.4)) * bump(t, 2.5) ** 0.4; }), 'low', 620, 0.7)) };
   s.munch = { data: normalise(filter(make(0.36, (t) => { const u = t % 0.17; return white() * exp(-u * 32) * (t < 0.34 ? 1 : 0); }), 'band', 1900, 0.7)) };
   return s;
 }

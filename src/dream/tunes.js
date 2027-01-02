@@ -1,6 +1,7 @@
 // Music of the dream. "Breath of the North" is an original theme: a few notes of
 // piano while one walks, the whole orchestra when it matters. The knight fights to
 // the Dance of the Sugar Plum Fairy (P. I. Tchaikovsky, The Nutcracker, 1892, public domain).
+// In the little house a music box plays Silent Night.
 // And down the mountain one goes to Jingle Bells (J. L. Pierpont, 1857, public domain).
 import { score, tune, CHORD, root, louder, n } from '../audio/songs.js';
 
@@ -74,7 +75,12 @@ function hollow() {
   p.roll(['Em', 'Am'], 0.34, [0, 2, 3]); drops(['Em', 'Am'], 0.13); s.pad(['Em', 'Am'], 'choir', 0.1); s.bar = 2; s.line(M, 'flute', 0.3, 0, { vib: 1 }); p.roll(C1, 0.34, [0, 2, 3]); drops(C1, 0.11); s.pad(C1, 'choir', 0.12); s.bar = 10; p.line(N, 0.56); p.roll(C2, 0.34, [0, 2, 3, 4]); s.pad(C2, 'strings', 0.1, 12); s.bar = 18;
   p.line(M, 0.56); s.line(M, 'strings', 0.2, 0); p.roll(C1, 0.34, [0, 2, 3]); drops(C1, 0.13); s.pad(C1, 'choir', 0.14); s.bar = 27; p.put(0, n('B5'), 5, 0.24); p.put(3, n('E5'), 8, 0.24); drops(['Em', 'Em'], 0.12); s.bar = 29; return louder(s.end(0), 1.7);
 }
-export const TUNES = { hollow, wander, dawn, aurora, scuffle, sleigh, plum, duel };
+/** What the music box in the little house plays: Silent Night (F. X. Gruber, 1818, public domain). */
+function lullaby() {
+  const s = score(76, 6), p = hands(s), L = 'G4:3 A4:1 G4:2 | E4:6 | G4:3 A4:1 G4:2 | E4:6 | D5:4 D5:2 | B4:6 | C5:4 C5:2 | G4:6 | A4:4 A4:2 | C5:3 B4:1 A4:2 | G4:3 A4:1 G4:2 | E4:6 | A4:4 A4:2 | C5:3 B4:1 A4:2 | G4:3 A4:1 G4:2 | E4:6 | D5:4 D5:2 | F5:3 D5:1 B4:2 | C5:6 | E5:6 | C5:2 G4:2 E4:2 | G4:3 F4:1 D4:2 | C4:6 | C4:6', C = ['C', 'C', 'C', 'C', 'G', 'G', 'C', 'C', 'F', 'F', 'C', 'C', 'F', 'F', 'C', 'C', 'G', 'G', 'C', 'C', 'C', 'G', 'C', 'C'], M = tune(L);
+  const comb = (v) => s.each(C, (c, t) => { const q = CHORD[c].slice(1).map(n); [q[0], q[1], q[2], q[1]].forEach((m, k) => s.add(t + k * 1.5, 'bell', m + 12, 2, v * (k ? 0.6 : 1), { pan: Math.sin(t + k) * 0.4 })); }); s.line(M, 'bell', 0.5, 24); comb(0.13); s.bar = 24; s.line(M, 'bell', 0.42, 24); p.line(M, 0.42, 12); comb(0.12); s.pad(C, 'strings', 0.08, 12); s.bar = 49; return louder(s.end(0), 1.5);
+}
+export const TUNES = { lullaby, hollow, wander, dawn, aurora, scuffle, sleigh, plum, duel };
 const sting = (bpm, parts) => { const s = score(bpm); for (const [line, inst, vel, up = 0] of parts) s.line(tune(line), inst, vel, up); return louder({ events: s.end(0).events, eighth: 60 / bpm / 2 }, 1.6); };
 export const CUES = {
   force: () => sting(116, [['E4:1 B4:1 E5:1 G#5:1 B5:2 E6:6', 'bell', 0.9], ['E4:4 G#4:2 B4:6', 'choir', 0.8], ['B3:4 E4:2 G#4:6', 'strings', 0.7], ['E2:4 E2:6', 'timpani', 0.6]]),
