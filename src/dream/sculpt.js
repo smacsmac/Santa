@@ -2,6 +2,7 @@
 import { ball, egg, limb, rope, box, ring, drum, wall, both, melt, cut, carve, common, twins, rough, placed, smin, net, weld, pack, rgb } from './sdf.js';
 import { noise3, qeuler, norm, mad, clamp, step, mix3, sub, len, TAU } from './math.js';
 import { B } from './rig.js';
+import { D, DEER } from './deer.js';
 import { SANTA, PENGUIN, CRACKER, PLUM, PRINCESS, BIG } from './spec.js';
 
 const C = { red: 0xe03842, deep: 0xb02036, fur: 0xeef0fa, mint: 0x8fe3c4, pale: 0xc8f6e4, gold: 0xffc63e, boot: 0x3a3d56, black: 0x241c2a, skin: 0xffdcc4, pink: 0xff9298, nose: 0xff8688, dark: 0x1a1020, white: 0xffffff, snow: 0xf6f7ff, steel: 0x9aa4bc, hide: 0x6a4030 };
@@ -275,4 +276,32 @@ export function plum(h = 0.026) {
   return fire(L, h);
 }
 
-export const sculpt = { plum: () => pack(plum()), princess: () => pack(princess()), santa: () => pack(santa()), penguin: () => pack(penguin()), chief: () => pack(penguin({ cloth: 0x3c58c8, ink: 0x3a3048, deep: 0x282038 })), cracker: () => pack(cracker()), knight: () => pack(cracker(0.034, 0x3878e0)) };
+// --- A reindeer ------------------------------------------------------------------------------------------------------------------
+/** gear: only what it wears once it has a friend, a scarf with a bell and a blanket to sit on. */
+export function reindeer(gear = false, h = 0.03, baby = false) {
+  const S = DEER, L = [], add = (f, lo, hi, paint, look, bones, e = {}) => L.push({ f, box: [lo, hi], paint, look, bones, ...e }), COAT = 0xa8683c, DARK = 0x7c4828, CREAM = 0xf6e4c8, HORN = 0xf0cc90, TIP = 0xfff0d0, HOOF = 0x4a3430, FUR = [0.06, 0, 0.55], head = solid(D.head);
+  const trunk = melt(0.1, egg([0, 0.95, 0.2], [0.275, 0.285, 0.36]), egg([0, 0.94, -0.27], [0.285, 0.28, 0.34])), neck = rope([[0, 1.0, 0.3, 0.2], [0, 1.2, 0.48, 0.165], [0, 1.42, 0.63, 0.14]], 0.08), skull = melt(0.07, egg([0, 1.56, 0.73], [0.2, 0.19, 0.205]), egg([0, 1.47, 0.97], [0.128, 0.112, 0.16]));
+  const chain = strung([[D.chest, [0, 0.98, 0.26]], [D.neck1, [0, 1.16, 0.44]], [D.neck2, [0, 1.32, 0.55]], [D.head, [0, 1.46, 0.66]]]), body = (x, y, z) => { if (y > 1.02 && z > 0.3) return chain(x, y, z); const k = step(-0.28, 0.22, z); return [[D.chest, k], [D.pelvis, 1 - k]]; };
+  if (gear) {
+    const t = qeuler(40, 0, 0), ring0 = placed(rough(ring([0, 0, 0], 0.19, 0.056), (x, y, z) => 0.005 * Math.sin(Math.atan2(x, z) * 26)), [0, 1.21, 0.5], t), cloth = (x, y, z) => Math.max(melt(0.08, trunk, neck)(x, y, z) - 0.028, Math.abs(z - 0.0) - 0.34, 0.9 - y - 0.12 * Math.cos(z * 9)); const at = solid(D.neck1);
+    add(ring0, [-0.28, 0.96, 0.24], [0.28, 1.46, 0.78], (x, y, z) => rgb(Math.sin(Math.atan2(x, z - 0.485) * 9) > 0.55 ? 0xfff4e4 : 0xe03842), [0.08, 0, 0.5], at, { h: 0.02 }); add(rope([[0.1, 1.1, 0.67, 0.04], [0.16, 0.98, 0.72, 0.05], [0.18, 0.84, 0.72, 0.045]], 0.02), [0.03, 0.76, 0.6], [0.26, 1.17, 0.8], (x, y) => rgb(y < 0.86 ? 0xfff4e4 : 0xe03842), [0.08, 0, 0.5], at, { h: 0.02 });
+    add(both(ball([-0.02, 1.0, 0.745], 0.068), ring([-0.02, 1.0, 0.745], 0.068, 0.012)), [-0.12, 0.9, 0.64], [0.08, 1.09, 0.84], (x, y, z) => rgb(Math.abs(x + 0.02) < 0.012 && y < 1.0 ? 0x6a4a18 : 0xffc63e), [1, 0.12, 0], at, { h: 0.014 });
+    add(cloth, [-0.36, 0.72, -0.4], [0.36, 1.32, 0.4], (x, y, z) => { const e = Math.max(Math.abs(z) / 0.34, (0.9 + 0.1 - y) / 0.1 - 0.35 + 0.0), edge = Math.abs(z) > 0.28 || y < 0.9 - 0.12 * Math.cos(z * 9) + 0.055; const s = Math.hypot(((x / 0.16) % 1 + 1) % 1 - 0.5, ((z / 0.16) % 1 + 1) % 1 - 0.5); return rgb(edge ? 0xffc63e : e < 9 && s < 0.2 ? 0xfff4e4 : 0xe03842); }, [0.1, 0.02, 0.45], body, { h: 0.024 }); return fire(L, h);
+  }
+  const spot = (x, y, z) => { let d = 1; for (const [a, b] of [[0.9, -0.3], [1.02, -0.42], [1.06, -0.18], [0.94, -0.06], [1.08, 0.06], [1.0, -0.56]]) d = Math.min(d, Math.hypot(y - a, z - b) / 0.042); return Math.abs(x) > 0.08 ? step(1.15, 0.75, d) : 0; };
+  add(fluff(melt(0.08, trunk, neck), 0.006, 16), [-0.36, 0.6, -0.68], [0.36, 1.54, 0.8], (x, y, z, n) => { const low = step(0.86, 0.72, y + 0.1 * n[1]), bib = z > 0.3 ? step(0.1, 0.55, n[2] - 0.15 * Math.abs(x) * 6) : 0; return mixc(COAT, CREAM, Math.max(low, bib, spot(x, y, z))); }, FUR, body, { h: 0.034 });
+  add(fluff(egg([0, 1.06, 0.55], [0.15, 0.2, 0.13]), 0.016, 15), [-0.2, 0.82, 0.38], [0.2, 1.3, 0.72], plain(CREAM), [0.05, 0, 0.7], solid(D.neck1), { h: 0.028 });
+  add(skull, [-0.24, 1.32, 0.48], [0.24, 1.78, 1.18], (x, y, z) => { const snout = Math.hypot(x / 0.14, (y - 1.455) / 0.11, (z - 1.0) / 0.19), blush = Math.hypot((Math.abs(x) - 0.15) / 0.045, (y - 1.49) / 0.035, (z - 0.86) / 0.07), lip = z > 1.0 && Math.abs(y - 1.418 - 0.9 * x * x) < 0.0075 && Math.abs(x) < 0.085; return lip ? rgb(DARK) : blush < 1 ? rgb(0xf09a8a) : mixc(COAT, CREAM, Math.max(step(1.12, 0.86, snout), step(0.8, 0.5, Math.hypot((Math.abs(x) - 0.1) / 0.1, (y - 1.69) / 0.04)))); }, FUR, head, { h: 0.023 });
+  add(ball([0, 1.505, 1.135], 0.064), [-0.08, 1.42, 1.05], [0.08, 1.59, 1.22], plain(0xff2c3c), [0.9, 0.5, 0], head, { h: 0.0135 });
+  for (const [c, m] of [['L', 1], ['R', -1]]) {
+    const X = (a, b) => (m > 0 ? [a, b] : [-b, -a]), E = solid(D[`eye${c}`]), e = S.eye; { const [a, b] = X(0.075, 0.19); add(egg([m * e[0], e[1], e[2]], [0.043, 0.062, 0.032]), [a, 1.51, 0.83], [b, 1.66, 0.94], plain(0x201418), [1, 0, 0], E, { h: 0.0105, near: () => 1, winks: true }); add(both(egg([m * (e[0] + 0.006) + 0.01, e[1] + 0.024, e[2] + 0.026], [0.015, 0.017, 0.012]), egg([m * (e[0] + 0.006) - 0.012, e[1] - 0.024, e[2] + 0.027], [0.008, 0.009, 0.008])), [a, 1.54, 0.88], [b, 1.64, 0.945], plain(0xffffff), [0, 0.5, 0], E, { h: 0.0065, near: () => 1, winks: true }); }
+    { const a = [m * 0.16, 1.65, 0.62], [p, q] = X(0.1, 0.42); add(placed(melt(0.02, egg([0, 0.09, 0], [0.055, 0.125, 0.026])), a, qeuler(-14, 0, -m * 68)), [p, 1.55, 0.48], [q, 1.82, 0.72], (x, y, z) => mixc(COAT, 0xf6b8a8, step(0.03, 0.01, Math.abs(y - 1.69)) * step(0.6, 0.63, z) * step(0.17, 0.2, Math.abs(x))), FUR, solid(D[`ear${c}`]), { h: 0.0165 }); }
+    if (!baby) { const P = (l) => l.map(([x, y, z, r]) => [m * x, y, z, r]), [p, q] = X(0.03, 0.56), horn = both(rope(P([[0.085, 1.7, 0.67, 0.036], [0.17, 1.86, 0.58, 0.035], [0.32, 2.0, 0.54, 0.032], [0.41, 2.17, 0.6, 0.028], [0.42, 2.28, 0.66, 0.02]]), 0.02), rope(P([[0.17, 1.86, 0.58, 0.03], [0.16, 1.98, 0.69, 0.027], [0.14, 2.06, 0.76, 0.02]]), 0.02), rope(P([[0.32, 2.0, 0.54, 0.03], [0.3, 2.15, 0.47, 0.026], [0.27, 2.25, 0.44, 0.02]]), 0.02), rope(P([[0.37, 2.09, 0.57, 0.026], [0.48, 2.17, 0.53, 0.024], [0.52, 2.25, 0.51, 0.018]]), 0.02)); add(horn, [p, 1.64, 0.36], [q, 2.34, 0.82], (x, y) => mixc(HORN, TIP, step(1.95, 2.25, y)), [0.35, 0, 0.1], head, { h: 0.021 }); }
+    for (const [n, j, k] of [['F', S.front, D.chest], ['H', S.hind, D.pelvis]]) { const x = m * j[0], z = j[2], y0 = j[1], y1 = y0 - S.top, y2 = y1 - S.low, hind = n === 'H', T = D[`top${n}${c}`], W = D[`low${n}${c}`], O = D[`hoof${n}${c}`], [p, q] = [x - 0.15, x + 0.15];
+      add(melt(0.05, limb([x, y0 + 0.02, z], [x, y1, z], hind ? 0.13 : 0.108, 0.07), limb([x, y1, z], [x, y2 + 0.01, z], 0.068, 0.056)), [p, y2 - 0.06, z - 0.18], [q, y0 + 0.18, z + 0.18], (a, y) => mixc(COAT, CREAM, step(0.3, 0.17, y)), FUR, (a, y) => { const u = step(y1 + 0.06, y1 - 0.06, y), v = step(y0 - 0.1, y0 + 0.1, y); return [[k, v * 0.8], [T, (1 - u) * (1 - v * 0.8)], [W, u]]; }, { h: 0.027 }); add(common(0.015, egg([x, 0.075, z + 0.012], [0.078, 0.09, 0.092]), wall([0, 0.0, 0], [0, -1, 0]), wall([0, 0.115, 0], [0, 1, 0])), [x - 0.11, -0.02, z - 0.12], [x + 0.11, 0.16, z + 0.14], plain(HOOF), [0.5, 0, 0], solid(O), { h: 0.018 }); }
+  }
+  add(fluff(egg([0, 1.1, -0.63], [0.062, 0.085, 0.085]), 0.01, 22), [-0.11, 0.98, -0.76], [0.11, 1.23, -0.52], (x, y, z) => mixc(CREAM, COAT, step(1.1, 1.16, y)), FUR, solid(D.tail), { h: 0.02 });
+  return fire(L, h);
+}
+
+export const sculpt = { deer: () => pack(reindeer()), gear: () => pack(reindeer(true)), fawn: () => pack(reindeer(false, 0.034, true)), plum: () => pack(plum()), princess: () => pack(princess()), santa: () => pack(santa()), penguin: () => pack(penguin()), chief: () => pack(penguin({ cloth: 0x3c58c8, ink: 0x3a3048, deep: 0x282038 })), cracker: () => pack(cracker()), knight: () => pack(cracker(0.034, 0x3878e0)) };

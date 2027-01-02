@@ -38,6 +38,11 @@ export function voices() {
   s.bong = { data: normalise(make(3.6, (t) => { let v = 0; for (const [f, a, d] of [[0.5, 0.5, 0.7], [1, 1, 0.95], [1.19, 0.6, 1.5], [1.5, 0.45, 1.9], [2, 0.6, 1.6], [2.74, 0.32, 2.9], [3.76, 0.2, 4.2], [4.07, 0.16, 5]]) v += a * tone(392 * f, t) * exp(-t * d); return v * min(1, t / 0.003) * min(1, (3.6 - t) / 0.5) + white() * 0.2 * exp(-t * 130); })) };
   s.twinkle = { data: normalise(make(1.5, (t) => { let v = 0; [1175, 1480, 1760, 2349, 2960].forEach((f, i) => { const d = i * 0.075; if (t > d) v += (tone(f, t - d) + 0.25 * tone(f * 2.76, t - d) * exp(-(t - d) * 9)) * exp(-(t - d) * 4.2); }); return v * min(1, (1.5 - t) / 0.3); })) };
   s.ember = { data: normalise(make(0.34, (t) => { const u = t < 0.13 ? t : t - 0.13, f = t < 0.13 ? 1180 : 1560; return sin(TAU * f * u + 1.4 * sin(TAU * 3.01 * f * u) * exp(-u * 20)) * exp(-u * 15); })) };
+  // Reindeer: little bells, a snort, a call, and the whistle they come to
+  s.jingle = { data: normalise(make(0.7, (t) => { let v = 0; for (const [a, g] of [[0, 1], [0.07, 0.55], [0.15, 0.75]]) if (t > a) { const u = t - a; for (const [f, w] of [[3180, 1], [4210, 0.8], [5230, 0.5], [6890, 0.3]]) v += g * w * tone(f * (1 + a * 0.03), u) * exp(-u * 15); } return v; })) };
+  s.snort = { data: normalise(filter(make(0.42, (t) => white() * bump(t, 0.3) ** 1.5 * (0.6 + 0.4 * sin(TAU * 34 * t)) + 0.25 * tone(150, t) * bump(t, 0.3)), 'band', (t) => 950 - 900 * t, 0.9)) };
+  s.neigh = { data: normalise(filter(make(0.8, (t) => { const f = 330 + 210 * bump(t, 0.5) + 18 * sin(TAU * 13 * t); let v = 0; for (let h = 1; h < 7; h++) v += sin((TAU * h * (f * t)) % TAU) / h; return v * bump(t, 0.8) * (0.7 + 0.3 * sin(TAU * 13 * t)); }), 'band', 1300, 0.6)) };
+  s.whistle = { data: normalise(make(0.62, (t) => (t < 0.22 ? sin(TAU * (1500 * t + 1300 * t * t)) * bump(t, 0.22) : t > 0.27 ? sin(TAU * (2250 * (t - 0.27) - 700 * (t - 0.27) ** 2)) * bump(t - 0.27, 0.35) : 0) * (1 + 0.05 * white()))) };
   s.purr = { data: normalise(filter(make(2.5, (t) => { const u = (t * 25) % 1; return (white() * 0.5 + tone(74, t)) * exp(-u * 3.4) * (0.62 + 0.38 * sin(t * 5.4 - 1.4)) * bump(t, 2.5) ** 0.4; }), 'low', 620, 0.7)) };
   s.munch = { data: normalise(filter(make(0.36, (t) => { const u = t % 0.17; return white() * exp(-u * 32) * (t < 0.34 ? 1 : 0); }), 'band', 1900, 0.7)) };
   return s;
