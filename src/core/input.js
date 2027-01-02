@@ -22,6 +22,7 @@ export class Input {
   /** toGame converts page coordinates into game pixels. */
   constructor(target, toGame, onGesture) {
     this.devices = { keys: { queue: new Set(), held: new Map() }, numpad: { queue: new Set(), held: new Map() }, touch: { queue: new Set(), held: new Map() } };
+    this.woken = onGesture;
     this.any = false;
     this.pointer = { x: -1, y: -1, moved: false, tapped: false, mouse: false, down: false };
     this.playing = false; // true while a level wants thumb controls
@@ -130,7 +131,7 @@ export class Input {
       if (!this.split && this.lost[0]?.id === id) this.lost[0] = null;
       const dev = (this.devices[id] ??= { queue: new Set(), held: new Map() }), was = dev.held;
       dev.held = now;
-      for (const [k, list] of now) if (!was.has(k)) { if (!this.pads.includes(id)) this.pads.push(id); if (this.split && !this.seats.has(id)) this.claim(id); this.press(id, list); this.any = true; }
+      for (const [k, list] of now) if (!was.has(k)) { if (!this.pads.includes(id)) this.pads.push(id); if (this.split && !this.seats.has(id)) this.claim(id); this.press(id, list); this.any = true; this.woken(); } // a button wakes the sound like a key does, wherever a browser lets it
     }
     for (const id of Object.keys(this.devices)) if (isPad(id) && !here.includes(id)) {
       delete this.devices[id]; this.pads = this.pads.filter((d) => d !== id); this.deaf.delete(id);
