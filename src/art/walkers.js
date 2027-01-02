@@ -14,16 +14,16 @@ export const WALKER = { w: 36, h: 46, cx: 18, foot: 43 };
 const DARK = 0x1c1020, BLUSH = 0xf88c94, IVORY = ramp([0x5c5470, 0xa8a0ac, 0xe8e0d4, 0xffffff], 8), HIDE = ramp([0x24140c, 0x5c3418, 0x94582c, 0xc88848, 0xf0c080], 8);
 const BEAR = ramp([0x6c6c98, 0xa8acd0, 0xdce0f0, 0xf6f6fc, 0xffffff, 0xffffff], 9), HELMET = ramp([0x8c4c10, 0xd88818, 0xf8c030, 0xffe878, 0xfffce0], 8);
 
-/** A drawing table whose origin is between the feet. */
-export function stand(w = WALKER.w, h = WALKER.h, cx = WALKER.cx, foot = WALKER.foot) {
-  const q = pen(w, h), at = ([x, y, z]) => (z ? [cx + x, foot + y, 1] : [cx + x, foot + y]);
+/** A drawing table whose origin is between the feet. k: everything on it comes out larger or smaller. */
+export function stand(w = WALKER.w, h = WALKER.h, cx = WALKER.cx, foot = WALKER.foot, k = 1) {
+  const q = pen(w, h), at = ([x, y, z]) => (z ? [cx + x * k, foot + y * k, 1] : [cx + x * k, foot + y * k]), size = (n) => (k === 1 ? n : Math.max(1, Math.round(n * k)));
   return {
-    p: q.p, q, at, cx, foot,
-    blob: (x, y, rx, ry, col, o) => q.S(q.M().ellipse(cx + x, foot + y, rx, ry, o?.rot ?? 0), col, { R: Math.min(rx, ry), ...o }),
-    form: (pts, col, o) => q.S(q.shape(pts.map(at), 6), col, { R: 5, ...o }),
-    limb: (a, b, r, col, o) => q.S(q.M().capsule(...at(a), r, ...at(b), o?.r1 ?? r), col, { R: r, ...o }),
-    band: (pts, r, col, o) => q.S(q.M().stroke(q.path(pts.map(at)), r), col, { R: 2.5, ...o }),
-    dot: (x, y, w2, h2, c) => q.p.rect(Math.round(cx + x - w2 / 2), Math.round(foot + y - h2 / 2), w2, h2, c),
+    p: q.p, q, at, cx, foot, k,
+    blob: (x, y, rx, ry, col, o) => q.S(q.M().ellipse(cx + x * k, foot + y * k, rx * k, ry * k, o?.rot ?? 0), col, { ...o, R: (o?.R ?? Math.min(rx, ry)) * k }),
+    form: (pts, col, o) => q.S(q.shape(pts.map(at), 6), col, { ...o, R: (o?.R ?? 5) * k }),
+    limb: (a, b, r, col, o) => q.S(q.M().capsule(...at(a), r * k, ...at(b), (o?.r1 ?? r) * k), col, { ...o, R: (o?.R ?? r) * k }),
+    band: (pts, r, col, o) => q.S(q.M().stroke(q.path(pts.map(at)), r * k), col, { ...o, R: (o?.R ?? 2.5) * k }),
+    dot: (x, y, w2, h2, c) => { const a = size(w2), b = size(h2); q.p.rect(Math.round(cx + x * k - a / 2), Math.round(foot + y * k - b / 2), a, b, c); },
   };
 }
 /** Two bright eyes; `at` lists their middles. */
@@ -31,12 +31,21 @@ function look(d, spots, face, color) {
   for (const [x, y, w = 3, h = 5] of spots) {
     if (face === 'blink') { d.dot(x, y + 1, w + 1, 1, DARK); continue; }
     if (face === 'joy') { d.dot(x, y - 0.5, w, 1, DARK); d.dot(x - 1.5, y + 0.6, 1, 1, DARK); d.dot(x + 1.5, y + 0.6, 1, 1, DARK); continue; }
-    const X = Math.round(d.cx + x - w / 2), Y = Math.round(d.foot + y - h / 2);
+    const X = Math.round(d.cx + x * d.k - w / 2), Y = Math.round(d.foot + y * d.k - h / 2);
     d.q.p.rect(X, Y, w, h, DARK);
     if (color) d.q.p.rect(X, Y + h - 2, w, 1, color);
     d.q.p.rect(X + (w > 2 ? 1 : 0), Y + 1, 1, h > 5 ? 2 : 1, 0xffffff);
     if (w > 2) d.q.p.set(X + w - 1, Y + h - (color ? 3 : 2), color ? 0xffffff : 0x8890b8);
   }
+}
+
+/** A mouth: a small line, a smile that goes up at both ends, or laughing out loud. side: seen from there, it has only one end. */
+function mouth(d, x, y, w, face, c, side = false) {
+  const X = Math.round(d.cx + x - w / 2), Y = Math.round(d.foot + y - 0.5), { p } = d.q;
+  if (face === 'joy' || face === 'laugh') { p.rect(X - 1, Y - 1, w + 2, 1, DARK).rect(X, Y, w, 2, 0xd83850).rect(X + 1, Y + 1, Math.max(1, w - 2), 1, 0xff98a0).rect(X, Y - 1, w, 1, 0xffffff); return; }
+  if (face !== 'smile' && face !== 'blink') { p.rect(X, Y, w, 1, c); return; }
+  const W = Math.max(3, w), x0 = Math.round(d.cx + x - W / 2), ink = 0x6c1430; // wide enough to be seen from the other side of a field
+  p.rect(x0, Y - 1, W, 1, 0xf87888).rect(x0, Y, W, 1, ink).set(x0 - 1, Y - 1, ink); if (!side) p.set(x0 + W, Y - 1, ink);
 }
 
 // --- What each of them wears -----------------------------------------------------------------------------
@@ -52,7 +61,7 @@ const HEAD = {
       d.band([[-4, y - 12], [-10.4, y - 9.6 - sway], [-12.8, y - 2.4 - sway]], 2.8, CRIMSON, { bias: -0.08 }); d.blob(-12.8, y + 0.4 - sway, 2.9, 2.9, FUR);
       d.blob(1.6, y + 1, 9.2, 7.6, PEACH, { R: 7, bias: 0.12 });
       d.form([[-8.8, y - 1], [-9.2, y + 5], [-4.4, y + 9.4], [1.6, y + 11], [7.4, y + 9.6], [11.4, y + 4.4], [10.8, y - 1], [9, y + 3.4], [5.6, y + 4], [3.2, y + 3.2], [0.4, y + 4.2], [-5, y + 3.4]], BEARD, { R: 5, bias: 0.06 });
-      d.dot(3.4, y + 7, 3, 1, 0x9c2038); d.dot(-4.6, y + 3.6, 2, 1, BLUSH); d.dot(8.6, y + 3.6, 2, 1, BLUSH);
+      mouth(d, 3.4, y + 7.4, 4, face, 0x9c2038); d.dot(-4.6, y + 3.6, 2, 1, BLUSH); d.dot(8.6, y + 3.6, 2, 1, BLUSH);
       d.dot(3.4, y + 3, 3, 2, 0xff8c94); d.dot(3.4, y + 4, 3, 1, 0xd86070);
       look(d, [[-1.4, y + 0.6], [6.8, y + 0.6]], face);
       d.form([[-9.2, y - 5], [-8.6, y - 10.4], [-2.6, y - 15], [4.8, y - 14], [10, y - 8.6], [11, y - 5]], CRIMSON, { R: 8 });
@@ -78,7 +87,7 @@ const HEAD = {
     if (s) { d.band([[-3, y - 11], [-10, y - 9 - sway], [-13, y - 2 - sway]], 2.8, CRIMSON, { bias: -0.08 }); d.blob(-13, y + 0.6 - sway, 2.9, 2.9, FUR); }
     d.blob(s, y + 1, 9, 7.6, PEACH, { R: 7, bias: 0.12 });
     d.form(s ? [[-7, y - 1], [-7.6, y + 5], [-3, y + 9.6], [4, y + 11], [10, y + 8.6], [12.4, y + 3], [9, y + 4], [5, y + 3.4], [0, y + 5], [-4, y + 3]] : [[-9.6, y - 1], [-9.8, y + 5], [-5.4, y + 9.6], [0, y + 11], [5.4, y + 9.6], [9.8, y + 5], [9.6, y - 1], [6.8, y + 3.6], [2.6, y + 4], [0, y + 3.2], [-2.6, y + 4], [-6.8, y + 3.6]], BEARD, { R: 5, bias: 0.06 });
-    d.dot(s * 1.5 + (s ? 1 : 0), y + 7, 3, 1, 0x9c2038);
+    mouth(d, s * 1.5 + (s ? 1.4 : 0), y + 7.4, s ? 3 : 4, face, 0x9c2038);
     d.dot(s - 6.8 + (s ? 1 : 0), y + 3.6, 2, 1, BLUSH); d.dot(s + 6.8, y + 3.6, 2, 1, BLUSH);
     d.dot(s ? 5.6 : 0, y + 3, 3, 2, 0xff8c94); d.dot(s ? 5.6 : 0, y + 4, 3, 1, 0xd86070);
     look(d, s ? [[1.8, y + 0.6], [9, y + 0.6, 2]] : [[-4, y + 0.6], [4, y + 0.6]], face);
@@ -95,7 +104,7 @@ const HEAD = {
       d.blob(0, y - 0.6, 10.6, 9.8, HAIR, { R: 9, bias: -0.04 });
       d.blob(1.5, y + 1.6, 8.3, 6.8, PEACH, { R: 6, bias: 0.13 });
       d.dot(-3.8, y + 4.6, 3, 1, BLUSH); d.dot(7.8, y + 4.6, 2, 1, BLUSH);
-      look(d, [[-1.4, y + 2], [6, y + 2]], face, 0x48b880); d.dot(3, y + 5.8, 2, 1, 0xc04058);
+      look(d, [[-1.4, y + 2], [6, y + 2]], face, 0x48b880); mouth(d, 3, y + 5.8, 2, face, 0xc04058);
       d.form([[-9.8, y + 5.6], [-10.4, y - 4], [-4.6, y - 9.6], [3.6, y - 9.6], [10, y - 4.6], [10.6, y + 2], [8.8, y - 1.8], [6.4, y - 3.8], [0.6, y - 4.6], [-4.6, y - 2], [-6.6, y + 2], [-7, y + 6.4]], HAIR, { R: 5, bias: 0.05 });
       crown(0.7); return;
     }
@@ -113,7 +122,7 @@ const HEAD = {
     d.blob(s, y + 1.6, s ? 8 : 8.2, 6.8, PEACH, { R: 6, bias: 0.13 });
     d.dot(s - 5.4 + (s ? 1 : 0), y + 4.6, 3, 1, BLUSH); d.dot(s + 5.6, y + 4.6, s ? 2 : 3, 1, BLUSH);
     look(d, s ? [[1.8, y + 2], [8.4, y + 2, 2]] : [[-3.8, y + 2], [3.8, y + 2]], face, 0x48b880);
-    d.dot(s ? 5.4 : 0, y + 5.8, 2, 1, 0xc04058);
+    mouth(d, s ? 5.4 : 0, y + 5.8, 2, face, 0xc04058);
     d.form(s ? [[-9.4, y + 5], [-10, y - 4], [-4, y - 9.6], [4, y - 9], [10, y - 4], [10.4, y - 2], [6, y - 4], [0, y - 4.2], [-4, y - 1], [-5.8, y + 6]] : [[-10.4, y + 6], [-10.6, y - 4], [-5, y - 9.6], [3, y - 10], [10, y - 5], [10.6, y + 5], [8.8, y + 2], [7, y - 3], [1, y - 5], [-5, y - 3.2], [-7.8, y + 2], [-8.4, y + 7]], HAIR, { R: 5, bias: 0.05 });
     crown(s ? 1 : 0);
   },
@@ -122,7 +131,7 @@ const HEAD = {
       d.band([[-3.6, y - 11.6], [-10, y - 9.6 - sway], [-13.4, y - 1.4 - sway * 1.7]], 3, TUNIC, { bias: -0.1 });
       d.blob(1.5, y + 1.4, 8.5, 7, PEACH, { R: 6, bias: 0.13 });
       d.dot(-4, y + 4.4, 2, 1, BLUSH); d.dot(8, y + 4.4, 2, 1, BLUSH);
-      look(d, [[-1.4, y + 2.4], [6, y + 2.4]], face, 0x5898e0); d.dot(3, y + 5.8, 3, 1, 0xa83848);
+      look(d, [[-1.4, y + 2.4], [6, y + 2.4]], face, 0x5898e0); mouth(d, 3, y + 5.8, 3, face, 0xa83848);
       d.form([[-9, y + 6, 1], [-9.4, y - 4], [1, y - 8], [10.4, y - 4.4], [10.6, y + 3, 1], [8.6, y - 1.4], [6, y - 3.4], [4.2, y - 1.2, 1], [1, y - 3.8], [-1.8, y - 1, 1], [-4.8, y - 1.6], [-6.4, y + 5.4, 1]], BLOND, { R: 4, bias: 0.05 });
       d.form([[-9.6, y - 4.2], [-8.6, y - 10.4], [-1, y - 14.6], [6.6, y - 12.4], [10.8, y - 4.8], [1, y - 7.2]], TUNIC, { R: 7 });
       d.band([[-9.6, y - 4.8], [0.6, y - 7.6], [10.8, y - 4.9]], 1.6, TUNIC, { bias: 0.16 });
@@ -147,7 +156,7 @@ const HEAD = {
     d.blob(s, y + 1.4, 8.4, 7, PEACH, { R: 6, bias: 0.13 });
     d.dot(s - 5.6 + (s ? 1 : 0), y + 4.4, 2, 1, BLUSH); d.dot(s + 5.8, y + 4.4, 2, 1, BLUSH);
     look(d, s ? [[1.8, y + 2.4], [8.4, y + 2.4, 2]] : [[-3.8, y + 2.4], [3.8, y + 2.4]], face, 0x5898e0);
-    d.dot(s ? 5.4 : 0, y + 5.8, 3, 1, 0xa83848);
+    mouth(d, s ? 5.4 : 0, y + 5.8, 3, face, 0xa83848);
     d.form(s ? [[-7, y + 4, 1], [-8, y - 5], [2, y - 8], [10.6, y - 5], [11, y - 1, 1], [8, y - 3.6], [6, y - 1.6, 1], [3, y - 3.8], [0, y - 0.8, 1], [-2.6, y - 2.4], [-4.6, y + 5, 1]] : [[-9.8, y + 6, 1], [-10, y - 4], [0, y - 8], [10, y - 4], [9.8, y + 6, 1], [7.6, y - 0.6], [4, y - 3], [2, y - 1.2, 1], [-1, y - 3.6], [-4, y - 1.2, 1], [-7.6, y - 0.8]], BLOND, { R: 4, bias: 0.05 });
     d.form(s ? [[-8.4, y - 4], [-8, y - 10], [-1, y - 14.6], [6, y - 12.6], [11, y - 5], [2, y - 7]] : [[-10.2, y - 4.4], [-9, y - 10.4], [-1, y - 14.6], [7, y - 12], [10.2, y - 4.4], [0, y - 7.4]], TUNIC, { R: 7 });
     if (!s) d.band([[4, y - 12], [10, y - 10], [13 + sway * 0.6, y - 3]], 2.6, TUNIC, { bias: -0.08 });
@@ -164,7 +173,7 @@ const HEAD = {
     if (dir === 'f') {
       plait([[-8.6, y + 6], [-10 - sway * 0.7, y + 9.6], [-10.2 - sway * 1.6, y + 13.4]]);
       d.band([[-4, y - 12], [-10.4, y - 10 - sway], [-13, y - 3 - sway]], 2.6, GRAPE, { bias: -0.08 }); d.blob(-13, y - 0.6 - sway, 2.2, 2.2, GOLD); ear(-7, y + 2, -1);
-      d.blob(1.5, y + 1.4, 8.5, 7, HONEY, { R: 6, bias: 0.1 }); look(d, [[-1.4, y + 2]], face, 0x9c5c30); d.q.p.path([d.at([-5, y - 3]), d.at([9, y + 1])].map((v) => v.map(Math.round)), 0x2c1a18); cover(6, y + 1.6); lines(-4, y + 5); d.dot(3.4, y + 6.2, 3, 1, 0xc04050);
+      d.blob(1.5, y + 1.4, 8.5, 7, HONEY, { R: 6, bias: 0.1 }); look(d, [[-1.4, y + 2]], face, 0x9c5c30); d.q.p.path([d.at([-5, y - 3]), d.at([9, y + 1])].map((v) => v.map(Math.round)), 0x2c1a18); cover(6, y + 1.6); lines(-4, y + 5); mouth(d, 3.4, y + 6.2, 3, face, 0xc04050);
       d.form([[-7.4, y + 3, 1], [-8.4, y - 4], [1, y - 7], [9.6, y - 4], [9.4, y - 1, 1], [4, y - 3], [-2, y - 2.6], [-5, y + 0.6]], RAVEN, { R: 3, bias: 0.04 });
       hat([[-9.4, y - 4], [-8.6, y - 10.4], [-1, y - 14.6], [6.6, y - 12.4], [10.8, y - 4.8], [1, y - 7.2]], [[-9.6, y - 4.6], [0.6, y - 7], [10.8, y - 4.7]]); patch(4.6, y - 10.4); petal(-3, y - 6.6); lock(-6.6, y); return;
     }
@@ -180,7 +189,7 @@ const HEAD = {
     const s = dir === 's' ? 2.4 : 0;
     if (s) { plait([[-7.4, y + 6], [-9.6 - sway, y + 9.6], [-10 - sway * 2, y + 13.4]]); d.band([[-3, y - 11], [-10, y - 9.6 - sway], [-13.4, y - 3 - sway]], 2.6, GRAPE, { bias: -0.08 }); d.blob(-13.4, y - 0.4 - sway, 2.2, 2.2, GOLD); } else { ear(-8, y + 2, -1); ear(8, y + 2, 1); plait([[-8.6, y + 7], [-9.6 - sway * 0.4, y + 10.6], [-9.6 - sway, y + 14]]); }
     d.blob(s, y + 1.4, 8.4, 7, HONEY, { R: 6, bias: 0.1 }); if (s) ear(-4, y + 2.4, -1, { bias: 0.06 });
-    look(d, s ? [[1.8, y + 2]] : [[-3.8, y + 2]], face, 0x9c5c30); d.q.p.path((s ? [d.at([-3, y - 3]), d.at([10, y + 0.6])] : [d.at([-7, y - 3]), d.at([8, y + 1.4])]).map((v) => v.map(Math.round)), 0x2c1a18); cover(s ? 8.4 : 3.8, y + 1.6, s ? 4 : 5); lines(s ? -1.4 : -6.6, y + 5); d.dot(s ? 5.4 : 0, y + 6.2, 3, 1, 0xc04050);
+    look(d, s ? [[1.8, y + 2]] : [[-3.8, y + 2]], face, 0x9c5c30); d.q.p.path((s ? [d.at([-3, y - 3]), d.at([10, y + 0.6])] : [d.at([-7, y - 3]), d.at([8, y + 1.4])]).map((v) => v.map(Math.round)), 0x2c1a18); cover(s ? 8.4 : 3.8, y + 1.6, s ? 4 : 5); lines(s ? -1.4 : -6.6, y + 5); mouth(d, s ? 5.4 : 0, y + 6.2, 3, face, 0xc04050);
     d.form(s ? [[-5.4, y + 2, 1], [-7.6, y - 4], [1, y - 7], [10.6, y - 4], [10.8, y - 1, 1], [5, y - 3], [0, y - 2.4], [-3, y + 0.4]] : [[-9.4, y + 3, 1], [-9.6, y - 4], [0, y - 7], [9.6, y - 4], [9.4, y + 3, 1], [7, y - 2.6], [0, y - 3], [-5, y - 2]], RAVEN, { R: 3, bias: 0.04 });
     hat(s ? [[-8.4, y - 4], [-8, y - 10], [-1, y - 14.6], [6, y - 12.6], [11, y - 5], [2, y - 7]] : [[-10.2, y - 4.4], [-9, y - 10.4], [-1, y - 14.6], [7, y - 12], [10.2, y - 4.4], [0, y - 7.4]], s ? [[-8.4, y - 4.6], [1, y - 7.4], [11, y - 4.9]] : [[-10.2, y - 4.8], [0, y - 7.4], [10.2, y - 4.8]]); patch(s ? 4.6 : 4.4, y - 10.4); petal(s ? -2 : -5, y - 6.6); lock(s ? -5 : -8, y + (s ? 0 : 1));
     if (!s) { d.band([[5, y - 12.4], [10, y - 9], [12 + sway * 0.5, y - 3]], 2.5, GRAPE, { bias: -0.06 }); d.blob(12 + sway * 0.5, y - 0.6, 2.2, 2.2, GOLD); }
@@ -239,7 +248,7 @@ function person(kind, dir, { step = 0, arms = 'rest', face = 'open', air = false
     if (kind === 'santa') { d.band(side ? [[-5.6, -7 + b], [5.8, -7 + b]] : [[-7.4, -7 + b], [0, -6.4 + b], [7.4, -7 + b]], 1.7, FUR); d.dot(0, -11 + b, side ? 11 : 13, 2, 0x201828); if (dir !== 'u') { d.dot(side ? 3 : 0, -11 + b, 4, 3, 0xffc838); d.dot(side ? 3 : 0, -11 + b, 2, 1, 0x7c4410); } } else { d.dot(0, -11 + b, side ? 10 : 13, 2, 0xe09828); if (dir !== 'u') d.dot(side ? 3 : 0, -11 + b, 2, 3, 0xfff088); d.form(side ? [[-5.6, -8 + b, 1], [-6.4, -5 + b, 1], [-2, -4 + b, 1], [1, -5.6 + b, 1], [4, -4 + b, 1], [6.6, -5 + b, 1], [5.8, -8 + b, 1]] : [[-7.4, -8 + b, 1], [-8, -5 + b, 1], [-4, -3.6 + b, 1], [0, -5.4 + b, 1], [4, -3.6 + b, 1], [8, -5 + b, 1], [7.4, -8 + b, 1]], w.coat, { R: 3 }); }
   }
   if (dir === 'u') { if (kind === 'knight') { shield(d.q, WALKER.cx, WALKER.foot - 12 + b, 6.6, 6.6); } for (const x of [-3.4, 3.4]) if (kind !== 'knight') pack(x); else pack(x * 2.2, 0.8); }
-  const above = dir === 'u' && arms !== 'rest'; // hands in front of somebody seen from behind are hidden by the head
+  const above = dir === 'u' && arms !== 'rest' && arms !== 'high'; // hands in front of somebody seen from behind are hidden by the head
   const reach = () => {
     if (side) {
       if (arms === 'rest') { const k = air ? -4 : step * 3.4; d.limb([-0.6, -16 + b], [k, -10.6 + b], 2.1, w.sleeve, { bias: 0.04 }); hand(k, -9.6 + b); }
@@ -250,6 +259,7 @@ function person(kind, dir, { step = 0, arms = 'rest', face = 'open', air = false
     for (const s of [-1, 1]) {
       if (arms === 'rest') { const v = -9.6 + b + (air ? -3 : s * step * 1.6), x = s * (air ? 11 : 8.2); d.limb([s * 6, -16 + b], [x, v - 1], 2.1, w.sleeve, { bias: s < 0 ? 0.04 : -0.04 }); hand(x, v); }
       else if (arms === 'cheer') { d.limb([s * 6, -16 + b], [s * 11, -24 + b], 2.1, w.sleeve); hand(s * 11.6, -26.6 + b); }
+      else if (arms === 'high') { d.band([[s * 6, -17 + b], [s * 11, -25 + b], [s * 8, -34 + b], [s * 4, -38 + b]], 2, w.sleeve); hand(s * 2.4, -39.4 + b); } // both of them over the head
       else if (arms === 'up') { d.limb([s * 6, -17 + b], [s * 9, -24 + b], 2.1, w.sleeve); hand(s * 8, -28 + b); }
       else { d.limb([s * 6, -16 + b], [s * 3.6, -11 + b], 2.1, w.sleeve); hand(s * 2.2, -9.6 + b); }
     }
@@ -261,12 +271,12 @@ function person(kind, dir, { step = 0, arms = 'rest', face = 'open', air = false
 }
 
 /** All the pictures of one hero: set.d.walk[i], set.s.use, ... */
-const POSES = { stand: {}, a: { step: 1 }, b: { step: -1 }, up: { arms: 'up' }, use: { arms: 'use' }, fly: { air: true }, ride: { ride: true, arms: 'use' } };
+const POSES = { stand: {}, a: { step: 1 }, b: { step: -1 }, up: { arms: 'up' }, high: { arms: 'high' }, use: { arms: 'use' }, fly: { air: true, face: 'smile' }, ride: { ride: true, arms: 'use', face: 'smile' } }, HAPPY = { smile: {}, a2: { step: 1 }, b2: { step: -1 } };
 function album(kind) {
   const set = {};
   for (const dir of ['d', 'u', 's', 'f', 'b']) {
     set[dir] = Object.fromEntries(Object.entries(POSES).filter(([, o]) => !(dir === 'f' || dir === 'b') || !o.arms || o.ride).map(([k, o]) => [k, person(kind, dir, o)])); // tools only point in four directions
-    if (dir !== 'u' && dir !== 'b') set[dir].blink = person(kind, dir, { face: 'blink' });
+    if (dir !== 'u' && dir !== 'b') { set[dir].blink = person(kind, dir, { face: 'blink' }); for (const [k, o] of Object.entries(HAPPY)) set[dir][k] = person(kind, dir, { ...o, face: 'smile' }); set[dir].laugh = person(kind, dir, { face: 'laugh' }); } else Object.assign(set[dir], { smile: set[dir].stand, a2: set[dir].a, b2: set[dir].b }); // nobody sees a smile from behind
   }
   set.d.cheer = person(kind, 'd', { arms: 'cheer', face: 'joy' });
   return set;
@@ -276,7 +286,7 @@ const each = (set, fn) => Object.fromEntries(Object.entries(set).map(([d, v]) =>
 // --- Nougat, the builder of Christmas Town ------------------------------------------------------------------
 export const BIG = { w: 48, h: 58, cx: 24, foot: 54 };
 function nougat({ step = 0, arms = 'rest', face = 'open' } = {}) {
-  const d = stand(BIG.w, BIG.h, BIG.cx, BIG.foot), b = step ? -1 : 0, y = -30 + b;
+  const d = stand(BIG.w, BIG.h, BIG.cx, BIG.foot, 0.78), b = step ? -1 : 0, y = -30 + b;
   for (const s of [-1, 1]) { d.limb([s * 5, -10], [s * 5.4, -4 - (s * step > 0 ? 2 : 0)], 4, BEAR); d.blob(s * 5.8, -2.6 - (s * step > 0 ? 2 : 0), 5, 3, BEAR, { bias: 0.04 }); }
   d.form([[-9, -24 + b], [9, -24 + b], [13.6, -12 + b], [10, -4 + b], [0, -3 + b], [-10, -4 + b], [-13.6, -12 + b]], BEAR, { R: 10 });
   d.blob(0, -12 + b, 8, 7, BEAR, { bias: 0.16, ink: 0xc8cce4 });

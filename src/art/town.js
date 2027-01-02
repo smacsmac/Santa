@@ -172,11 +172,14 @@ function crop(i) {
 }
 
 // --- Tools, lying at any angle, and what fits in a pocket ----------------------------------------------------------
-/** The edge of an axe or a hoe is on the side of a turn to the right; side = -1 puts it on the other one. */
+/** The edge of an axe or a hoe is on the side of a turn to the right; side = -1 puts it on the other one, side = 0 turns it towards whoever is looking. */
 function tool(q, kind, x, y, a, len, side = 1) {
-  const c = Math.cos(a), s = Math.sin(a), at = (u, v0, z, v = v0 * (EDGED.includes(kind) ? -side : 1)) => (z ? [x + c * u - s * v, y + s * u + c * v, 1] : [x + c * u - s * v, y + s * u + c * v]), form = (pts, col, o) => q.S(q.shape(pts.map((p) => at(...p)), 5), col, { R: 3, ...o });
+  const c = Math.cos(a), s = Math.sin(a), at = (u, v0, z, v = v0 * (EDGED.includes(kind) && side ? -side : 1)) => (z ? [x + c * u - s * v, y + s * u + c * v, 1] : [x + c * u - s * v, y + s * u + c * v]), form = (pts, col, o) => q.S(q.shape(pts.map((p) => at(...p)), 5), col, { R: 3, ...o });
   if (kind === 'sword') { form([[3, -1.6, 1], [len, -1.6, 1], [len + 4, 0, 1], [len, 1.6, 1], [3, 1.6, 1]], STEEL, { bias: 0.12 }); q.S(q.M().capsule(...at(2.6, -4), 1.2, ...at(2.6, 4), 1.2), GOLD, { R: 2 }); q.S(q.M().capsule(...at(-3, 0), 1.3, ...at(1.6, 0), 1.3), LEATHER, { R: 2 }); return; }
   q.S(q.M().capsule(...at(-2, 0), 1.2, ...at(len - 1, 0), 1.2), WOOD, { R: 2, bias: 0.05 });
+  // Straight at us, or straight away: the edge is seen from the front
+  if (!side && kind === 'axe') { form([[len - 5, -3, 1], [len - 5, 3, 1], [len + 2, 5], [len + 4.6, 5.4, 1], [len + 5.6, 0], [len + 4.6, -5.4, 1], [len + 2, -5]], CRIMSON, { R: 3.4 }); q.p.path([at(len + 4.2, -5), at(len + 5, 0), at(len + 4.2, 5)].map((v) => v.map(Math.round)), 0xf4f8ff); return; }
+  if (!side && kind === 'hoe') { form([[len - 2, -6, 1], [len - 2, 6, 1], [len + 4.4, 5, 1], [len + 4.4, -5, 1]], MINT, { R: 2.4 }); q.p.path([at(len + 3.8, -4), at(len + 3.8, 4)].map((v) => v.map(Math.round)), 0xf4f8ff); return; }
   if (kind === 'shovel') { form([[len - 3, -4, 1], [len + 3, -4.4], [len + 8, 0], [len + 3, 4.4], [len - 3, 4, 1]], STEEL, { R: 4 }); q.S(q.M().capsule(...at(-2.6, -2.6), 1.1, ...at(-2.6, 2.6), 1.1), CRIMSON, { R: 2 }); }
   if (kind === 'axe') { form([[len - 4, 1.6, 1], [len - 4.6, -4], [len - 7, -9, 1], [len, -10.4], [len + 5, -8.4, 1], [len + 2.4, -4], [len + 1.6, 1.6, 1]], CRIMSON, { R: 3 }); q.p.path([at(len - 6.6, -9), at(len - 1, -10.4), at(len + 4.6, -8.6)].map((v) => v.map(Math.round)), 0xf4f8ff); }
   if (kind === 'pick') form([[len - 7, -9, 1], [len, -6], [len + 2.6, 0], [len, 6], [len - 7, 9, 1], [len - 2, 5], [len - 0.6, 0], [len - 2, -5]], STEEL, { R: 2.4 });
@@ -234,6 +237,6 @@ export const townSteps = [
     a.waves = [0, 1, 2, 3].map((i) => waves(i).canvas()); a.foam = [0, 1, 2, 3].map((s) => [0, 1, 2, 3].map((i) => foam(s, i).canvas()));
   },
   (a) => { a.town = Object.fromEntries(Object.entries(things).map(([k, f]) => [k, still(f())])); a.town.flag = [still(flag(CRIMSON)), still(flag(ROYAL))]; a.town.fire = [0, 1, 2].map((i) => still(fire(i))); a.town.crop = [0, 1, 2, 3, 4].map((i) => still(crop(i))); },
-  (a) => { a.icons = Object.fromEntries(Object.entries(ICONS).map(([k, f]) => [k, f().canvas()])); a.held = Object.fromEntries([...TOOLS.map((k) => [k, held(k).canvas()]), ...EDGED.map((k) => [`${k}2`, held(k, -1).canvas()])]); a.room = [room(CRIMSON).canvas(), room(ROYAL).canvas()]; },
+  (a) => { a.icons = Object.fromEntries(Object.entries(ICONS).map(([k, f]) => [k, f().canvas()])); a.held = Object.fromEntries([...TOOLS.map((k) => [k, held(k).canvas()]), ...EDGED.map((k) => [`${k}0`, held(k, 0).canvas()])]); a.room = [room(CRIMSON).canvas(), room(ROYAL).canvas()]; },
 ];
 export { things as yard, room, fir, FIR, BARK, ROCK, ICE, LEAF, WOOD, PLUM, CANVAS, BERRY, ROYAL, pick, spot, stripes, cane, icon };

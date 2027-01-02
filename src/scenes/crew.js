@@ -152,7 +152,7 @@ export class Crew {
   token(g, art, c, i) {
     const { t } = this, look = this.looks[i], x = Math.round(c.x) + (c.deny > 46 ? Math.round(Math.sin(t * 1.9) * 3) : 0), y = Math.round(c.y) - (c.at < 0 && !c.deny ? Math.round(Math.abs(Math.sin(t * 0.08 + i)) * 2) : 0), s = TOKEN;
     g.fillStyle = '#08041a'; g.fillRect(x - 3, y - 3, s + 6, s + 6); g.fillStyle = c.ready || t % 22 < 14 ? COLOR[i] : '#ffffff'; g.fillRect(x - 2, y - 2, s + 4, s + 4); g.fillStyle = i ? '#1c3c78' : '#74283c'; g.fillRect(x, y, s, s);
-    if (art) { const set = art.walk[look].d, img = c.ready && set.cheer ? set.cheer : (t + i * 40) % 170 < 7 ? set.blink : set.stand; g.save(); g.beginPath(); g.rect(x, y, s, s); g.clip(); g.drawImage(img, x + s / 2 - WALKER.cx * 2, y + 3, WALKER.w * 2, WALKER.h * 2); g.restore(); }
+    if (art) { const set = art.walk[look].d, img = c.ready && set.cheer ? set.cheer : (t + i * 40) % 170 < 7 ? set.blink : set.smile ?? set.stand; g.save(); g.beginPath(); g.rect(x, y, s, s); g.clip(); g.drawImage(img, x + s / 2 - WALKER.cx * 2, y + 3, WALKER.w * 2, WALKER.h * 2); g.restore(); }
     g.fillStyle = COLOR[i]; g.fillRect(x, y + s - 13, 24, 13); drawText(g, `${i + 1}P`, x + 12, y + s - 11, { style: 'ink' });
     if (c.ready || c.deny) { const str = tr(c.deny ? c.why : 'READY!'), W = str.length * 8 + 8; g.fillStyle = 'rgba(8,4,26,0.9)'; g.fillRect(x + s / 2 - W / 2, y - 14, W, 13); drawText(g, str, x + s / 2, y - 11, { style: c.deny ? 'red' : 'gold' }); }
     if (c.at < 0) for (const d of [-1, 1]) { g.fillStyle = (t + i * 11) % 40 < 26 ? '#ffd048' : '#fff8d0'; const X = x + s / 2 + d * (s / 2 + 10 + ((t >> 3) % 3)); for (let k = 0; k < 7; k++) g.fillRect(X + d * (6 - k), y + s / 2 - k, 1, k * 2 + 1); }

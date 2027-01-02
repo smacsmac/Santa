@@ -43,7 +43,7 @@ const OWNED = ['igloo', 'igloo2', 'hitch'], HOME = /^home(\d)$/;
 export function trade(farm, a, b) {
   const flip = (i) => (i === a ? b : i === b ? a : i), list = (l) => FOLK.map((_, i) => l?.[flip(i)] ?? null), { farm: land, ...rest } = farm.regions ?? {};
   return {
-    ...farm, homes: list(farm.homes), chests: list(farm.chests), posts: list(farm.posts),
+    ...farm, homes: list(farm.homes), chests: list(farm.chests), posts: list(farm.posts), ...(farm.purses ? { purses: list(farm.purses).map((n) => n ?? 0), sacks: Object.fromEntries(Object.entries(farm.sacks ?? {}).map(([k, v]) => [flip(Number(k)), v])) } : {}),
     people: list(farm.people).map((p) => p && { ...p, place: p.place?.replace(HOME, (_, n) => `home${flip(Number(n))}`) }),
     trunks: Object.fromEntries(Object.entries(farm.trunks ?? {}).map(([k, v]) => [k >= 900 ? 900 + flip(k - 900) : k, v])), // dressers
     herd: farm.herd?.map((d) => (d.owner === null ? d : { ...d, owner: flip(d.owner) })),

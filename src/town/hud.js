@@ -6,8 +6,10 @@ import { plate, bigText, wrap, sprite } from '../stage/draw.js';
 import { JUMP_PAD, SABER_PAD, PAUSE_PAD, BELL_PAD, HOLD_PAD } from '../core/input.js';
 import { swapButton } from '../stage/hud.js';
 import { frame, square, steps } from './panel.js';
+import { iconOf } from './effects.js';
+import { nameOf as whoIs } from './folk.js';
 import { bauble, weekday, date, season, hour, DAWN } from './clock.js';
-import { COLS, ROWS, HOUR, DISH_OF, drawItem, nameOf, count, ITEMS } from './items.js';
+import { COLS, ROWS, HOUR, drawItem, nameOf, count, ITEMS } from './items.js';
 import { SNOW_NEEDED } from './talk.js';
 import { isRod } from './fishing.js';
 import { herdOf } from './reindeer.js';
@@ -34,7 +36,9 @@ export function drawClock(g, S) {
   // A snowflake for the season
   const X = x + w - 12, Y = y + 24; g.fillStyle = C.text === 'ink' ? '#4890d8' : '#a0d8ff'; g.fillRect(X, Y - 5, 1, 11); g.fillRect(X - 5, Y, 11, 1); for (const [i, j] of [[-3, -3], [3, 3], [3, -3], [-3, 3], [-2, -2], [2, 2], [2, -2], [-2, 2]]) g.fillRect(X + i, Y + j, 1, 1); g.fillRect(X - 1, Y - 4, 3, 1); g.fillRect(X - 1, Y + 4, 3, 1); g.fillRect(X - 4, Y - 1, 1, 3); g.fillRect(X + 4, Y - 1, 1, 3);
   g.drawImage(S.art.icons.coin, 0, 0, 20, 20, L - 2, y + 31, 16, 16);
-  drawText(g, String(Math.round(S.purse)), x + w - 5, y + 35, { align: 'right', style: C.text });
+  const n = (p) => { const v = Math.round(p.purse ?? S.coins(p)); return v > 99999 ? `${Math.floor(v / 1000)}K` : String(v); }, duo = S.purses && S.team.length > 1;
+  drawText(g, n(S.team[duo ? 1 : 0]), x + w - 5, y + 35, { align: 'right', style: C.text });
+  if (duo) { drawText(g, n(S.team[0]), L + 13, y + 35, { align: 'left', style: C.text }); g.fillStyle = C.rule; g.fillRect(L + 57, y + 33, 1, 11); } // two purses: each on the side of whoever it belongs to
 }
 export function goal(S, p) {
   const n = count(p.bag, 'snow'), R = S.region(p), has = (id) => count(p.bag, id) > 0;
@@ -99,7 +103,7 @@ function effects(g, S, p, X, right) {
   Object.entries(p.fx).filter(([, n]) => n > 0).forEach(([k, n], i, all) => {
     const step = S.team.length > 1 && all.length > 4 ? 23 : 28, x = right ? X - 30 - i * step : X + 112 + i * step;
     if (n < 500 && S.t % 30 < 10) return;
-    plate(g, x, 3, 25, 24, 0.5); g.drawImage(S.art.icons[DISH_OF[k]], x + 2, 3); drawText(g, `${Math.ceil(n / HOUR)}H`, x + 26, 17, { align: 'right', style: 'gold' });
+    plate(g, x, 3, 25, 24, 0.5); g.drawImage(iconOf(S, k), x + 2, 3); drawText(g, `${Math.ceil(n / HOUR)}H`, x + 26, 17, { align: 'right', style: 'gold' });
   });
 }
 /** What to do next: a line of text, and if something has to be collected, how much of it there is. */
@@ -190,13 +194,16 @@ export function drawShout(g, S) {
 export function drawNight(g, S) {
   const n = S.card;
   if (!n) return;
-  const rows = n.sold.slice(0, 6), H = 118 + rows.length * 22, y = Math.round(180 - H / 2), C = themeOf(S.team[0]);
   g.fillStyle = '#ffffff'; for (let i = 0; i < 70; i++) { const x = (i * 97) % 640, v = (i * 53) % 360; if ((S.t + i * 13) % 90 > 12) g.fillRect(x, v, i % 5 ? 1 : 2, i % 5 ? 1 : 2); }
-  frame(g, 180, y, 280, H, C.fill);
-  drawText(g, `${tr(weekday(n.day))} ${date(n.day)} - ${tr('GOOD NIGHT!')}`, 320, y + 12, { style: C.head });
-  if (!rows.length) drawText(g, tr('NOTHING SOLD TODAY'), 320, y + 42, { style: C.text });
-  rows.forEach((r, i) => { if (n.t < 20 + i * 16) return; const Y = y + 32 + i * 22; g.drawImage(S.art.icons[r.id], 198, Y); drawText(g, `${tr(ITEMS[r.id].name)} x${r.n}`.replace('x', '- '), 224, Y + 6, { align: 'left', style: C.text }); drawText(g, String(r.sum), 440, Y + 6, { align: 'right', style: C.text }); });
-  const b = y + H - 48; g.fillStyle = C.rule; g.fillRect(196, b - 6, 248, 1);
-  drawText(g, tr('TOTAL'), 198, b + 4, { align: 'left', style: C.head }); g.drawImage(S.art.icons.coin, 420, b - 2); drawText(g, String(Math.round(n.shown)), 414, b + 4, { align: 'right', style: C.head });
-  if (n.t > 40 && S.t % 50 < 34) drawText(g, tr('CONTINUE'), 320, y + H - 18, { style: C.text });
+  const lines = Math.max(...n.bills.map((b) => Math.min(6, b.sold.length))), H = 118 + lines * 22, y = Math.round(180 - H / 2), two = n.bills.length > 1;
+  n.bills.forEach((b, k) => {
+    const X = two ? 20 + k * 308 : 180, mid = X + 140 + (two ? 6 : 0), W = two ? 292 : 280, C = themeOf(b.p ?? S.team[0]), rows = b.sold.slice(0, 6), end = X + W - 20; frame(g, X, y, W, H, C.fill);
+    drawText(g, two ? tr(whoIs(b.p.own)) : `${tr(weekday(n.day))} ${date(n.day)} - ${tr('GOOD NIGHT!')}`, mid, y + 12, { style: C.head });
+    if (!rows.length) drawText(g, tr('NOTHING SOLD TODAY'), mid, y + 42, { style: C.text });
+    rows.forEach((r, i) => { if (n.t < 20 + i * 16) return; const Y = y + 32 + i * 22; g.drawImage(S.art.icons[r.id], X + 18, Y); drawText(g, `${tr(ITEMS[r.id].name)} - ${r.n}`, X + 44, Y + 6, { align: 'left', style: C.text }); drawText(g, String(r.sum), end, Y + 6, { align: 'right', style: C.text }); });
+    const v = y + H - 48; g.fillStyle = C.rule; g.fillRect(X + 16, v - 6, W - 32, 1);
+    drawText(g, tr('TOTAL'), X + 18, v + 4, { align: 'left', style: C.head }); g.drawImage(S.art.icons.coin, end - 20, v - 2); drawText(g, String(Math.round(b.shown)), end - 26, v + 4, { align: 'right', style: C.head });
+    if (!two && n.t > 40 && S.t % 50 < 34) drawText(g, tr('CONTINUE'), mid, y + H - 18, { style: C.text });
+  });
+  if (two) { drawText(g, `${tr(weekday(n.day))} ${date(n.day)} - ${tr('GOOD NIGHT!')}`, 320, y - 20, { style: 'gold' }); if (n.t > 40 && S.t % 50 < 34) drawText(g, tr('CONTINUE'), 320, y + H + 14, { style: 'white' }); }
 }

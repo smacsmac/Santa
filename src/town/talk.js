@@ -52,7 +52,7 @@ const textOf = (c) => tr(c.s ?? c);
 /** What it costs, along the right side of its line; returns how wide that is. x: the right edge, or null just to measure. */
 function cost(g, S, p, c, x, y, on) {
   const C = themeOf(p);
-  const bits = c.price ? [[c.price, 'coin', S.money < c.price]] : c.gain ? [[`+${c.gain}`, 'coin', false]] : c.bill ? Object.keys(c.bill).map((id) => [c.bill[id], id, have(S, p, id) < c.bill[id]]) : [];
+  const bits = c.price ? [[c.price, 'coin', S.coins(p) < c.price]] : c.gain ? [[`+${c.gain}`, 'coin', false]] : c.bill ? Object.keys(c.bill).map((id) => [c.bill[id], id, have(S, p, id) < c.bill[id]]) : [];
   let w = 0;
   if (c.heart) { if (x !== null) { pip(g, x - 11, y + 6, 0.5); g.drawImage(text('+', { style: on ? C.on : C.text }), x - 23, y + 3); } return 24; }
   for (const [n, id, short] of bits.reverse()) { const s = String(n); if (x !== null) { g.drawImage(S.art.icons[id], x - w - 17, y + 1, 18, 18); const a = g.globalAlpha; if (short && C.low === C.on) g.globalAlpha = a * 0.55; g.drawImage(text(s, { style: short ? C.low : on ? C.on : C.text }), x - w - 21 - s.length * 8, y + 3); g.globalAlpha = a; } w += s.length * 8 + 26; }
@@ -131,15 +131,15 @@ function* cheeses(N) {
 }
 /** Pay, or be told kindly that it will not do. */
 function* buy(S, p, N, id, n, cost) {
-  if (S.money < cost) { S.sound('deny'); yield* N('OH, YOU DO NOT HAVE ENOUGH COINS. SELL SOMETHING FIRST!'); return false; }
+  if (S.coins(p) < cost) { S.sound('deny'); yield* N('OH, YOU DO NOT HAVE ENOUGH COINS. SELL SOMETHING FIRST!'); return false; }
   if (!room(p.bag, id)) { S.sound('deny'); yield* N('YOUR BAG IS FULL!'); return false; }
-  S.money -= cost; stow(p.bag, id, n); S.got(p, id, n); S.sound('coin'); S.save();
+  S.earn(p, -cost); stow(p.bag, id, n); S.got(p, id, n); S.sound('coin'); S.save();
   return true;
 }
 /** Conversations with one player, started by the green button. */
 export const TALKS = {
   *sign(S, p, t) { yield* say(S, p, null, t.says === 'mine' && !shutIn(S) ? 'THE OLD MINE. THE ENTRANCE IS OPEN! THE DEEP WILL FOLLOW SOON. THERE IS COPPER IN THE ROCKS NEARBY.' : SIGNS[t.kind === 'barrier' ? S.region(p).name + (t.says === 'e' ? 'E' : 'N') : t.says]); },
-  *boat(S, p) { yield* say(S, p, p.look, S.money >= REPAIR ? 'WE HAVE ENOUGH COINS! LET US SEE NOUGAT.' : 'WHAT A HOLE! WE NEED 5000 COINS TO REPAIR IT.'); },
+  *boat(S, p) { yield* say(S, p, p.look, S.wealth() >= REPAIR ? 'WE HAVE ENOUGH COINS! LET US SEE NOUGAT.' : 'WHAT A HOLE! WE NEED 5000 COINS TO REPAIR IT.'); },
   *hearth(S, p) { yield* say(S, p, p.look, p.hearts < 5 ? 'AAAH, THAT DOES ME GOOD! ALL MY HEARTS ARE BACK.' : 'MMM, NICE AND WARM!'); if (p.hearts < 5) { p.hearts = 5; S.sound('heal'); p.cheer = 40; } },
   *books(S, p, t) { t.said = ((t.said ?? Math.floor(Math.random() * BOOKS.length)) + 1) % BOOKS.length; yield* say(S, p, null, BOOKS[t.said]); },
   *armchair(S, p) { yield* say(S, p, p.look, 'THE SOFTEST ARMCHAIR ON THE ISLAND. FIVE MORE MINUTES...'); },
@@ -195,21 +195,21 @@ export const TALKS = {
       S.told.add('moustache'); S.save(); return;
     }
     if (Object.keys(FISH).every((id) => S.fish[id]) && !S.told.has('allfish')) {
-      yield* N('TEN KINDS OF FISH! ALL OF THEM! IN FORTY YEARS I NEVER SAW THAT!'); S.told.add('allfish'); S.money += 500; S.sting('win'); p.cheer = 80;
+      yield* N('TEN KINDS OF FISH! ALL OF THEM! IN FORTY YEARS I NEVER SAW THAT!'); S.told.add('allfish'); S.earnAll(500); S.sting('win'); p.cheer = 80;
       yield* N('HERE ARE 500 COINS. YOU ARE THE BEST ANGLER ON THE ISLAND!'); S.save(); return;
     }
     const all = catches(p.bag), sum = all.reduce((a, s) => a + s.n * ITEMS[s.id].price, 0), best = Math.max(...p.bag.filter((s) => s && isRod(s.id)).map((s) => RANKS.indexOf(s.id))), more = RANKS.slice(best + 1), pickd = yield* N(some(['AHOY! ARE THEY BITING TODAY?', 'A GOOD DAY TO GET YOUR FEET WET!', 'HAVE YOU SEEN MY TANK? EVERY FISH YOU CATCH GETS A FRIEND IN IT.']), [{ s: 'SELL MY FISH', icon: all.length ? all.reduce((a, s) => (ITEMS[s.id].price > ITEMS[a.id].price ? s : a)).id : 'trout', gain: sum }, { s: '5 BAITS', icon: 'bait', price: 5 * BAIT_COST }, ...(more.length ? [{ s: 'A BETTER ROD', icon: more[0] }] : []), 'GOODBYE!']);
     if (pickd === 0) {
       if (!sum) { yield* N('NOT ONE FISH IN YOUR BAG! THE RIVER IS JUST OUTSIDE.'); return; }
       p.bag.forEach((s, i) => { if (s && FISH[s.id]) p.bag[i] = null; });
-      S.money += sum; S.sound('coin'); S.sound('confirm'); S.told.add('soldfish'); S.save();
+      S.earn(p, sum); S.sound('coin'); S.sound('confirm'); S.told.add('soldfish'); S.save();
       yield* N(fill('WHAT BEAUTIES! HERE ARE {n} COINS.', { n: sum }));
     } else if (pickd === 1) { if (yield* buy(S, p, N, 'bait', 5, 5 * BAIT_COST)) yield* N('COOKIE CRUMBS! WITH THEM IN YOUR BAG, FISH BITE TWICE AS FAST.'); } else if (pickd === 2 && more.length) {
       const k = yield* N('LONGER CANDY CANE, QUICKER BITES, BIGGER FISH! WHICH ONE?', [...more.map((id) => ({ s: ITEMS[id].name, icon: id, price: RODS[id].cost, note: RODS[id].says })), 'NOT TODAY']), id = more[k];
       if (!id) return;
-      if (S.money < RODS[id].cost) { S.sound('deny'); yield* N(fill('A FINE CHOICE! BUT YOU STILL NEED {n} COINS.', { n: RODS[id].cost - S.money })); return; }
+      if (S.coins(p) < RODS[id].cost) { S.sound('deny'); yield* N(fill('A FINE CHOICE! BUT YOU STILL NEED {n} COINS.', { n: RODS[id].cost - S.coins(p) })); return; }
       // The new one goes where the old one was; Moustache keeps the old one
-      S.money -= RODS[id].cost; S.sound('coin'); p.bag.forEach((s, i) => { if (s && isRod(s.id)) p.bag[i] = null; }); stow(p.bag, id); S.got(p, id, 1); S.save();
+      S.earn(p, -RODS[id].cost); S.sound('coin'); p.bag.forEach((s, i) => { if (s && isRod(s.id)) p.bag[i] = null; }); stow(p.bag, id); S.got(p, id, 1); S.save();
       S.sting('found'); p.cheer = 70; const i = p.bag.findIndex((s) => s?.id === id); p.row = Math.floor(i / 10); p.sel = i % 10; p.show = 90;
       yield* N(RODS[id].says); yield* N('I KEEP THE OLD ONE FOR SOMEBODY WHO IS JUST STARTING.');
     }
@@ -227,7 +227,7 @@ export const TALKS = {
     if (k === 1) {
       if (!today.left) { yield* N('THANK YOU! WE HAVE ALL THE FISH WE NEED TODAY. NEW DISH TOMORROW!'); return; }
       if (!n) { yield* N(fill('TODAY I AM COOKING: {fish}. BRING ME {n}, I PAY {c} COINS EACH!', { fish: name, n: today.left, c: pay })); return; }
-      take(p.bag, today.id, n); S.dish.n += n; S.money += n * pay; S.sound('coin'); S.sound('confirm'); S.save();
+      take(p.bag, today.id, n); S.dish.n += n; S.earn(p, n * pay); S.sound('coin'); S.sound('confirm'); S.save();
       yield* N(fill('EXACTLY WHAT I NEEDED! HERE ARE {n} COINS.', { n: n * pay }));
       if (S.dish.n >= SERVINGS && room(p.bag, 'pudding')) { yield* N('AND BECAUSE YOU BROUGHT ALL THREE: A GOLDEN PUDDING, JUST FOR YOU!'); stow(p.bag, 'pudding'); S.got(p, 'pudding', 1); S.sting('friend'); S.save(); }
     } else if (k === 0) {
@@ -272,12 +272,12 @@ export const TALKS = {
     if (k === 4) { yield* lost(S, p, N); return; }
     if (k < 4) {
       const n = k > 2 ? 1 : 5, cost = n * SEED_COST;
-      if (S.money < cost) { S.sound('deny'); yield* N('OH, YOU DO NOT HAVE ENOUGH COINS. SELL SOMETHING FIRST!'); return; }
+      if (S.coins(p) < cost) { S.sound('deny'); yield* N('OH, YOU DO NOT HAVE ENOUGH COINS. SELL SOMETHING FIRST!'); return; }
       if (!room(p.bag, 'seeds')) { S.sound('deny'); yield* N('YOUR BAG IS FULL!'); return; }
-      S.money -= cost; stow(p.bag, 'seeds', n); S.got(p, 'seeds', n); S.sound('coin');
+      S.earn(p, -cost); stow(p.bag, 'seeds', n); S.got(p, 'seeds', n); S.sound('coin');
       yield* N('HERE YOU ARE! THREE NIGHTS, AND THEY ARE RIPE.');
     } else if (k === 5) {
-      if (S.money < REPAIR) { yield* N(tr('YOU HAVE {n} COINS OUT OF 5000. KEEP GOING!').replace('{n}', S.money)); return; }
+      if (S.wealth() < REPAIR) { yield* N(tr(S.purses ? 'TOGETHER, YOU HAVE {n} COINS OUT OF 5000. KEEP GOING!' : 'YOU HAVE {n} COINS OUT OF 5000. KEEP GOING!').replace('{n}', S.wealth())); return; }
       yield* N('5000 COINS! INCREDIBLE! BUT... WAIT A MOMENT.');
       yield* N('LOOK WHAT I FOUND IN MY TOOLBOX: AN OLD PLAN! THAT IS NOT A BOAT...');
       yield* N('IT IS A SLEIGH! A SLEIGH THAT FLIES! LET ME STUDY THIS. KEEP YOUR COINS SAFE!');

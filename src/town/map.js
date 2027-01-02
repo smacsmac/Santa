@@ -108,7 +108,7 @@ export function drawMap(g, S, p) {
     g.fillStyle = '#140c1e'; g.beginPath(); g.moveTo(x - 5, Y + r - 3); g.lineTo(x + 5, Y + r - 3); g.lineTo(x, y + 1); g.fill(); g.beginPath(); g.arc(x, Y, r + 2, 0, 7); g.fill();
     g.fillStyle = lit ? '#ffd048' : q.dot ?? '#e8e0f4'; g.beginPath(); g.arc(x, Y, r + 1, 0, 7); g.fill();
     g.save(); g.beginPath(); g.arc(x, Y, r - 0.5, 0, 7); g.clip(); g.fillStyle = q.deer ? '#5c50a8' : '#b8dcf4'; g.fillRect(x - r, Y - r, r * 2, r * 2); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-    if (q.deer) g.drawImage(suit(S, q.deer).d.stand, DEER.cx - 17, DEER.foot - 54, 34, 34, x - r, Y - r, r * 2, r * 2); else { const f = S.art.faces[q.who], img = f.calm ?? f.open; g.drawImage(img, x - r - 1, Y - r - 1, r * 2 + 2, r * 2 + 2); }
+    if (q.deer) g.drawImage(suit(S, q.deer).d.stand, DEER.cx - 21, DEER.foot - 67, 42, 42, x - r, Y - r, r * 2, r * 2); else { const f = S.art.faces[q.who], img = f.calm ?? f.open; g.drawImage(img, x - r - 1, Y - r - 1, r * 2 + 2, r * 2 + 2); }
     g.restore(); g.imageSmoothingEnabled = false;
   }
   g.restore();

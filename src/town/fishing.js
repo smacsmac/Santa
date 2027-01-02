@@ -108,11 +108,11 @@ export function fish(S, p, c) {
 function land(S, R, p, l) {
   Object.assign(l, { st: 'got', t: 0, still: false });
   S.sound('splash'); R.bits.push(...S.puff(l.fx, l.fy, 14, '#d8f4ff', 12)); p.dir = 'd'; p.hints.length = 0;
-  if (l.id === 'sock') { l.coins = 5 + Math.floor(Math.random() * 5) * 5; S.money += l.coins; S.sound('coin'); return; }
+  if (l.id === 'sock') { l.coins = 5 + Math.floor(Math.random() * 5) * 5; S.earn(p, l.coins); S.sound('coin'); return; }
   l.first = !S.fish[l.id]; S.fish[l.id] = (S.fish[l.id] ?? 0) + 1; S.told.add('fished');
   // How long is it? A record is worth a tip
   const best = S.sizes[l.id] ?? 0; l.cm = Math.max(5, Math.round(FISH[l.id].cm * (0.72 + Math.random() ** 1.5 * RODS[l.rod].big) * (1 + 0.2 * l.far)));
-  if (l.cm > best) { S.sizes[l.id] = l.cm; if (best) { l.record = Math.ceil(ITEMS[l.id].price / 2); S.money += l.record; } }
+  if (l.cm > best) { S.sizes[l.id] = l.cm; if (best) { l.record = Math.ceil(ITEMS[l.id].price / 2); S.earn(p, l.record); } }
   if (l.gift?.k >= 1) unwrap(S, R, p, l);
   if (l.id === 'flake' && l.first) S.hint(p, 'EAT THIS FISH AND YOU ARE AS QUIET AS SNOW!');
   if (room(p.bag, l.id)) { stow(p.bag, l.id, 1); S.got(p, l.id, 1); } else S.drop(R, l.id, 1, p.x, p.y + 6);
@@ -122,7 +122,7 @@ function land(S, R, p, l) {
 const PRESENTS = [['bait', 5], ['seeds', 3], ['holly', 3], ['cane', 2], ['cocoa', 1], ['cloud', 1], [null, 40], [null, 60]];
 function unwrap(S, R, p, l) {
   const [id, n] = PRESENTS[Math.floor(Math.random() * PRESENTS.length)];
-  if (!id) { S.money += n; l.present = [null, n]; S.sound('coin'); return; }
+  if (!id) { S.earn(p, n); l.present = [null, n]; S.sound('coin'); return; }
   l.present = [id, n]; if (room(p.bag, id)) { stow(p.bag, id, n); S.got(p, id, n); } else S.drop(R, id, n, p.x, p.y + 6);
 }
 

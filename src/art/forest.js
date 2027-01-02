@@ -194,7 +194,7 @@ function robin(i) { const d = stand(18, 16, 9, 13); if (i > 1) d.form([[0, -6, 1
 const eyes2 = (d, spots, face) => { for (const [x, y] of spots) { if (face === 'blink') { d.dot(x, y + 1, 4, 1, DARK); continue; } d.dot(x, y, 4, 5, DARK); d.dot(x - 0.6, y - 1, 1, 2, 0xffffff); d.dot(x + 1, y + 1.4, 1, 1, 0xc89070); } };
 /** A squirrel with an acorn for a hat. */
 function squirrel({ face = 'open' } = {}) {
-  const d = stand(BIG.w, BIG.h, BIG.cx, BIG.foot), y = -27, tex = (a, b) => Math.sin(a * 1.1 + b * 0.5) * 0.08;
+  const d = stand(BIG.w, BIG.h, BIG.cx, BIG.foot, 0.82), y = -27, tex = (a, b) => Math.sin(a * 1.1 + b * 0.5) * 0.08;
   // The tail goes first: it is larger than she is
   d.form([[4, -5], [13, -4], [20, -12], [18.6, -24], [21, -34], [17, -43], [9, -42], [7, -34], [11, -30], [9, -20], [5, -13]], RUSSET, { R: 9, tex }); d.form([[8, -9], [14, -11], [14.6, -22], [17, -33], [13.6, -38.4], [11, -35], [13, -28], [11, -18]], CREAM, { R: 5, w: 0, bias: -0.05 });
   for (const s of [-1, 1]) d.blob(s * 5, -2.2, 5.4, 3, RUSSET);

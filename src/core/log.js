@@ -2,7 +2,7 @@
 // never sent anywhere. log.html shows it, for grown-ups who want to know, or to pass it on.
 const KEY = 'santa.log', MOST = 600, LONG = 700;
 /** Which game this is. Changed by hand, whenever something goes out. */
-export const EDITION = '2027-01-02 A';
+export const EDITION = '2027-01-02 B';
 let lines = [], late = 0;
 try { lines = JSON.parse(localStorage.getItem(KEY)) ?? []; if (!Array.isArray(lines)) lines = []; } catch { /* a new diary, then */ }
 

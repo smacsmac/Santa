@@ -196,15 +196,15 @@ function stall(col, k) {
 }
 /** A nutcracker, who guards the door and takes it seriously. */
 function guard({ face = 'open' } = {}) {
-  const d = stand(BIG.w, 86, BIG.cx, 82), dark = 0x1c1020;
+  const d = stand(BIG.w, 86, BIG.cx, 82, 0.84), dark = 0x1c1020;
   for (const s of [-1, 1]) { d.limb([s * 5, -4], [s * 5, -14], 3.6, FUR); d.form([[s * 1.4, 0, 1], [s * 1.6, -8, 1], [s * 8.4, -8, 1], [s * 9.4, 0, 1]], BLACK, { R: 3 }); }
   d.form([[-10, -13, 1], [-11, -30], [11, -30], [10, -13, 1]], CRIMSON, { R: 8 }); d.dot(0, -15, 21, 3, 0xffd040); d.dot(0, -15, 4, 4, 0xfff0a0); for (const y of [-26, -21]) for (const s of [-1, 1]) d.dot(s * 4, y, 7, 1, 0xffd040); d.dot(0, -24, 2, 12, 0xffffff);
   for (const s of [-1, 1]) { d.limb([s * 12.6, -28], [s * 14, -16], 3.4, CRIMSON, { bias: s < 0 ? 0.03 : -0.05 }); d.blob(s * 14, -13, 3, 3, FUR); d.blob(s * 12, -30.4, 4.6, 2.4, GOLD); }
-  { const m = d.q.M().stroke([[18.4, 0], [18.4, -46], [16.6, -52], [12.6, -54]].map((v) => [d.cx + v[0], d.foot + v[1]]), 1.9); d.q.S(m, FUR, { R: 2 }); stripes(d, m, 0xe03048, 7, 1); } // a candy cane does no harm
+  { const m = d.q.M().stroke([[18.4, 0], [18.4, -46], [16.6, -52], [12.6, -54]].map(d.at), 1.7); d.q.S(m, FUR, { R: 2 }); stripes(d, m, 0xe03048, 7, 1); } // a candy cane does no harm
   d.form([[-10, -31, 1], [-11, -47, 1], [11, -47, 1], [10, -31, 1]], PEACH, { R: 7, bias: 0.12 }); d.form([[-10, -32], [-11, -39], [-6, -38], [0, -37], [6, -38], [11, -39], [10, -32], [5, -27], [0, -24, 1], [-5, -27]], FUR, { R: 5 });
   for (const s of [-1, 1]) { if (face === 'blink') d.dot(s * 5, -42.6, 4, 1, dark); else { d.dot(s * 5, -43, 3, 5, dark); d.dot(s * 5 - 0.6, -44.4, 1, 2, 0xffffff); } d.dot(s * 5, -47.4, 5, 1, 0x8c7c78); d.dot(s * 8.6, -39.6, 3, 2, 0xf88c94); d.form([[0, -39], [s * 7, -38.6], [s * 10, -41.4, 1], [s * 6, -36.4]], FUR, { R: 2 }); } d.blob(0, -40.4, 2, 1.8, ROSE);
-  if (face === 'talk') { d.q.p.rect(d.cx - 4, d.foot - 36, 8, 7, dark).rect(d.cx - 3, d.foot - 36, 6, 2, 0xffffff).rect(d.cx - 3, d.foot - 31, 6, 2, 0xffffff); } else { d.q.p.rect(d.cx - 4, d.foot - 36, 8, 3, dark).rect(d.cx - 3, d.foot - 36, 6, 2, 0xffffff); }
-  d.form([[-11, -47, 1], [-12, -66], [0, -69], [12, -66], [11, -47, 1]], BLACK, { R: 8, bias: 0.05 }); d.dot(0, -48, 23, 3, 0xffd040); star(d.q, d.cx, d.foot - 57, 5, 0); d.limb([0, -68], [0, -75], 2.4, CRIMSON); d.blob(0, -77, 3, 3, FUR);
+  if (face === 'talk') { d.q.p.rect(d.cx - 4, d.foot - 30, 8, 6, dark).rect(d.cx - 3, d.foot - 30, 6, 2, 0xffffff).rect(d.cx - 3, d.foot - 26, 6, 2, 0xffffff); } else { d.q.p.rect(d.cx - 4, d.foot - 30, 8, 3, dark).rect(d.cx - 3, d.foot - 30, 6, 2, 0xffffff); }
+  d.form([[-11, -47, 1], [-12, -66], [0, -69], [12, -66], [11, -47, 1]], BLACK, { R: 8, bias: 0.05 }); d.dot(0, -48, 23, 3, 0xffd040); star(d.q, d.cx, d.foot - 48, 4.4, 0); d.limb([0, -68], [0, -75], 2.4, CRIMSON); d.blob(0, -77, 3, 3, FUR);
   return d;
 }
 /** Three elves with one song book. i: who has the high note. */

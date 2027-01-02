@@ -8,7 +8,7 @@ import { T, BARK, ROCK, ICE, LEAF, WOOD, PLUM, CANVAS, BERRY, ROYAL, pick, spot,
 import { things as bank, hall, garland, mat, rodIcon, GINGER, YELLOW, BRICK } from './river.js';
 
 // --- The animal -------------------------------------------------------------------------------------------
-export const DEER = { w: 64, h: 66, cx: 32, foot: 61 };
+export const DEER = { w: 80, h: 82, cx: 40, foot: 76, k: 1.22 }; // large enough for two riders, one behind the other
 const COAT = ramp([0x3c2014, 0x6c3c20, 0xa06434, 0xc88c50, 0xe4b478, 0xf8dcac], 9), PALE = ramp([0x786878, 0xb0a0a4, 0xe0d4cc, 0xf8f0e6, 0xfffdf8], 8), HORN = ramp([0x4c3020, 0x8c6440, 0xc8a070, 0xecd4a4, 0xfff4d4], 7), HOOF = ramp([0x140c14, 0x2c2028, 0x4c3c44, 0x7c6c74], 5);
 /** Five coats; the first is the one it is painted in. */
 export const COATS = [COAT, ramp([0x5c5878, 0x948eac, 0xc8c4d4, 0xe8e4ec, 0xf8f6fa, 0xffffff], 9), ramp([0x1c1018, 0x382020, 0x583428, 0x7c4c38, 0xa06c50, 0xc89878], 9), ramp([0x283048, 0x485474, 0x74809c, 0xa0acc0, 0xc8d4e0, 0xecf4f8], 9), ramp([0x5c2008, 0x9c4010, 0xd46c20, 0xf49840, 0xfcc478, 0xffe8b8], 9)];
@@ -25,7 +25,7 @@ const LEGS = { stand: [0, 0, 0, 0], a: [6, 3, -4, -7], b: [-5, -2, 5, 2] }; // h
 
 /** dir: d, u, s, and f and b half way between them, as in walkers.js. pose: stand, a, b, graze or blink. only: 'head' leaves everything else out. */
 function deer(dir, pose, { tame = false, nose = false, only = null } = {}) {
-  const d = stand(DEER.w, DEER.h, DEER.cx, DEER.foot), step = LEGS[pose] ?? LEGS.stand, run = pose === 'a' || pose === 'b', b = pose === 'a' ? -2 : 0, shut = pose === 'blink', snout = nose ? SNOUT : BLACK;
+  const d = stand(DEER.w, DEER.h, DEER.cx, DEER.foot, DEER.k), step = LEGS[pose] ?? LEGS.stand, run = pose === 'a' || pose === 'b', b = pose === 'a' ? -2 : 0, shut = pose === 'blink', snout = nose ? SNOUT : BLACK;
   // Antlers in one piece: a beam and its tines, joined before anything is painted
   const antler = (x, y, s, k = 1) => { const m = d.q.M(); for (const [pts, r] of [[[[0, 0], [2.4, -4.4], [6, -8.6], [6.2, -15.6]], 1.25], [[[2.2, -4], [6.6, -3.8], [8.6, -6.4]], 0.95], [[[5.8, -8.4], [10.6, -9.6], [12, -13.4]], 1]]) m.or(d.q.M().stroke(d.q.path(pts.map(([a, b]) => d.at([x + s * a * k, y + b * k ** 0.5]))), r)); d.q.S(m, HORN, { R: 2, bias: s < 0 ? 0.04 : -0.04 }); };
   const bell = (x, y) => { d.blob(x, y, 1.9, 1.9, GOLD, { R: 2 }); d.dot(x, y + 0.8, 1, 1, 0x7c4410); };

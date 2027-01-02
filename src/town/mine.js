@@ -58,7 +58,7 @@ function* freed(S) {
 /** Everybody who was dreaming wakes up here. */
 export function* emerge(S) {
   const first = !S.told.has('mined') && !played(S) && !S.told.has('plum'); S.dream.out = undefined; S.haze = 0; S.glare = 1; S.woke = S.t;
-  S.team.forEach((q, i) => { if (q.milk) standUp(q); if (q.ride) getOff(S, q, true); if (q.tame) { q.tame.d.mode = 'graze'; q.tame = null; } Object.assign(q, { place: 'mine', x: RIFT.x - 6 - i * 30, y: RIFT.y + 40 + i * 6, z: 0, vz: 0, air: false, dir: 'd', way: null, cam: null, slip: [0, 0], look2: null, hints: [], line: null, act: null, ui: null, asleep: false, rescue: null, going: null, fade: 0, trail: [] }); });
+  S.team.forEach((q, i) => { if (q.milk) standUp(q); if (q.ride) getOff(S, q, true); q.pillion = null; if (q.tame) { q.tame.d.mode = 'graze'; q.tame = null; } Object.assign(q, { place: 'mine', x: RIFT.x - 6 - i * 30, y: RIFT.y + 40 + i * 6, z: 0, vz: 0, air: false, dir: 'd', way: null, cam: null, slip: [0, 0], look2: null, hints: [], line: null, act: null, ui: null, asleep: false, rescue: null, going: null, fade: 0, trail: [] }); });
   if (first) { S.told.add('mined'); S.told.add('lost'); } S.elder = null; muster(S); if (S.elder) Object.assign(S.elder, { place: 'mine', x: RIFT.x + 24, y: RIFT.y + 46, dir: 'd' }); S.tuned = null; S.visit(); S.tune(); S.save();
   for (let i = 0; i <= 80; i++) { S.glare = 1 - i / 80; if (i === 30) S.sound('star'); yield; } S.glare = 0; S.shout = { text: tr('THE OLD MINE'), over: tr('CHRISTMAS TOWN'), t: 0 }; S.sting('found'); yield* wait(70);
   if (S.elder && first) {
@@ -95,7 +95,7 @@ export function* chatter(S, p) {
   e.said = ((e.said ?? -1) + 1) % L.length; yield* say(S, p, 'elf', L[e.said]);
 }
 export function drawElder(g, S) {
-  const e = S.elder, { art } = S, s = e.dir === 'l' || e.dir === 'r' ? 's' : e.dir, pose = e.cheer ? 'cheer' : e.z > 0 ? 'fly' : e.moving ? ['a', 'stand', 'b', 'stand'][Math.floor(e.step) % 4] : (e.t + 31) % 180 < 7 ? 'blink' : 'stand', set = art.walk.elf[e.cheer ? 'd' : s], img = set[pose] ?? set.stand, left = e.dir === 'l', y = e.y - e.z - (e.cheer ? Math.abs(Math.sin(e.cheer * 0.2)) * 5 : 0);
+  const e = S.elder, { art } = S, s = e.dir === 'l' || e.dir === 'r' ? 's' : e.dir, pose = e.cheer ? 'cheer' : e.z > 0 ? 'fly' : e.moving ? ['a2', 'smile', 'b2', 'smile'][Math.floor(e.step) % 4] : (e.t + 31) % 180 < 7 ? 'blink' : e.t % 600 < 420 ? 'smile' : 'stand', set = art.walk.elf[e.cheer ? 'd' : s], img = set[pose] ?? set.stand, left = e.dir === 'l', y = e.y - e.z - (e.cheer ? Math.abs(Math.sin(e.cheer * 0.2)) * 5 : 0);
   spot(g, e.x, e.y - 1, e.z ? 14 : 18, 0.36); if (e.flip) { g.save(); g.translate(Math.round(e.x), Math.round(y - 19)); g.rotate((1 - e.flip / 20) * 6.283 * (left ? -1 : 1)); g.scale(left ? -1 : 1, 1); g.drawImage(img, -WALKER.cx, 19 - WALKER.foot); g.restore(); } else sprite(g, img, e.x, y, left && !e.cheer, WALKER.cx, WALKER.foot);
 }
 
