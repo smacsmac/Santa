@@ -298,11 +298,27 @@ Nougat raconte que, certaines nuits, une lueur brille derrière les arbres, tout
 
 ![La luge à deux](preview-peak.jpg)
 
-- **Grimper.** Il suffit de pousser vers un mur, à pied ou en vol, et le héros s'accroche. On monte, on descend et on se déplace sur le côté, n'importe où dans la vallée. Le bouton pour sauter donne un bond vers le haut (ou en arrière, si on tire le manche vers soi), le bouton pour rouler fait lâcher prise. Personne ne se fatigue.
+- **Grimper.** Il suffit de pousser vers un mur, à pied ou en vol, et le héros s'accroche. On monte, on descend et on se déplace sur le côté, n'importe où dans la vallée. Le bouton pour sauter donne un bond vers le haut (ou en arrière, si on tire le manche vers soi), le bouton pour rouler fait lâcher prise.
+- **L'anneau de force.** Un petit anneau vert à côté du héros se vide quand on grimpe, et les bonds en prennent un gros morceau. Il se remplit dès qu'on a les pieds sur du plat : il faut donc aller de replat en replat, et choisir son chemin. Quand il est vide, on lâche prise. Il sert aussi à la poussée : plus moyen de pousser sans arrêt.
 - **Le froid.** Près du sommet, il fait froid. Une petite barre montre la chaleur qui reste : quand elle est vide, on marche et on grimpe plus lentement, et c'est tout. Le froid ne prend jamais de cœurs.
 - **Les feux.** Un coup de sabre rallume les feux éteints, à mi-chemin et au sommet, et ils restent allumés. Quelques secondes à côté suffisent, et on emporte la chaleur avec soi un bon moment.
 - **La luge.** Des luges attendent au sommet et à mi-chemin : bouton bleu pour s'asseoir. On se penche à gauche et à droite, on pousse vers l'avant pour aller plus vite, on tire pour freiner, et on peut sauter. À deux, on fait la course, ou on s'assoit sur la même luge. Du sommet jusqu'en bas, le jeu compte les secondes et garde le record.
 - **La cloche.** Une fois le sommet atteint, la cloche près de la tente, au pied de la montagne, y ramène en volant.
+
+**Le mont crème glacée.** Juste à côté, une deuxième montagne, en crème glacée, et un pont arc-en-ciel gelé entre les deux. La grande piste de luge part du sommet : des virages des deux côtés, des bosses, des étoiles à attraper, puis l'arc-en-ciel, et toute la descente jusqu'au milieu de la vallée. La neige continue sur la route, alors on peut glisser encore un bon moment. Une cloche, à l'arrivée, ramène en haut.
+
+**La petite maison.** Au milieu de la vallée, une petite maison près de la route, avec une cheminée qui fume. Il y a un salon avec son feu, une cuisine et une chambre : on peut boire un chocolat chaud, manger un morceau de gâteau, lire une histoire, écouter la boîte à musique, secouer le sapin, caresser le chat, et dormir jusqu'au matin.
+
+**Les rennes.** Dans un pré, quelques rennes broutent. On s'approche tout doucement pendant qu'ils mangent, et on ne bouge plus quand ils lèvent la tête. Une fois dessus, on caresse pour le calmer, et c'est un ami pour la vie : on l'appelle de n'importe où, on monte à deux, on galope, on saute. Et la vieille histoire dit que ceux qui bondissent au galop...
+
+![La cave aux jujubes](preview-candy.jpg)
+
+**La grotte aux bonbons.** Au nord du mont crème glacée, entre deux cannes de bonbon, une porte sent la fraise. Dedans :
+
+- **Les chauves-souris en réglisse** dorment au plafond. En garde, on passe dessous sans les réveiller. Sinon, elles plongent : on lève la garde, ou on frappe quand elles reprennent leur souffle.
+- **Les jujubes** sautillent, s'écrasent, puis bondissent. On peut leur sauter dessus : ça fait mal aux jujubes, et ça lance le héros très haut. Dans le gros, il y en a deux petits.
+- **Le roi Jujube** a mangé la moitié d'une montagne et ne passe plus par sa propre porte. Quand il retombe, on saute par-dessus la vague, et on frappe pendant qu'il est tout plat. À chaque morceau perdu, il devient plus petit et plus rapide. Si on perd, il est un peu plus fatigué la fois suivante.
+- À la fin, tout le monde est ami, et le roi donne une cuillère de **gelée royale** : l'anneau de force est plus grand, pour toujours.
 
 **Les héros.** On rêve avec le personnage choisi au village. Santa et la princesse ont leur jetpack. Prune, elle, a une **combinaison ailée** : elle saute deux fois, la deuxième avec une pirouette, puis plane. En tenant le bouton pour rouler, elle pique, prend de la vitesse, et remonte sur son élan. Robin n'a pas encore de modèle en 3D : il prend la place d'un héros libre, Santa ou la princesse. Et si les deux joueurs veulent le même héros, le deuxième porte d'autres couleurs.
 
@@ -316,7 +332,7 @@ Nougat raconte que, certaines nuits, une lueur brille derrière les arbres, tout
 | Garde : le sabre protège, et on ne quitte plus l'ennemi des yeux | Z ou Q, ou clic droit | LT | Garde |
 | Rouler ; garder appuyé : courir | C | B (ou RB, avant la poussée) | Roule |
 | La poussée, une fois apprise | F ou R | RB | Main bleue |
-| Demander le chemin à Braise | V ou E | Y | ? |
+| Demander le chemin à Braise, et appeler son renne | V ou E | Y | ? |
 | Pause, se réveiller | Échap | Start | En haut à droite |
 
 À deux sur le même clavier, le deuxième joueur a le pavé numérique : 8 4 5 6 pour marcher, 0 pour sauter, Entrée pour le sabre, le point pour rouler, 7 pour la garde, 1 pour la poussée, - pour Braise, * pour la pause, / pour remettre la caméra derrière le héros. La caméra tourne avec Suppr et Page suivante.
@@ -325,7 +341,7 @@ Nougat raconte que, certaines nuits, une lueur brille derrière les arbres, tout
 
 **Jouer avec elle.** Dès que la mine est ouverte, Prune est le quatrième personnage, dans tous les niveaux et pour toujours. Elle n'a pas de jetpack : elle saute **deux fois**, la deuxième avec une pirouette. (Dans le ciel du niveau 0, elle en emprunte un, à contrecoeur.) Sur une machine qui ne peut pas faire le rêve, on peut aussi la débloquer dans les Options, une fois la princesse sauvée.
 
-**Recommencer.** Le menu de pause du rêve permet de tout reprendre à zéro : étoiles, cadeaux, désert et grotte. Prune et la mine ouverte restent acquises.
+**Recommencer.** Le menu de pause du rêve permet de tout reprendre à zéro : étoiles, cadeaux, désert, grottes, renne et maison. Prune et la mine ouverte restent acquises.
 
 - **En garde**, on tourne autour de l'ennemi. Saut et direction : un pas de côté, ou un **salto arrière**. Le salto marche aussi sans la garde, avec le stick en arrière et le saut en même temps.
 - **Esquiver au dernier moment** ralentit le temps : c'est l'occasion de frapper.
@@ -362,6 +378,7 @@ Le jeu tient un **journal** : Options, puis Journal (ou la page `log.html` à c�
 - [x] Bouton bleu à garder appuyé pour couper, et un secret, quelque part dans la ferme
 - [x] Un quatrième personnage à trouver, une entrée de mine à ouvrir, et le temple de la plage qu'on peut revisiter
 - [x] À deux sur un renne, argent séparé, outils sur la grille, effets à enlever, des sourires
+- [x] Dans le secret : une deuxième montagne et sa grande piste, une petite maison, des rennes, et une grotte pleine de bonbons
 - [ ] Christmas Town, la suite : les boutiques du centre-ville, l'étage du château, les profondeurs de la mine
 
 ## Organisation du code
@@ -374,7 +391,7 @@ Aucune installation ni compilation : du JavaScript simple. Tous les dessins et t
 - `src/voyage/` : le bateau (`roles.js` = qui conduit et qui défend, `course.js` = plan du parcours, `items.js` = obstacles et bonbons, `boat.js` = bateau et équipage, `gunner.js` = lance-neige, `pirates.js` = manchots pirates et Capitaine, `sea.js` = mer, ciel et coucher de soleil, `view.js` = perspective, `tale.js` = petites scènes)
 - `src/deck/` : le bateau vu de côté (`course.js` = plan du parcours, `items.js` = obstacles et trésors, `boat.js` = saut et plongée, `guard.js` = renvoi des boules, `foes.js` = pirates, prison et Capitaine, `night.js` = ciel et mer, `tale.js` = petites scènes)
 - `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `folk.js` = les six habitants et ce qui est à chacun, `farmer.js` = mouvements et outils, `way.js` = les huit directions, `cave.js`, `elves.js` et `mine.js` = des endroits secrets, `toolbox.js` = outils perdus et coffre qui saute, `bin.js` = poubelle, `fishing.js` = pêche, poissons et canards, `reindeer.js` = rennes, `dairy.js` = traite et machine à fromage, `castle.js` = habitants du château et de la ville, `drinks.js` = effets des boissons, `citizens.js` = passants, `city.js` = lumières de la ville, `map.js` = carte du monde, `theme.js` = couleurs, `cosy.js` = grand igloo, `trail.js` = traînées, `birds.js` = rouges-gorges, `effects.js` = effets à enlever, `purse.js` = une ou deux bourses, `build.js` = constructions de Nougat, `items.js` = objets, plats et cannes, `panel.js` = sac, coffres, album des poissons et noms des rennes, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
-- `src/dream/` : ce qu'il y a au bout du secret, un petit moteur 3D fait maison (WebGL2, sans bibliothèque) : `dream.js` = l'histoire et la boucle, `render.js`, `gl.js` et `glsl.js` = l'image, `land.js`, `place.js` et `props.js` = le paysage, `sculpt.js`, `sdf.js`, `spec.js` et `rig.js` = les personnages, `moves.js` = leurs gestes, `hero3.js` et `foes3.js` = les héros et les ennemis, `wings.js` = les ailes de Prune, `dreamer.js` = ce qui appartient à chacun des deux joueurs, `cave.js` = ce qui se cache dans le désert, `peak.js` = la forme de la montagne, `summit.js` = le froid, les feux, les luges et la cloche, `cam.js` = la caméra, `fx3.js` = étincelles et flammes, `hands.js` = commandes, `hud3.js` = affichage, `sound3.js`, `voices.js` et `tunes.js` = le son. Tout est construit par `forge.js`, en arrière-plan, et chargé seulement quand on trouve la grotte
+- `src/dream/` : ce qu'il y a au bout du secret, un petit moteur 3D fait maison (WebGL2, sans bibliothèque) : `dream.js` = l'histoire et la boucle, `render.js`, `gl.js` et `glsl.js` = l'image, `land.js`, `place.js` et `props.js` = le paysage, `sculpt.js`, `sdf.js`, `spec.js` et `rig.js` = les personnages, `moves.js` = leurs gestes, `hero3.js` et `foes3.js` = les héros et les ennemis, `wings.js` = les ailes de Prune, `dreamer.js` = ce qui appartient à chacun des deux joueurs, `cave.js` = ce qui se cache dans le désert, `peak.js` = la forme de la montagne, `summit.js` = le froid, les feux, les luges et la cloche, `track.js` = la grande piste, `house.js` et `home.js` = la petite maison, `deer.js` et `herd.js` = les rennes, `hollow.js` = la forme des deux grottes, `candy.js`, `jubes.js` et `sweets.js` = la grotte aux bonbons et ses habitants, `cam.js` = la caméra, `fx3.js` = étincelles et flammes, `hands.js` = commandes, `hud3.js` = affichage, `sound3.js`, `voices.js` et `tunes.js` = le son. Tout est construit par `forge.js`, en arrière-plan, et chargé seulement quand on trouve la grotte
 - `src/art/` : village, Santa, princesse, portraits, logo, villageois, prison, usine, île, temple, forêt. Les décors du niveau sont peints en arrière-plan (`worker.js`) pendant les menus
 - `src/audio/` : instruments, musique, moteur sonore
 - `src/core/` : outils de dessin pixel art, police, commandes, particules, sauvegarde, et le journal (`log.js`, montré par `log.html`)
@@ -389,4 +406,4 @@ puis ouvrir http://localhost:8000.
 
 ## Musique
 
-Arrangements originaux d'airs du domaine public : « Shchedryk » (titre), « God Rest Ye Merry, Gentlemen » (prison et directeur), « Deck the Halls » (usine), « Jingle Bells » (île et luge), « We Three Kings » (temple), « I Saw Three Ships » (bateau et Capitaine), « Good King Wenceslas » (passe de glace), « Shchedryk » encore (sous les étoiles), « Mon beau sapin » (ferme), « Es ist ein Ros entsprungen » (forêt), « Joy to the World » (centre-ville), « Greensleeves » (château), la « Danse de la fée Dragée » de Tchaïkovski (un duel secret) et « Douce nuit » (cellule, bateau et soirées à la ferme). Le reste est original.
+Arrangements originaux d'airs du domaine public : « Shchedryk » (titre), « God Rest Ye Merry, Gentlemen » (prison et directeur), « Deck the Halls » (usine), « Jingle Bells » (île et luge), « Dans l'antre du roi de la montagne » de Grieg (le roi Jujube), « We Three Kings » (temple), « I Saw Three Ships » (bateau et Capitaine), « Good King Wenceslas » (passe de glace), « Shchedryk » encore (sous les étoiles), « Mon beau sapin » (ferme), « Es ist ein Ros entsprungen » (forêt), « Joy to the World » (centre-ville), « Greensleeves » (château), la « Danse de la fée Dragée » de Tchaïkovski (un duel secret) et « Douce nuit » (cellule, bateau et soirées à la ferme). Le reste est original.
