@@ -1,6 +1,6 @@
 // What the graphics card is told. Every picture shares one block of numbers, the
 // same sunlight, the same shadows and the same haze, so that all things belong together.
-import { LIMBS, MOUTH, SAND } from './hollow.js';
+import { CAVES, SAND } from './hollow.js';
 
 export const FRAME = 164; // floats in the shared block, see Look.share()
 const HEAD = `#version 300 es
@@ -48,9 +48,10 @@ vec3 candied(vec3 w, float bend) { float y = (w.y + bend) / 1.35, i = floor(y), 
 /** How dark it is inside the mountain, for everything that stands in there. The ground itself knows from its picture. */
 const V = (a) => `vec4(${a.map((v) => v.toFixed(3)).join(', ')})`, GLOOM = `
 float gloom(vec3 w) {
-  if (w.x > -99.0 || w.x < -166.0 || w.z < 126.0 || w.z > 192.0 || w.y > 15.5) return 1.0; float m = 1.0;
-  ${LIMBS.ROOFED.map(([a, b, ra, rb], i) => `{ vec4 a = ${V([a[0], a[1], b[0] - a[0], b[1] - a[1]])}; float t = clamp(dot(w.xz - a.xy, a.zw) / max(dot(a.zw, a.zw), 0.001), 0.0, 1.0); m = min(m, smoothstep(0.5, 2.0, length(w.xz - a.xy - a.zw * t) - ${Math.max(ra, rb).toFixed(2)})); }`).join('\n  ')}
-  return max(m, 1.0 - 0.72 * smoothstep(-0.5, 8.5, length(w.xz - vec2(${MOUTH[0].toFixed(2)}, ${MOUTH[1].toFixed(2)})) < 9.0 ? dot(w.xz - vec2(${MOUTH[0].toFixed(2)}, ${MOUTH[1].toFixed(2)}), vec2(${LIMBS.IN[0].toFixed(3)}, ${LIMBS.IN[1].toFixed(3)})) : 9.0));
+  ${CAVES.map(({ box: [x0, x1, z0, z1, top], roofed, mouth: M, way }) => `if (w.x > ${x0.toFixed(1)} && w.x < ${x1.toFixed(1)} && w.z > ${z0.toFixed(1)} && w.z < ${z1.toFixed(1)} && w.y < ${top.toFixed(1)}) { float m = 1.0;
+  ${roofed.map(([a, b, ra, rb]) => `{ vec4 a = ${V([a[0], a[1], b[0] - a[0], b[1] - a[1]])}; float t = clamp(dot(w.xz - a.xy, a.zw) / max(dot(a.zw, a.zw), 0.001), 0.0, 1.0); m = min(m, smoothstep(0.5, 2.0, length(w.xz - a.xy - a.zw * t) - ${Math.max(ra, rb).toFixed(2)})); }`).join('\n  ')}
+  vec2 o = w.xz - vec2(${M[0].toFixed(2)}, ${M[1].toFixed(2)}); return max(m, 1.0 - 0.72 * smoothstep(-0.5, 8.5, length(o) < 9.0 ? dot(o, vec2(${way[0].toFixed(3)}, ${way[1].toFixed(3)})) : 9.0)); }`).join('\n  ')}
+  return 1.0;
 }`;
 /** Clay and cloth: a clear edge between light and shade, and a bright rim. mat: gloss, glow, fuzz. */
 const FIGURE = `

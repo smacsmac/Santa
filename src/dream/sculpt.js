@@ -3,6 +3,7 @@ import { ball, egg, limb, rope, box, ring, drum, wall, both, melt, cut, carve, c
 import { noise3, qeuler, norm, mad, clamp, step, mix3, sub, len, TAU } from './math.js';
 import { B } from './rig.js';
 import { D, DEER } from './deer.js';
+import { JUBE, JB, BAT, WB } from './sweets.js';
 import { SANTA, PENGUIN, CRACKER, PLUM, PRINCESS, BIG } from './spec.js';
 
 const C = { red: 0xe03842, deep: 0xb02036, fur: 0xeef0fa, mint: 0x8fe3c4, pale: 0xc8f6e4, gold: 0xffc63e, boot: 0x3a3d56, black: 0x241c2a, skin: 0xffdcc4, pink: 0xff9298, nose: 0xff8688, dark: 0x1a1020, white: 0xffffff, snow: 0xf6f7ff, steel: 0x9aa4bc, hide: 0x6a4030 };
@@ -304,4 +305,32 @@ export function reindeer(gear = false, h = 0.03, baby = false) {
   return fire(L, h);
 }
 
-export const sculpt = { deer: () => pack(reindeer()), gear: () => pack(reindeer(true)), fawn: () => pack(reindeer(false, 0.034, true)), plum: () => pack(plum()), princess: () => pack(princess()), santa: () => pack(santa()), penguin: () => pack(penguin()), chief: () => pack(penguin({ cloth: 0x3c58c8, ink: 0x3a3048, deep: 0x282038 })), cracker: () => pack(cracker()), knight: () => pack(cracker(0.034, 0x3878e0)) };
+// --- Sweets with a life of their own ---------------------------------------------------------------------------------------------
+/** A jujube: a drop of jelly rolled in sugar. king: with a crown, and a moustache of whipped cream. */
+export function jujube(king = false) {
+  const L = [], add = (f, lo, hi, paint, look, bones, e = {}) => L.push({ f, box: [lo, hi], paint, look, bones, ...e }), SKIN = king ? [0xe8305c, 0xff8aa4] : [0xf03c50, 0xff98a0], body = common(0.09, egg([0, 0.24, 0], [0.43, 0.55, 0.43]), wall([0, 0.012, 0], [0, -1, 0])), soft = (x, y) => { const a = step(0.02, 0.26, y), b = step(0.4, 0.7, y); return [[JB.base, 1 - a], [JB.mid, a * (1 - b)], [JB.top, a * b]]; };
+  add(rough(body, (x, y, z) => 0.012 * step(0.66, 0.8, noise3(x * 17, y * 17, z * 17))), [-0.5, -0.05, -0.5], [0.5, 0.86, 0.5], (x, y, z) => { const sugar = step(0.66, 0.78, noise3(x * 17, y * 17, z * 17)), blush = Math.hypot((Math.abs(x) - 0.265) / 0.062, (y - 0.315) / 0.04), c = mixc(SKIN[0], SKIN[1], 0.45 * step(0.3, 0.8, y)); return blush < 1 && z > 0 ? rgb(0xffb0c0) : sugar > 0.55 ? rgb(0xfff2f4) : c; }, [0.75, 0.22, 0.3], soft, { h: 0.036 });
+  for (const [c, m] of [['L', 1], ['R', -1]]) { const e = JUBE[`eye${c}`], b = solid(JB[`eye${c}`]), [p, q] = m > 0 ? [0.04, 0.27] : [-0.27, -0.04]; add(egg([e[0], e[1], e[2]], [0.062, 0.088, 0.045]), [p, 0.31, 0.26], [q, 0.55, 0.44], plain(0x201418), [1, 0, 0], b, { h: 0.0135, near: () => 1, winks: true }); add(both(egg([e[0] + 0.02, e[1] + 0.034, e[2] + 0.036], [0.022, 0.026, 0.016]), egg([e[0] - 0.018, e[1] - 0.034, e[2] + 0.038], [0.011, 0.013, 0.01])), [p, 0.35, 0.34], [q, 0.52, 0.45], plain(0xffffff), [0, 0.5, 0], b, { h: 0.0085, near: () => 1, winks: true }); }
+  add(egg([0, 0.285, 0.424], [0.058, 0.022, 0.03]), [-0.08, 0.24, 0.37], [0.08, 0.33, 0.48], plain(0x6a1028), [0.2, 0, 0], solid(JB.mouth), { h: 0.0105, near: () => 1 });
+  if (king) {
+    const top = solid(JB.top), wave = (x, z) => 0.045 * Math.cos(Math.atan2(x, z) * 5), crown = (x, y, z) => { const r = Math.hypot(x, z); return Math.max(Math.abs(r - 0.185 - 0.12 * (y - 0.72)) - 0.018, 0.7 - y, y - 0.835 - wave(x, z)); };
+    add(crown, [-0.26, 0.67, -0.26], [0.26, 0.92, 0.26], plain(0xffc63e), [1, 0.16, 0], top, { h: 0.0165 }); add(ring([0, 0.715, 0], 0.188, 0.024), [-0.25, 0.66, -0.25], [0.25, 0.77, 0.25], plain(0xffe08a), [1, 0.12, 0], top, { h: 0.017 });
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU, p = [Math.sin(a) * 0.212, 0.905, Math.cos(a) * 0.212]; add(ball(p, 0.034), p.map((v) => v - 0.055), p.map((v) => v + 0.055), plain([0xff4058, 0x40c8ff, 0x60e070, 0xffffff, 0xc870ff][i]), [1, 0.35, 0], top, { h: 0.0135 }); }
+    add(twins(rope([[0.015, 0.315, 0.43, 0.035], [0.1, 0.305, 0.425, 0.042], [0.185, 0.335, 0.385, 0.028], [0.235, 0.385, 0.345, 0.014]], 0.03)), [-0.28, 0.25, 0.3], [0.28, 0.42, 0.5], plain(0xfffaf2), [0.15, 0.3, 0.5], solid(JB.mid), { h: 0.0155 });
+  }
+  return fire(L, 0.036);
+}
+/** A bat made of liquorice, with wings like the paper of a sweet. */
+export function bat() {
+  const L = [], add = (f, lo, hi, paint, look, bones, e = {}) => L.push({ f, box: [lo, hi], paint, look, bones, ...e }), INK = 0x3a2c48, ROSE = 0xff7ab0, body = solid(WB.body);
+  add(fluff(egg([0, 0, 0], [0.24, 0.225, 0.22]), 0.005, 26), [-0.29, -0.28, -0.28], [0.29, 0.28, 0.28], (x, y, z) => { const s = Math.abs(y + 0.07); return z > -0.3 && s < 0.028 ? rgb(0xfff2e4) : s < 0.075 ? rgb(ROSE) : Math.hypot((Math.abs(x) - 0.15) / 0.035, (y + 0.005) / 0.022) < 1 && z > 0 ? rgb(0xd86a9a) : rgb(INK); }, [0.4, 0.05, 0.3], body, { h: 0.024 });
+  for (const [c, m] of [['L', 1], ['R', -1]]) {
+    const e = BAT[`eye${c}`], E = solid(WB[`eye${c}`]), X = (a, b) => (m > 0 ? [a, b] : [-b, -a]); { const [p, q] = X(0.02, 0.18); add(egg([e[0], e[1], e[2] - 0.01], [0.058, 0.068, 0.03]), [p, -0.05, 0.14], [q, 0.15, 0.25], (x, y, z) => rgb(Math.hypot(x - e[0] + 0.012 * m, y - e[1]) < 0.032 ? 0x1a1020 : 0xfff0b0), [1, 0.34, 0], E, { h: 0.0115, near: () => 1, winks: true }); }
+    { const [p, q] = X(0.02, 0.26); add(placed(melt(0.02, egg([0, 0.09, 0], [0.065, 0.13, 0.028])), BAT[`ear${c}`], qeuler(-6, 0, -m * 22)), [p, 0.1, -0.08], [q, 0.44, 0.08], (x, y, z) => mixc(INK, ROSE, step(0.008, 0.016, z) * step(0.045, 0.025, Math.abs(x - m * 0.155))), [0.2, 0.05, 0.3], solid(WB[`ear${c}`]), { h: 0.017 }); }
+    { const [p, q] = X(0.13, 0.9), a = BAT[`arm${c}`], t = BAT[`tip${c}`], low = (x) => -0.2 + 0.085 * Math.abs(Math.sin((x - 0.18) * 9)) + 0.16 * step(0.55, 0.85, x), high = (x) => 0.1 + 0.16 * step(0.2, 0.5, x) - 0.22 * step(0.52, 0.88, x); const wing = (x, y, z) => { const u = x * m; return Math.max(Math.abs(z + 0.02) - 0.014, (y - high(u)) * 0.8, (low(u) - y) * 0.8, 0.16 - u, u - 0.86); }; add(both(wing, limb([a[0], a[1], -0.02], [t[0], t[1] + 0.13, -0.02], 0.026, 0.022), limb([t[0], t[1] + 0.13, -0.02], [m * 0.84, -0.02, -0.02], 0.022, 0.012)), [p, -0.26, -0.08], [q, 0.34, 0.06], (x, y) => { const u = x * m; return Math.floor((u + 0.6 * y) * 9) % 2 ? rgb(0xff7ab0) : rgb(0x8a3ca0); }, [0.7, 0.16, 0.1], (x) => { const k = step(0.4, 0.58, x * m); return [[WB[`arm${c}`], 1 - k], [WB[`tip${c}`], k]]; }, { h: 0.0215 }); }
+    { const [p, q] = X(0.01, 0.09); add(limb([m * 0.045, -0.055, 0.2], [m * 0.045, -0.105, 0.208], 0.016, 0.004), [p, -0.13, 0.16], [q, -0.02, 0.24], plain(0xffffff), [0.6, 0.15, 0], body, { h: 0.0085, near: () => 1 }); add(egg([m * 0.07, -0.235, 0.03], [0.035, 0.03, 0.05]), m > 0 ? [0.02, -0.28, -0.04] : [-0.12, -0.28, -0.04], m > 0 ? [0.12, -0.19, 0.1] : [-0.02, -0.19, 0.1], plain(0xff7ab0), [0.3, 0.05, 0], body, { h: 0.015 }); }
+  }
+  return fire(L, 0.024);
+}
+
+export const sculpt = { jube: () => pack(jujube()), king: () => pack(jujube(true)), bat: () => pack(bat()), deer: () => pack(reindeer()), gear: () => pack(reindeer(true)), fawn: () => pack(reindeer(false, 0.034, true)), plum: () => pack(plum()), princess: () => pack(princess()), santa: () => pack(santa()), penguin: () => pack(penguin()), chief: () => pack(penguin({ cloth: 0x3c58c8, ink: 0x3a3048, deep: 0x282038 })), cracker: () => pack(cracker()), knight: () => pack(cracker(0.034, 0x3878e0)) };

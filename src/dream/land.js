@@ -1,7 +1,7 @@
 // The lie of the land: a valley among mountains, half a kilometre wide. North is
 // where z gets smaller. Heights are worked out once and then looked up.
 import { clamp, lerp, step, fbm, ridged, noise2, dice, TAU } from './math.js';
-import { desert, reddish, dunes, MESAS, hollow, carved, PATCH } from './hollow.js';
+import { desert, reddish, dunes, MESAS, CAVES, carved } from './hollow.js';
 import { PEAK, START, raise, icing, room, nearPeak } from './peak.js';
 import { build, space, smooth, cream, nearCream, deck } from './track.js';
 import { level, yard, lid, room as roomAt } from './house.js';
@@ -83,15 +83,15 @@ export function survey(tell = () => {}) {
     land[k] = col[0]; land[k + 1] = col[1]; land[k + 2] = col[2]; land[k + 3] = Math.round(255 * clamp(grass * tall));
   }
   tell(0.97);
-  const in2 = hollows(H, land, info, (x, z) => height(x, z)); tell(1);
-  return { H, whole, ...in2, land, info, height };
+  let then; const caves = CAVES.map((C, i) => { if (i) { const was = H.slice(); then = { land: land.slice(), info: info.slice(), height: (x, z) => read(was, x, z) }; } return hollows(C, H, land, info, (x, z) => height(x, z)); }); for (const c of caves) { c.seal(); delete c.seal; } tell(1); // then: before the second one was dug. Whatever grows here has been planted by then
+  return { H, whole, caves, land, info, height, then };
 }
 /**
  * Hollows the mountain out: H becomes the ground inside. The mountain as it was becomes a lid on top of it,
  * and a ceiling hangs underneath. Returns the pictures and the heights of both, for a square of its own.
  */
-function hollows(H, land, info, height) {
-  const { x: X, z: Z, n } = PATCH, W = n + 1, lid = new Float32Array(W * W), roof = new Float32Array(W * W).fill(-1), all = new Array(W * W), I = (i, j) => (Z + HALF + j) * N + X + HALF + i;
+function hollows({ x: X, z: Z, n, hollow, paint: P }, H, land, info, height) {
+  const W = n + 1, lid = new Float32Array(W * W), roof = new Float32Array(W * W).fill(-1), all = new Array(W * W), I = (i, j) => (Z + HALF + j) * N + X + HALF + i;
   for (let j = 0, k = 0; j < W; j++) for (let i = 0; i < W; i++, k++) { const o = (all[k] = hollow(X + i, Z + j)); lid[k] = H[I(i, j)]; if (!o) continue; if (o.roof) roof[k] = Math.min(o.top, lid[k]); H[I(i, j)] = Math.min(lid[k], carved(o)); }
   for (let j = 1; j < n; j++) for (let i = 1; i < n; i++) { const k = j * W + i; if (roof[k] >= 0 && roof[k] < lid[k] && [1, -1, W, -W, W + 1, W - 1, 1 - W, -1 - W].some((q) => roof[k + q] < 0 && H[I(i, j) + (q > 1 ? N : q < -1 ? -N : 0) + (q === 1 || q === W + 1 || q === 1 - W ? 1 : q === -1 || q === W - 1 || q === -1 - W ? -1 : 0)] < lid[k + q] - 0.3)) roof[k] = lid[k]; } // no gaps along the edge
   // Both are only there where the mountain has been hollowed out. [corner, corner, corner] and so on
@@ -99,11 +99,11 @@ function hollows(H, land, info, height) {
   const field = (A) => (x, z) => { const u = clamp(x - X, 0, n - 0.001), v = clamp(z - Z, 0, n - 0.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * W + i; return (A[k] * (1 - a) + A[k + 1] * a) * (1 - b) + (A[k + W] * (1 - a) + A[k + W + 1] * a) * b; }, top = field(roof);
   const copy = (A, size, k) => { const S = n * k, o = new Uint8Array(S * S * 4); for (let j = 0; j < S; j++) { const q = ((Z + HALF) * k + j) * size + (X + HALF) * k; o.set(A.subarray(q * 4, (q + S) * 4), j * S * 4); } return o; }, skin = { land: copy(land, 1024, 2), info: copy(info, 512, 1) }, under = { land: new Uint8Array(skin.land.length), info: new Uint8Array(skin.info.length) };
   // New colours for what is inside: sand by the door, and dark, violet stone further on
-  const DARK = [[128, 104, 128], [96, 80, 112], [150, 116, 122]], SANDY = [232, 186, 124], mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+  const DARK = P.dark, mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
   for (let j = 0; j < n * 2; j++) for (let i = 0; i < n * 2; i++) {
-    const x = X + (i + 0.5) / 2, z = Z + (j + 0.5) / 2, o = hollow(x, z); if (!o || o.d > 9) continue; const a = noise2(x / 7, z / 7, 131), b = noise2(x / 2.4, z / 2.4, 133), rock = mix(mix(DARK[0], DARK[1], a), DARK[2], 0.6 * step(0.55, 0.8, b)), deep = o.gloom, k = (((Z + HALF) * 2 + j) * 1024 + (X + HALF) * 2 + i) * 4, side = step(-1.1, 0.1, o.d), ground = mix(SANDY, mix([142, 116, 116], [112, 94, 116], a), step(0.15, 0.95, deep + (b - 0.5) * 0.3));
+    const x = X + (i + 0.5) / 2, z = Z + (j + 0.5) / 2, o = hollow(x, z); if (!o || o.d > 9) continue; const a = noise2(x / 7, z / 7, 131), b = noise2(x / 2.4, z / 2.4, 133), rock = mix(mix(DARK[0], DARK[1], a), DARK[2], 0.6 * step(0.55, 0.8, b)), deep = o.gloom, k = (((Z + HALF) * 2 + j) * 1024 + (X + HALF) * 2 + i) * 4, side = step(-1.1, 0.1, o.d), ground = mix(P.door, mix(...P.floor, a), step(0.15, 0.95, deep + (b - 0.5) * 0.3));
     if (o.d < 2.5 && (shut[(j >> 1) * n + (i >> 1)] || (!o.roof && o.d < 0.4))) { const c = o.roof || deep > 0 ? mix(ground, mix([land[k], land[k + 1], land[k + 2]], rock, step(0, 0.6, deep)), side) : mix(ground, [land[k], land[k + 1], land[k + 2]], side); land[k] = c[0]; land[k + 1] = c[1]; land[k + 2] = c[2]; land[k + 3] = 0; }
-    const q = (j * n * 2 + i) * 4, f = mix(rock, [84, 70, 104], 0.45), g = mix([214, 128, 92], f, step(-0.1, 0.5, deep)); under.land.set([g[0], g[1], g[2], 0], q);
+    const q = (j * n * 2 + i) * 4, f = mix(rock, P.deep, 0.45), g = mix(P.light, f, step(-0.1, 0.5, deep)); under.land.set([g[0], g[1], g[2], 0], q);
   }
   const slope = (f, x, z) => { const gx = (f(x + 0.9, z) - f(x - 0.9, z)) / 1.8, gz = (f(x, z + 0.9) - f(x, z - 0.9)) / 1.8, l = Math.hypot(gx, 1, gz); return [gx / l, gz / l, Math.hypot(gx, gz)]; };
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -111,25 +111,27 @@ function hollows(H, land, info, height) {
     if (o.d < 3) { const [gx, gz, g] = slope(height, x, z), open = clamp(1 - 0.5 * step(-2.5, 1.5, o.d)); info[k] = Math.round(-gx * 127 + 128); info[k + 1] = Math.round(-gz * 127 + 128); info[k + 2] = Math.round(dim(lerp(open * 0.86, 0.34 - 0.12 * nook, o.gloom))); info[k + 3] = Math.round(dim(step(0.62, 1.05, g))); }
     if (roof[j * (n + 1) + i] >= 0) { const [gx, gz] = slope(top, x, z); under.info.set([Math.round(gx * 127 + 128), Math.round(gz * 127 + 128), Math.round(dim(lerp(0.6, 0.27 - 0.1 * nook, o.gloom))), 255], q); }
   }
-  return { lid: { h: lid, ...skin, cells: new Uint16Array(cells.lid) }, roof: { h: roof, ...under, cells: new Uint16Array(cells.roof) } };
+  // Where the stone begins again, the mountain is as whole as it ever was. (Called at the very end: what grows up there has known the ground for longer.)
+  const seal = () => { const rock = (k) => !all[k] || all[k].rock; for (let j = 0, k = 0; j < W; j++) for (let i = 0; i < W; i++, k++) { const o = all[k]; if (!o || i < 1 || j < 1 || i >= n || j >= n) continue; if (o.rock) H[I(i, j)] = lid[k]; else if (o.roof && [1, -1, W, -W, W + 1, W - 1, 1 - W, -1 - W].some((q) => rock(k + q))) H[I(i, j)] = roof[k] = lid[k]; } };
+  return { seal, lid: { h: lid, ...skin, cells: new Uint16Array(cells.lid) }, roof: { h: roof, ...under, cells: new Uint16Array(cells.roof) } };
 }
 
 /** The same question, asked by the game: how high is the ground here, and how steep? */
 const read = (H, x, z) => { const u = clamp(x + HALF, 0, SIZE - 0.001), v = clamp(z + HALF, 0, SIZE - 0.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * N + i; return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + N] * (1 - a) + H[k + N + 1] * a) * b; };
 export class Ground {
   /** Two answers where the mountain is hollow: what one sees from outside, and what is there for somebody inside. */
-  constructor(H, whole = H, roof = null) { this.H = H; this.whole = whole; this.roof = roof; this.high = this.up = this.home = false; }
+  constructor(H, whole = H, roofs = []) { this.H = H; this.whole = whole; this.roofs = roofs; this.up = this.home = false; this.y = 0; }
   /** Where there is a bridge, and somebody is on top of it. */
   bridge(x, y, z) { const d = deck(x, z); if (d !== null && y > d - 1.1) return d; const l = this.home ? null : lid(x, z); return l && y > l.top - 0.6 ? l.top : null; }
   /** How high somebody may jump before the head hits something. */
   over(x, y, z) { if (this.under(x, y, z)) return this.ceiling(x, z); const l = lid(x, z); return l && y < l.under ? l.under : 1e9; }
   /** How high the ceiling is, and a great deal where there is only sky. */
-  ceiling(x, z) { const u = x - PATCH.x, v = z - PATCH.z, W = PATCH.n + 1, R = this.roof; if (!R || !(u >= 0 && v >= 0 && u < PATCH.n && v < PATCH.n)) return 1e9; const i = Math.floor(u), j = Math.floor(v), k = j * W + i, a = u - i, b = v - j; return R[k] < 0 || R[k + 1] < 0 || R[k + W] < 0 || R[k + W + 1] < 0 ? 1e9 : (R[k] * (1 - a) + R[k + 1] * a) * (1 - b) + (R[k + W] * (1 - a) + R[k + W + 1] * a) * b; }
+  ceiling(x, z) { const c = x < 0 ? 0 : 1, { x: X, z: Z, n } = CAVES[c], u = x - X, v = z - Z, W = n + 1, R = this.roofs[c]; if (!R || !(u >= 0 && v >= 0 && u < n && v < n)) return 1e9; const i = Math.floor(u), j = Math.floor(v), k = j * W + i, a = u - i, b = v - j; return R[k] < 0 || R[k + 1] < 0 || R[k + W] < 0 || R[k + W + 1] < 0 ? 1e9 : (R[k] * (1 - a) + R[k + 1] * a) * (1 - b) + (R[k + W] * (1 - a) + R[k + W + 1] * a) * b; }
   /** Is this point inside the mountain, and not on top of it? */
   under(x, y, z) { const c = this.ceiling(x, z); return c < 1e8 && y < (c + read(this.whole, x, z)) / 2; }
   /** From here on everybody is asked as if they were where Santa is: on the mountain, or under it. */
-  notice(p) { this.home = roomAt(p) > 0; this.up = this.bridge(p[0], p[1], p[2]) !== null; this.high = this.ceiling(p[0], p[2]) < 1e8 && !this.under(p[0], p[1], p[2]); }
-  height(x, z) { if (this.up) { const d = deck(x, z) ?? lid(x, z)?.top; if (d !== undefined) return d; } return read(this.high && this.ceiling(x, z) < 1e8 ? this.whole : this.H, x, z); }
+  notice(p) { this.home = roomAt(p) > 0; this.up = this.bridge(p[0], p[1], p[2]) !== null; this.y = p[1]; }
+  height(x, z) { if (this.up) { const d = deck(x, z) ?? lid(x, z)?.top; if (d !== undefined) return d; } const c = this.ceiling(x, z); if (c > 1e8) return read(this.H, x, z); const h = read(this.whole, x, z); return this.y < (c + h) / 2 ? read(this.H, x, z) : h; }
   heightAt(x, y, z) { const d = this.bridge(x, y, z); if (d !== null) return d; const c = this.ceiling(x, z); if (c > 1e8) return read(this.H, x, z); const h = read(this.whole, x, z); return y < (c + h) / 2 ? read(this.H, x, z) : h; }
   normal(x, z, e = 0.6) { const a = (this.height(x - e, z) - this.height(x + e, z)) / (2 * e), b = (this.height(x, z - e) - this.height(x, z + e)) / (2 * e), n = Math.hypot(a, 1, b); return [a / n, 1 / n, b / n]; }
   /** First point of the ground along a ray, or null. */

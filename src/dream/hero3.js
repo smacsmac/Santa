@@ -13,11 +13,12 @@ const NONE = [];
 /** Round things one cannot walk through, kept in squares so that only the near ones are asked. */
 export class Solid {
   constructor(ground, list) { this.g = ground; this.cells = new Map(); this.extra = []; for (let i = 0; i < list.length; i += 4) this.put([list[i], list[i + 1], list[i + 2], list[i + 3]]); }
-  put(c) { const [x, z, r] = c; for (let j = Math.floor((z - r - 1) / 6); j <= Math.floor((z + r + 1) / 6); j++) for (let i = Math.floor((x - r - 1) / 6); i <= Math.floor((x + r + 1) / 6); i++) { const k = i * 4096 + j; if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(c); } }
+  /** What stands on top of a cave is not in the way of anybody inside it: c[4] is the ceiling it stands on. */
+  put(c) { const [x, z, r] = c, roof = this.g.ceiling(x, z); if (roof < 1e8 && c[3] > this.g.heightAt(x, 999, z) - 0.05) c[4] = roof; for (let j = Math.floor((z - r - 1) / 6); j <= Math.floor((z + r + 1) / 6); j++) for (let i = Math.floor((x - r - 1) / 6); i <= Math.floor((x + r + 1) / 6); i++) { const k = i * 4096 + j; if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(c); } }
   at(x, z) { const c = this.cells.get(Math.floor(x / 6) * 4096 + Math.floor(z / 6)) ?? NONE, e = this.extra.length ? this.extra.filter((q) => Math.abs(q[0] - x) < 5 && Math.abs(q[1] - z) < 5) : NONE; return e.length ? [...c, ...e] : c; } // extra: what can be moved
   /** What one stands on here, when one's feet are at height y. */
-  floor(x, z, y) { let h = this.g.heightAt(x, y, z); for (const [a, b, r, top] of this.at(x, z)) if (top <= y + 0.42 && top > h && Math.hypot(x - a, z - b) < r + 0.08) h = top; return h; }
-  push(p, r) { let hit = null; for (const c of this.at(p[0], p[2])) { const [a, b, q, top] = c; if (p[1] > top - 0.4) continue; const dx = p[0] - a, dz = p[2] - b, d = Math.hypot(dx, dz), m = q + r; if (d < m) { const k = d < 1e-4 ? [1, 0] : [dx / d, dz / d]; p[0] = a + k[0] * m; p[2] = b + k[1] * m; hit = [k[0], 0, k[1]]; } } return hit; }
+  floor(x, z, y) { let h = this.g.heightAt(x, y, z); for (const [a, b, r, top, roof] of this.at(x, z)) if (!(roof > y) && top <= y + 0.42 && top > h && Math.hypot(x - a, z - b) < r + 0.08) h = top; return h; }
+  push(p, r) { let hit = null; for (const c of this.at(p[0], p[2])) { const [a, b, q, top, roof] = c; if (p[1] > top - 0.4 || roof > p[1]) continue; const dx = p[0] - a, dz = p[2] - b, d = Math.hypot(dx, dz), m = q + r; if (d < m) { const k = d < 1e-4 ? [1, 0] : [dx / d, dz / d]; p[0] = a + k[0] * m; p[2] = b + k[1] * m; hit = [k[0], 0, k[1]]; } } return hit; }
 }
 
 export class Hero {

@@ -38,6 +38,10 @@ export class Sparks {
   petals(p, n, c) { for (let i = 0; i < n; i++) this.put({ p: add(p, ball(0.3)), v: add(ball(1.5), [0, 1.5, 0]), life: rr(1, 2.2), s: rr(0.03, 0.055), c, k: 4, g: 1.6, drag: 1.6, turn: rr(-1.5, 1.5), m: true }); }
   /** A little companion made of light leaves this behind. */
   trail(p, c) { this.put({ p: add(p, ball(0.05)), v: ball(0.15), life: rr(0.5, 1.1), s: rr(0.02, 0.05), c, k: R() < 0.3 ? 2 : 0, a: 0.8, g: 0.3 }); }
+  /** Drops of jelly. */
+  drops(p, c, n, s = 1) { for (let i = 0; i < n; i++) { const a = R() * TAU, v = rr(0.8, 2.6) * Math.sqrt(s); this.put({ p: add(p, [Math.cos(a) * 0.2 * s, 0.12, Math.sin(a) * 0.2 * s]), v: [Math.cos(a) * v, rr(1.4, 3.6), Math.sin(a) * v], life: rr(0.35, 0.75), s: rr(0.035, 0.085), c: R() < 0.25 ? [1, 0.9, 0.92] : c, k: 0, a: 0.95, g: 11, in: 0.01 }); } }
+  /** Something sweet bursts. */
+  pop(p, c, s = 1) { this.ring(p, c, 1.1 * s); for (let i = 0; i < 26; i++) this.put({ p: add(p, mul(ball(0.25), s)), v: add(mul(ball(rr(1.5, 4.5)), Math.sqrt(s)), [0, 2, 0]), life: rr(0.45, 1.1), s: rr(0.05, 0.13) * Math.sqrt(s), c: i % 4 ? c : [1, 0.95, 0.9], k: i % 5 ? 0 : 2, a: 0.95, g: 8, drag: 1.2, turn: rr(-1, 1), in: 0.01 }); }
   rise(p, c, n = 1, r = 0.6) { for (let i = 0; i < n; i++) this.put({ p: add(p, around(r)), v: [0, rr(0.5, 1.6), 0], life: rr(0.8, 1.8), s: rr(0.03, 0.07), c, k: R() < 0.5 ? 2 : 0, a: 0.9 }); }
   confetti(p, n) { const C = [[1, 0.35, 0.4], [1, 0.85, 0.35], [0.4, 0.9, 0.6], [0.45, 0.7, 1], [0.9, 0.5, 1]]; for (let i = 0; i < n; i++) this.put({ p: add(p, ball(0.5)), v: add(ball(rr(2, 6)), [0, 5, 0]), life: rr(1.4, 2.8), s: rr(0.04, 0.08), c: C[Math.floor(R() * 5)], k: i % 3 ? 4 : 2, g: 4.5, drag: 1.4, turn: rr(-2, 2), m: i % 3 !== 0 }); }
 }

@@ -1,7 +1,7 @@
 // Under the mountain: somebody who has been away for too long, a light that pushes,
 // and three round rocks that open the other way out.
 import { GLOWS } from './place.js';
-import { MOUTH, HOME, HALL, GATE, OUT, wall, desert } from './hollow.js';
+import { MOUTH, HOME, HALL, GATE, OUT, CAVES, wall, hold, desert } from './hollow.js';
 import { Bones, EASE, blend } from './rig.js';
 import { BODY } from './spec.js';
 import * as V from './moves.js';
@@ -47,18 +47,17 @@ export class Elder {
 export class Cave {
   constructor(W) {
     this.W = W; this.stage = W.mem.cave ?? 0; this.t = 0; this.door = this.stage > 1 ? 1 : 0; this.plates = PLATES.map(([x, z]) => ({ p: [x, this.floor(x, z) + 0.12, z], on: null, lit: 0 })); this.balls = ROCKS.map((q) => this.rock(q, SIZE));
-    this.glows = GLOWS.map(([x, z, k, s]) => ({ p: [x, this.floor(x, z), z], k, s })); this.fire = [FIRE[0], this.floor(...FIRE), FIRE[1]]; this.balls.push(this.stage ? this.rock(THIRD, SIZE) : Object.assign(this.rock(CORK, CORKED), { cork: true })); this.slab = [-2.8, -1.4, 0, 1.4, 2.8].map((o) => [GATE[0] + AWAY[2] * o, GATE[1] - AWAY[0] * o, 0.75, 99]);
+    this.glows = GLOWS.filter((g) => g[0] < 0).map(([x, z, k, s]) => ({ p: [x, this.floor(x, z), z], k, s })); this.fire = [FIRE[0], this.floor(...FIRE), FIRE[1]]; this.balls.push(this.stage ? this.rock(THIRD, SIZE) : Object.assign(this.rock(CORK, CORKED), { cork: true })); this.slab = [-2.8, -1.4, 0, 1.4, 2.8].map((o) => [GATE[0] + AWAY[2] * o, GATE[1] - AWAY[0] * o, 0.75, 99]);
     if (this.stage > 1) for (const [i, b] of this.balls.entries()) this.rest(b, this.plates[i], true); else this.plum = new Elder(W, LOG, atan2(FIRE[0] - LOG[0], FIRE[1] - LOG[1])); this.plum?.play((t) => V.perch(t, 0.08), 6); this.solids();
   }
   /** Is whoever is meant just now inside the mountain, and how dark is it for them? */
-  get in() { return this.W.me.inside; }
+  get in() { return this.W.me.inside === 1; }
   get dark() { return this.W.me.dark; }
   floor(x, z) { return this.W.ground.heightAt(x, 5, z); }
   rock([x, z], r) { const y = this.floor(x, z) + r; return { p: [x, y, z], v: [0, 0, 0], q: qeuler(x * 40, z * 30, 0), r, lit: 0, c: [x, z, r, r > 2 ? 99 : y + r * 0.8] }; }
   solids() { this.W.solid.extra = [...this.balls.map((b) => b.c), ...(this.door < 0.6 ? this.slab : [])]; }
   hall(p) { return hypot(p[0] - HALL[0], p[2] - HALL[1]) < HALL[2] + 0.5; }
-  /** Nobody walks through rock. */
-  walls(p, r = 0.5) { for (let i = 0; i < 3; i++) { const d = wall(p[0], p[2]) + r; if (d < 0) return; const e = 0.35, a = wall(p[0] + e, p[2]) - wall(p[0] - e, p[2]), b = wall(p[0], p[2] + e) - wall(p[0], p[2] - e), n = hypot(a, b) || 1; p[0] -= (a / n) * min(d, 0.6); p[2] -= (b / n) * min(d, 0.6); } }
+  walls(p, r) { hold(p, r); }
 
   // --- The push ---------------------------------------------------------------------------------------------------------------------
   /** The rock somebody means when he stretches out his hands. */
@@ -95,12 +94,12 @@ export class Cave {
 
   // --- One moment ---------------------------------------------------------------------------------------------------------------------
   step(dt) {
-    const W = this.W, { fx } = W; let far = 999, loud = 0, any = false; this.t += dt; W.each((h, p) => { const d = hypot(h.p[0] - MOUTH[0], h.p[2] - MOUTH[1]); far = min(far, d); p.inside = d < 75 && W.ground.under(h.p[0], h.p[1] + 0.5, h.p[2]); any ||= p.inside; p.dark = damp(p.dark, p.inside && d > 4 ? 1 : 0, 2.5, dt); }); this.near = far < 75; if (!this.near) return;
+    const W = this.W, { fx } = W; let far = 999, loud = 0, any = false; this.t += dt; W.each((h, p) => { const i = h.p[0] < 0 ? 0 : 1, M = CAVES[i].mouth, d = hypot(h.p[0] - M[0], h.p[2] - M[1]); if (!i) far = min(far, d); p.inside = d < 100 && W.ground.under(h.p[0], h.p[1] + 0.5, h.p[2]) ? i + 1 : 0; any ||= p.inside === 1; p.dark = damp(p.dark, p.inside && d > 4 ? 1 : 0, 2.5, dt); }); this.near = far < 75; if (!this.near) return;
     for (const b of this.balls) { this.roll(b, dt); loud = max(loud, (b.path ? b.speed : hypot(b.v[0], b.v[2])) * W.ears.place(b.p, 30)[0]); } W.ears.loop('roll', clamp(loud / 7) * 0.5, 0.3 + loud * 0.02); for (const q of this.plates) { q.lit = damp(q.lit, q.on ? 1 : 0, 5, dt); if (any && !q.on && R() < dt * 3) fx.rise([q.p[0], q.p[1] + 0.1, q.p[2]], BLUE, 1, 1.1); }
     if (this.moving) { const was = this.door; this.door = min(1, this.door + dt / 2.8); if (R() < dt * 40) fx.dust([GATE[0] + AWAY[2] * rr(-3, 3), this.floor(...GATE), GATE[1] - AWAY[0] * rr(-3, 3)], 2, [0, 0, 0]); if (was < 0.6 && this.door >= 0.6) this.solids(); if (this.door >= 1) { this.moving = false; W.say('boom', [GATE[0], 4, GATE[1]], 0.7); } } else if (W.solid.extra.length !== this.balls.length + (this.door < 0.6 ? 5 : 0)) this.solids();
     for (const g of this.glows) if (R() < dt * 0.9 && W.crew.some((p) => hypot(g.p[0] - p.hero.p[0], g.p[2] - p.hero.p[2]) < 26)) fx.put({ p: add(g.p, [rr(-0.5, 0.5), rr(0.3, 1.4) * g.s, rr(-0.5, 0.5)]), v: [rr(-0.1, 0.1), rr(0.1, 0.35), rr(-0.1, 0.1)], life: rr(1.5, 3.2), s: rr(0.015, 0.035), c: g.k === 'crystal' ? BLUE : g.k === 'shroom' ? [0.8, 0.4, 1] : [1, 0.5, 0.35], k: 0, a: 0.8, in: 0.3 });
     if (this.stage < 2 && !any && far < 46 && R() < dt * 2.4) { const a = this.t * 0.7; fx.put({ p: [MOUTH[0] + rr(-1, 1), MOUTH[3] + rr(0.5, 2.6), MOUTH[1] + rr(-1, 1)], v: [1.1 + 0.4 * sin(a), rr(0.1, 0.5), 1.1 + 0.4 * cos(a)], life: rr(3, 5), s: rr(0.025, 0.06), c: BLUE, k: R() < 0.3 ? 2 : 0, a: 0.9, drag: 0.15, in: 0.3 }); } // some of the light finds its way out
-    if (this.door > 0.5 && R() < dt * 26) fx.put({ p: [OUT[0] + rr(-2, 2), OUT[3] + rr(0, 4), OUT[1] + rr(-2, 2)], v: mul(AWAY, rr(-2.6, -0.8)), life: rr(1, 2.6), s: rr(0.02, 0.06), c: WHITE, k: 0, a: 0.8, in: 0.3 }); W.each((h, p) => this.story(dt, h, p)); if (!W.crew.includes(this.guest) || (!this.guest.inside && any)) this.guest = W.crew.find((p) => p.inside) ?? W.lead; W.as(this.guest, () => this.plum?.step(dt)); this.work(any);
+    if (this.door > 0.5 && R() < dt * 26) fx.put({ p: [OUT[0] + rr(-2, 2), OUT[3] + rr(0, 4), OUT[1] + rr(-2, 2)], v: mul(AWAY, rr(-2.6, -0.8)), life: rr(1, 2.6), s: rr(0.02, 0.06), c: WHITE, k: 0, a: 0.8, in: 0.3 }); W.each((h, p) => this.story(dt, h, p)); if (!W.crew.includes(this.guest) || (this.guest.inside !== 1 && any)) this.guest = W.crew.find((p) => p.inside === 1) ?? W.lead; W.as(this.guest, () => this.plum?.step(dt)); this.work(any);
   }
   story(dt, h, who) {
     const W = this.W, P = this.plum, calm = !W.busy && !W.fight && !W.leaving && W.stage === 'play' && ['stand', 'air', 'soar', 'roll'].includes(h.state); if (!calm) return; const d = (q) => hypot(h.p[0] - q[0], h.p[2] - q[1]);

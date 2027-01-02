@@ -33,7 +33,7 @@ export class Cam {
   /** How far one can step back before there is a hill, a stone or the water in the way. */
   room(pitch, yaw) {
     const { W } = this, dir = this.away(pitch, yaw), inside = W.ground.under(...this.at);
-    if (this.home) return this.dist; for (let d = 0.5; d <= this.dist + 0.3; d += 0.25) { const q = mad(this.at, dir, d); if (byHut(q[0], q[2], 0.3) && q[1] < lid(q[0], q[2]).top + 0.2) return Math.max(1.1, d - 0.35); const floor = W.ground.heightAt(...q); if (q[1] < (floor < -0.16 ? 0.12 : floor + 0.28) || (inside && q[1] > W.ground.ceiling(q[0], q[2]) - 0.3)) return Math.max(1.1, d - 0.35); for (const [x, z, r, top] of W.solid.at(q[0], q[2])) { if (r <= 0.45 || q[1] >= top + 0.1) continue; const e = Math.hypot(q[0] - x, q[2] - z); if (e < r + 0.18 || (e < 1.35 * r - 0.17 && e < Math.hypot(this.at[0] - x, this.at[2] - z))) return Math.max(1.1, d - 0.4); } } // large things have corners
+    if (this.home) return this.dist; for (let d = 0.5; d <= this.dist + 0.3; d += 0.25) { const q = mad(this.at, dir, d); if (byHut(q[0], q[2], 0.3) && q[1] < lid(q[0], q[2]).top + 0.2) return Math.max(1.1, d - 0.35); const floor = W.ground.heightAt(...q); if (q[1] < (floor < -0.16 ? 0.12 : floor + 0.28) || (inside && q[1] > W.ground.ceiling(q[0], q[2]) - 0.3)) return Math.max(1.1, d - 0.35); for (const [x, z, r, top, roof] of W.solid.at(q[0], q[2])) { if (r <= 0.45 || q[1] >= top + 0.1 || roof > q[1]) continue; const e = Math.hypot(q[0] - x, q[2] - z); if (e < r + 0.18 || (e < 1.35 * r - 0.17 && e < Math.hypot(this.at[0] - x, this.at[2] - z))) return Math.max(1.1, d - 0.4); } } // large things have corners
     return this.dist;
   }
   /** From p to q the way around somebody, never straight through them. */
