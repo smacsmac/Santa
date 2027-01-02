@@ -1,8 +1,8 @@
 // One player in Christmas Town: walking, flying, and whatever is in their hands.
-import { T, SNOW, EARTH, SOIL, SAND, ICE, KINDS, HALLS, CROPS, cropOf, ripe, porch } from './world.js';
+import { T, SNOW, EARTH, SOIL, SAND, ICE, BANK, KINDS, HALLS, TREES, loose, works, digs, cropOf, ripe, porch } from './world.js';
 import { ITEMS, COLS, ROWS, MEALS, FOOD, HOUR, stow, take, room } from './items.js';
 import { cast, isRod, drawLine, drawCatch } from './fishing.js';
-import { pace, getOff, drawMounted, friendNear } from './reindeer.js';
+import { pace, getOff, slideOff, passenger, drawMounted, friendNear } from './reindeer.js';
 import { sitDown } from './dairy.js';
 import { viewOf, wayOf } from './way.js';
 import { numberOf } from './folk.js';
@@ -44,7 +44,7 @@ export class Farmer {
   constructor(seat, look, from = {}) {
     Object.assign(this, { seat, look, place: 'beach', x: 0, y: 0, dir: 'd', hearts: 5, sel: 0, row: 0, quest: 0, zoom: 0, theme: 0, folk: false, bag: Array(COLS * ROWS).fill(null), fx: {} }, from);
     this.fx = { ...from.fx }; // meals that still work: what they do, and for how many ticks
-    Object.assign(this, { seat, look, own: numberOf(look), zoomed: 0, step: 0, moving: false, z: 0, vz: 0, air: false, fuel: TANK, burn: 0, act: null, inv: 0, slip: [0, 0], fade: 0, going: null, script: null, box: null, ui: null, plot: null, asleep: false, cam: null, hints: [], tick: 0, way: null, veer: 0, cheer: 0, show: 0, hidden: false, got: [], rescue: null, shove: null, last: null, line: null, ride: null, tame: null, milk: null, spun: 0, flip: 0, hopped: 0, trail: [], lit: 0, girth: 1 });
+    Object.assign(this, { seat, look, own: numberOf(look), zoomed: 0, glad: 1, hits: false, step: 0, moving: false, z: 0, vz: 0, air: false, fuel: TANK, burn: 0, act: null, inv: 0, slip: [0, 0], fade: 0, going: null, script: null, box: null, ui: null, plot: null, asleep: false, cam: null, hints: [], tick: 0, way: null, veer: 0, cheer: 0, show: 0, hidden: false, got: [], rescue: null, shove: null, last: null, line: null, ride: null, tame: null, milk: null, spun: 0, flip: 0, hopped: 0, trail: [], lit: 0, girth: 1 });
   }
   pack() { const { place, x, y, dir, hearts, sel, row, quest, bag, look, fx, zoom, theme, folk } = this; return { place, x: Math.round(x), y: Math.round(y), dir, hearts, sel, row, quest, bag, look, fx: { ...fx }, zoom, theme, folk }; }
   get held() { return this.bag[this.row * COLS + this.sel]; }
@@ -52,25 +52,35 @@ export class Farmer {
   tile() { return [Math.floor(this.x / T), Math.floor((this.y - 2) / T)]; }
   /** The tile a tool would reach: the one next to this one, always, wherever on it the feet are. */
   target() { const [x, y] = this.tile(), [a, b] = FACE[this.dir]; return [x + a, y + b]; }
+  /** The tiles to the left and right of that one, the one somebody is leaning towards first: the feet are not always in the middle. far: even if it is hardly more than straight ahead. */
+  lean(far = false) { const [x, y] = this.target(), [i, j] = this.tile(), side = FACE[this.dir][0] !== 0, off = side ? this.y - 3.5 - (j + 0.5) * T : this.x - (i + 0.5) * T, s = off < 0 ? -1 : 1; return [...(Math.abs(off) >= 2 || far ? [s] : []), ...(far ? [-s] : [])].map((k) => (side ? [x, y + k] : [x + k, y])); }
+  /** The tile this tool will hit. Straight ahead, as a rule; but if there is nothing for it there, whatever is half in front of somebody will do. */
+  aimed(R, id = this.held?.id) {
+    const at = this.target(), t = R.thing(...at); if (works(id, t) || (!t && digs(id, R.at(...at), R.name === 'farm'))) return at;
+    return this.lean(!t && R.at(...at) === BANK).find((q) => works(id, R.thing(...q))) ?? at;
+  }
 
   update(S, c) {
     const R = S.region(this);
     this.tick++;
     this.lit = clamp(this.lit + (this.held?.id === 'saber' && !this.line && !this.asleep ? 0.09 : -0.14), 0, 1); // the blade slides out, and in again
     for (const k of ['flip', 'inv', 'cheer', 'show', 'hopped', 'zoomed']) if (this[k] > 0) this[k]--;
+    if (this.tick % 130 === 0) { const u = Math.random(); this.glad = this.hearts < 2 ? 0 : u < 0.62 ? 1 : u < 0.74 ? 2 : 0; } // nobody can be serious all day long
     for (const k in this.fx) if (--this.fx[k] <= 0) { delete this.fx[k]; S.sound('squeak'); }
     if (this.going) { this.travel(S); return; }
     if (this.asleep || this.hidden) return;
+    if (this.pillion) { if (this.act && ++this.act.t > 16) this.act = null; this.fuel = Math.min(TANK, this.fuel + 2.5); this.path(); return; } // somebody else does the walking
     if (this.act) this.swing(S, R);
+    if (this.act?.at && !this.air) this.stepUp(R);
     this.steer(S, R, c);
     if (this.air) this.fly(S, R, c); else if (this.fuel < TANK) this.fuel = Math.min(TANK, this.fuel + 2.5);
     const out = R.exit(Math.floor(this.x / T), Math.floor(this.y / T)) ?? R.exit(...this.tile()) ?? (R.inside && this.y > (R.h - 0.6) * T ? R.exits[0] : null);
     if (out) this.leave(S, R, out); else if (!this.air) this.feet(S, R); // gates work for flyers as well
-    // The way back, for whoever follows
-    const last = this.trail[this.trail.length - 1];
-    if (!last || Math.hypot(last[0] - this.x, last[1] - this.y) > 6) { this.trail.push([this.x, this.y]); if (this.trail.length > 60) this.trail.shift(); }
+    this.path();
     if (this.ride) Object.assign(this.ride, { place: this.place, x: this.x, y: this.y, dir: this.dir, way: this.way, z: 0 });
   }
+  /** The way back, for whoever follows. */
+  path() { const last = this.trail[this.trail.length - 1]; if (!last || Math.hypot(last[0] - this.x, last[1] - this.y) > 6) { this.trail.push([this.x, this.y]); if (this.trail.length > 60) this.trail.shift(); } }
   steer(S, R, c) {
     let { x = 0, y = 0 } = c;
     const n = Math.hypot(x, y);
@@ -178,12 +188,12 @@ export class Farmer {
   use(S, R) {
     if (this.act) return;
     const q = this.held;
-    if (this.ride) { if (this.air) return; if (!q || !(MEALS[q.id] || FOOD[q.id] || q.id === 'snow')) { getOff(S, this); return; } } // both hands on the reins
+    if (this.ride || this.pillion) { if (this.air) return; if (!q || !(MEALS[q.id] || FOOD[q.id] || q.id === 'snow')) { if (this.pillion) slideOff(S, this); else getOff(S, this); return; } } // both hands on the reins
     if (!q) return;
     this.way = null; // straight ahead, for whatever comes next
     if (isRod(q.id)) { cast(S, R, this); return; }
     if (q.id === 'pail') { const d = !this.air && friendNear(S, this, 44); if (d) sitDown(S, this, d); else if (!this.air) { S.hint(this, 'STAND NEXT TO YOUR REINDEER TO MILK IT'); S.sound('deny'); } return; }
-    if (ITEMS[q.id].tool) { this.act = { id: q.id, t: 0 }; return; }
+    if (ITEMS[q.id].tool) { const at = this.aimed(R, q.id), [i, j] = this.target(), [a, b] = FACE[this.dir]; this.act = { id: q.id, t: 0, at, sweep: q.id === 'saber' ? [at, ...[[i, j], [i + b, j + a], [i - b, j - a]].filter(([x, y]) => x !== at[0] || y !== at[1])] : [at] }; return; }
     if (this.air) return;
     if (feeds(this, R)) { take(this.bag, q.id); toss(S, R, q.id, this, this); this.act = { id: null, t: 10 }; return; }
     const [x, y] = this.target();
@@ -194,7 +204,7 @@ export class Farmer {
       R.put('crop', ...at, { stage: 0, v: sow }); take(this.bag, q.id); this.act = { id: null, t: 12 }; S.sound('plant');
       S.told.add('sown'); R.bits.push(...S.puff((at[0] + 0.5) * T, (at[1] + 0.7) * T, 4, '#a06848'));
     } else if (q.id === 'snow') { take(this.bag, 'snow'); const [a, b] = FACE[this.dir]; R.balls.push({ x: this.x + a * 8, y: this.y - 2 + b * 6, z: 16, vx: a * 4.4, vy: b * 4.4, vz: 1, by: this }); this.act = { id: null, t: 10 }; S.sound('throw'); }
-    else if (FOOD[q.id] && this.hearts < 5) { take(this.bag, q.id); this.hearts = Math.min(5, this.hearts + FOOD[q.id]); if (!this.ride) this.cheer = 50; S.sound('heal'); }
+    else if (FOOD[q.id] && this.hearts < 5) { take(this.bag, q.id); this.hearts = Math.min(5, this.hearts + FOOD[q.id]); if (!this.ride && !this.pillion) this.cheer = 50; S.sound('heal'); }
     else if (FOOD[q.id]) S.hint(this, 'ALL YOUR HEARTS ARE FULL!');
     else if (q.id === 'lantern') S.hint(this, 'HOLD IT AT NIGHT, AND IT SHINES LIKE A LAMP!');
     else if (MEALS[q.id]) {
@@ -206,33 +216,39 @@ export class Farmer {
     const m = MEALS[id === 'mystery' ? surprise() : id], { fx } = this;
     this.hearts = Math.min(5, this.hearts + m.hearts); fx[m.fx] = Math.max(fx[m.fx] ?? 0, m.hours * HOUR); if (m.fx === 'jet') this.fuel = TANK;
     if (m.fx === 'tiny') delete fx.giant; if (m.fx === 'giant') delete fx.tiny; // one size at a time
-    if (!this.ride) this.cheer = 50; S.sound('heal'); if (m.fx !== 'swift') S.sound('star'); if (m.fx === 'tiny') S.sound('squeak'); if (m.fx === 'giant') S.sound('slam'); S.hint(this, m.fx === 'jet' && HEROES[this.look].twice ? 'YOUR LEGS NEVER GET TIRED! FLIP AS OFTEN AS YOU LIKE.' : m.says);
+    if (!this.ride && !this.pillion) this.cheer = 50; S.sound('heal'); if (m.fx !== 'swift') S.sound('star'); if (m.fx === 'tiny') S.sound('squeak'); if (m.fx === 'giant') S.sound('slam'); S.hint(this, m.fx === 'jet' && HEROES[this.look].twice ? 'YOUR LEGS NEVER GET TIRED! FLIP AS OFTEN AS YOU LIKE.' : m.says);
+    if (!S.told.has(`effect${this.own}`)) { S.told.add(`effect${this.own}`); S.hint(this, S.how('effect', this)); }
   }
   /** The blue button is still down: is there anything left to do with what this player holds? */
   again(R) {
-    const id = this.held?.id, [x, y] = this.target(), [a, b] = FACE[this.dir];
-    if (this.act || this.ride || this.air || !['axe', 'pick', 'saber', 'shovel', 'hoe'].includes(id)) return false;
-    const fit = (t) => { const k = t && KINDS[t.kind]; return !!k?.hp && !t.fixed && !(t.grow > 0) && k.tools.includes(id) && (!k.back || t === this.last); }; // what Nougat has built only comes down when somebody means it
-    if ((id === 'saber' ? [[x, y], [x + b, y + a], [x - b, y - a]] : [[x, y]]).some(([i, j]) => { const t = R.thing(i, j); return fit(t) || (id === 'saber' && t?.kind === 'crop' && ripe(t)); })) return true;
-    if (R.thing(x, y)) return false;
-    const g = R.at(x, y); return id === 'shovel' ? g === SNOW && room(this.bag, 'snow') : id === 'hoe' && (g === SNOW || (g === EARTH && R.name === 'farm'));
+    const id = this.held?.id; if (this.act || this.ride || this.pillion || this.air || !['axe', 'pick', 'saber', 'shovel', 'hoe'].includes(id)) return false;
+    const at = this.aimed(R, id), [x, y] = this.target(), [a, b] = FACE[this.dir], fit = (t) => works(id, t) && t.kind !== 'chest' && (!KINDS[t.kind].back || t === this.last); // what Nougat has built only comes down when somebody means it
+    if ((id === 'saber' ? [at, [x + b, y + a], [x - b, y - a]] : [at]).some(([i, j]) => fit(R.thing(i, j)))) return true;
+    if (R.thing(...at) || id === 'pick') return false;
+    const g = R.at(...at); return digs(id, g, R.name === 'farm') && g !== SAND && g !== SOIL && (id !== 'shovel' || room(this.bag, 'snow'));
+  }
+  /** Half a step, until whatever is to be hit is right in front, and close enough. */
+  stepUp(R) {
+    const { t, at: [x, y] } = this.act, { dir } = this; if (t > STRIKE) return;
+    const goal = dir === 'd' ? [(x + 0.5) * T, y * T] : dir === 'u' ? [(x + 0.5) * T, (y + 1) * T + 6] : [dir === 'r' ? x * T - 5.5 : (x + 1) * T + 5.5, (y + 0.5) * T + 3.5];
+    for (const k of [0, 1]) { const d = clamp(goal[k] - (k ? this.y : this.x), -1.8, 1.8), a = k ? 0 : d, b = k ? d : 0; if (Math.abs(d) > 0.05 && this.free(R, this.x + a, this.y + b)) { this.x += a; this.y += b; } }
   }
   swing(S, R) {
     const a = this.act;
     if (a.t === 3) S.sound(a.id === 'saber' ? 'swing' : 'swish');
-    if (a.t === STRIKE && a.id) this.strike(S, R, a.id);
+    if (a.t === STRIKE && a.id) { const at = this.air || !a.at ? this.aimed(R, a.id) : a.at; this.hits = !!R.thing(...at); this.strike(S, R, a.id); }
     if (++a.t > (a.id ? SWING : 20)) this.act = null;
   }
   strike(S, R, id) {
-    const [x, y] = this.target(), [a, b] = FACE[this.dir], reach = id === 'saber' ? [[x, y], [x + b, y + a], [x - b, y - a]] : [[x, y]];
+    const at0 = this.air || !this.act.at ? this.aimed(R, id) : this.act.at, [x, y] = at0, [a, b] = FACE[this.dir], reach = this.air || !this.act.sweep ? [at0] : this.act.sweep;
     let done = false, heavy = false; // a sabre sweeps through every bush in reach, but only through one tree or stone
     for (const [i, j] of reach) {
       const t = R.thing(i, j), k = t && KINDS[t.kind];
       if (t?.kind === 'crop' && ripe(t) && id === 'saber') { S.harvest(this, R, t); done = true; continue; }
       if (t?.kind === 'chest' && i === x && j === y) { shove(S, R, t, this, [a, b]); done = true; continue; } // it has somewhere else to stand
-      if (!t || !k.hp || t.fixed) { if (t && k.solid) { S.sound('parry'); done = true; } continue; }
+      if (!t || !k.hp || !loose(t)) { if (t && k.solid) { S.sound('parry'); done = true; if (t.kind === 'oak' || t.kind === 'bigtree') { t.shake = 8; S.hint(this, t.kind === 'oak' ? 'SOMEBODY LIVES IN THIS TREE!' : 'THIS TREE BELONGS TO THE WHOLE TOWN!'); } } continue; }
       done = true;
-      if (!k.tools.includes(id)) { S.sound('deny'); t.shake = 8; if (t.kind === 'fir' || t.kind === 'birch') S.hint(this, 'YOU NEED THE AXE FOR TREES'); else if (t.kind === 'stone' || t.kind === 'ore') S.hint(this, 'YOU NEED THE PICKAXE FOR STONES'); continue; }
+      if (!k.tools.includes(id)) { S.sound('deny'); t.shake = 8; if (TREES.has(t.kind)) S.hint(this, 'YOU NEED THE AXE FOR TREES'); else if (t.kind === 'stone' || t.kind === 'ore') S.hint(this, 'YOU NEED THE PICKAXE FOR STONES'); continue; }
       if (id === 'saber' && ['wood', 'stone', 'copper'].includes(k.gives?.[0])) {
         if (heavy) continue; heavy = true;
         const c = bladeOf(this.look, this.seat); R.bits.push(...S.puff((t.x + 0.5) * T, (t.y + 0.5) * T, 7, c === 'steel' ? '#ffffff' : css(tint(c, S.t)), 18)); S.sound('parry');
@@ -264,20 +280,21 @@ export class Farmer {
     g.save(); g.translate(this.x, this.y); g.scale(this.girth, this.girth); g.translate(-this.x, -this.y); this.figure(g, S); g.restore();
   }
   figure(g, S) {
-    if (this.ride || this.tame) { drawMounted(g, S, this); this.charm(g, S, 26); return; }
+    if (this.pillion) return; // in the same picture as the one in front
+    if (this.ride || this.tame) { drawMounted(g, S, this); this.charm(g, S, 32); passenger(S, this)?.charm(g, S, 36); return; }
     const { art } = S, set = art.walk[this.look], [dir, flip] = viewOf(this), away = dir === 'u' || dir === 'b', a = this.act, x = this.x, y = this.y - this.z - (this.fx.bubble && !this.line ? 6 + Math.sin(this.tick * 0.06) * 2.5 : 0);
     if (!this.air || this.landing(S.region(this))) spot(g, x, this.y - 1, this.air ? 14 : 18, this.air ? 0.3 : 0.38);
     if (this.inv && this.inv % 8 < 3) return;
     const line = this.line && this.line.st !== 'got' ? this.line : null;
     if (line && this.dir === 'u') drawLine(g, S, this);
-    const pose = line ? (line.st === 'aim' || (line.st === 'cast' && line.t < 9) ? 'up' : 'use') : this.cheer ? 'cheer' : this.air ? 'fly' : a ? (a.t < STRIKE - 1 && a.id ? 'up' : 'use') : this.moving ? ['a', 'stand', 'b', 'stand'][Math.floor(this.step) % 4] : (this.tick + this.seat * 60) % 190 < 7 ? 'blink' : 'stand', d = this.cheer ? 'd' : dir, img = set[d][pose] ?? set[d].stand;
-    const tool = a?.id ? () => this.tool(g, S, x, y, a) : this.lit > 0 && !line ? () => drawHeld(g, S, this, x, y, dir, flip) : null, flame = () => this.flame(g, S, x, y, dir, flip);
+    const pose = line ? (line.st === 'aim' || (line.st === 'cast' && line.t < 9) ? 'up' : 'use') : this.cheer ? 'cheer' : this.air ? 'fly' : a ? (!a.id ? 'use' : this.dir === 'd' || this.dir === 'u' ? (a.t < 7 ? 'high' : 'use') : a.t < STRIKE - 1 ? 'up' : 'use') : this.moving ? (this.glad ? ['a2', 'smile', 'b2', 'smile'] : ['a', 'stand', 'b', 'stand'])[Math.floor(this.step) % 4] : (this.tick + this.seat * 60) % 190 < 7 ? 'blink' : this.glad > 1 ? 'laugh' : this.glad ? 'smile' : 'stand', d = this.cheer ? 'd' : dir, img = set[d][pose] ?? set[d].stand;
+    const tool = a?.id ? (this.dir === 'u' && a.t > 5 ? () => this.tool(g, S, a) : null) : this.lit > 0 && !line ? () => drawHeld(g, S, this, x, y, dir, flip) : null, flame = () => this.flame(g, S, x, y, dir, flip);
     if (this.fx.sly) g.globalAlpha = 0.6;
     if (!away) flame();
     if (tool && (a?.id ? this.dir === 'u' : away)) tool();
     if (this.flip && this.air) { g.save(); g.translate(Math.round(x), Math.round(y - 19)); g.rotate((1 - this.flip / SPIN) * 6.283 * (flip ? -1 : 1)); g.scale(flip ? -1 : 1, 1); g.drawImage(img, -WALKER.cx, 19 - WALKER.foot); g.restore(); } else sprite(g, img, x, y - (this.cheer ? Math.abs(Math.sin(this.cheer * 0.2)) * 5 : 0), flip && !this.cheer, WALKER.cx, WALKER.foot);
     if (away) flame();
-    if (tool && (a?.id ? this.dir !== 'u' : !away)) tool();
+    if (tool && !a?.id && !away) tool();
     g.globalAlpha = 1;
     if (line && this.dir !== 'u') drawLine(g, S, this);
     if (this.line) drawCatch(g, S, this);
@@ -296,12 +313,21 @@ export class Farmer {
     if (!this.burn) return;
     for (const v of { s: [-7], f: [-7], u: [-3.5, 3.5], b: [-5.5, 1], d: [-7, 7] }[dir]) for (let i = 0; i < 4; i++) { g.fillStyle = ['#fff8c0', '#ffd048', '#ff8c30', '#e04828'][i]; const w = [4, 5, 4, 2][i], h = this.burn > 1 ? 4 : 2; g.fillRect(Math.round(x + (flip ? -v : v) - w / 2 + (Math.random() - 0.5)), Math.round(y - 6 + i * h + Math.random()), w, h); }
   }
-  tool(g, S, x, y, a) {
-    const k = ease(clamp((a.t - 2) / (STRIKE - 1), 0, 1)), sword = a.id === 'saber' && HEROES[this.look].sword, RAD = Math.PI / 180, blade = bladeOf(this.look, this.seat);
-    // Clockwise is positive: over the shoulder, then down in front
-    const [from, to, hx, hy] = { r: [-125, 38, 7, -13], l: [-125, 38, 7, -13], d: [-70, 95, 0, -10], u: [50, -58, 9, -19] }[this.dir], ang = (from + (to - from) * k) * RAD, s = this.dir === 'l' ? -1 : 1, held = S.art.held;
-    const px = x + s * (hx - 3 + 4 * k), py = y + hy - 9 * (1 - k);
-    if (a.id === 'saber' && !sword) { const A = s > 0 ? ang : Math.PI - ang; if (k > 0.1 && k < 1) for (let i = 1; i < 5; i++) { const b = (from + (to - from) * Math.max(0, k - i * 0.09)) * RAD; glow(g, px + Math.cos(s > 0 ? b : Math.PI - b) * 17, py + Math.sin(b) * 17, 9, tint(blade, S.t), 0.5 - i * 0.09); } rod(g, px, py, A, 21, blade, S.t); return; }
-    g.save(); g.translate(Math.round(px), Math.round(py)); g.scale(s, 1); g.rotate(ang); g.drawImage((this.dir === 'u' && held[`${a.id}2`]) || held[sword ? 'sword' : a.id], -HELD.x, -HELD.y); g.restore();
+  /** What is in front of everything: a tool that comes down, drawn over the tree or the stone it hits. z: where in the picture that is, or nothing if it belongs behind whoever holds it. */
+  get front() { const a = this.act; return !a?.id || this.hidden || this.ride || this.pillion || (this.dir === 'u' && a.t > 5) ? null : Math.max(this.y, a.at ? (a.at[1] + 1) * T - 1.5 : 0) + 0.4; }
+  drawFront(g, S) { const k = this.girth; g.save(); if (Math.abs(k - 1) > 0.01) { g.translate(this.x, this.y); g.scale(k, k); g.translate(-this.x, -this.y); } this.tool(g, S, this.act); g.restore(); }
+  tool(g, S, a) {
+    const x = this.x, y = this.y - this.z - (this.fx.bubble ? 6 + Math.sin(this.tick * 0.06) * 2.5 : 0), k = ease(clamp((a.t - 2) / (STRIKE - 1), 0, 1)), sword = a.id === 'saber' && HEROES[this.look].sword, laser = a.id === 'saber' && !sword, blade = bladeOf(this.look, this.seat), held = S.art.held, hit = a.t >= STRIKE && a.t < STRIKE + 6 ? (a.t - STRIKE) / 6 : -1;
+    const spark = (X, Y) => { if (hit < 0 || !this.hits) return; const r = 3 + hit * 7; g.globalAlpha = 1 - hit; g.fillStyle = '#ffffff'; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.fillRect(Math.round(X + i * r - (i ? 2 : 0)), Math.round(Y + j * r - (j ? 2 : 0)), i ? 4 : 1, j ? 4 : 1); g.fillStyle = '#ffe070'; for (const i of [-1, 1]) for (const j of [-1, 1]) g.fillRect(Math.round(X + i * r * 0.7), Math.round(Y + j * r * 0.7), 2, 2); g.globalAlpha = 1; };
+    if (this.dir === 'd' || this.dir === 'u') { // straight over the head and straight down, as if on a rail: what comes towards us looks short for a moment
+      const down = this.dir === 'd', turn = (down ? -78 + 160 * k : 0) * (Math.PI / 180), far = down ? Math.sin(turn) : -(k < 0.5 ? 0.62 + 0.76 * k : 1 - 0.5 * (k - 0.5)), long = Math.max(0.3, Math.abs(far)), s = Math.sign(far) || 1, py = y + (down ? -39 + 29 * k : -40 + 11 * k), wide = down ? 1 + 0.3 * (1 - Math.abs(far)) : 1;
+      if (k > 0.25 && hit < 0 && k < 1) { g.fillStyle = laser ? css(tint(blade, S.t)) : '#ffffff'; for (const [i, h] of [[-4, 0.6], [0, 1], [4, 0.6]]) { g.globalAlpha = 0.34 * h; const tip = py + s * long * 21, h2 = 16 * h; g.fillRect(Math.round(x + i), Math.round(down ? tip - h2 - 4 : tip - h2 * 0.4), 2, Math.round(h2)); } g.globalAlpha = 1; }
+      if (laser) rod(g, x, py, s * Math.PI / 2, 21 * long, blade, S.t); else { g.save(); g.translate(Math.round(x), Math.round(py)); g.rotate((s * Math.PI) / 2); g.scale(long, wide); g.drawImage(held[`${a.id}0`] ?? held[sword ? 'sword' : a.id], -HELD.x, -HELD.y); g.restore(); }
+      spark(x, down ? y + 9 : y - 46); return;
+    }
+    // From the side. Clockwise is positive: over the shoulder, then down in front
+    const RAD = Math.PI / 180, from = -125, to = 38, ang = (from + (to - from) * k) * RAD, s = this.dir === 'l' ? -1 : 1, px = x + s * (4 + 4 * k), py = y - 13 - 9 * (1 - k);
+    if (laser) { const A = s > 0 ? ang : Math.PI - ang; if (k > 0.1 && k < 1) for (let i = 1; i < 5; i++) { const b = (from + (to - from) * Math.max(0, k - i * 0.09)) * RAD; glow(g, px + Math.cos(s > 0 ? b : Math.PI - b) * 17, py + Math.sin(b) * 17, 9, tint(blade, S.t), 0.5 - i * 0.09); } rod(g, px, py, A, 21, blade, S.t); } else { g.save(); g.translate(Math.round(px), Math.round(py)); g.scale(s, 1); g.rotate(ang); g.drawImage(held[sword ? 'sword' : a.id], -HELD.x, -HELD.y); g.restore(); }
+    spark(x + s * 18, y - 5);
   }
 }

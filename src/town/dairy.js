@@ -59,7 +59,7 @@ export function drawPail(g, S, p) {
 /** Left hand, right hand: two buttons in turn, and how full it is. at: from a place in this region to the player's view. */
 export function drawMilking(g, S, p, at) {
   const q = p.milk; if (!q) return;
-  const { d } = q, { w } = p.view, [X, Y] = at(d.x, d.y - 58), x = clamp(X, 60, w - 60), y = Math.max(74, Y - 22), W = SQUIRTS * 8 + 8;
+  const { d } = q, { w } = p.view, [X, Y] = at(d.x, d.y - 68), x = clamp(X, 60, w - 60), y = Math.max(74, Y - 22), W = SQUIRTS * 8 + 8;
   plate(g, x - W / 2, y + 17, W, 12, 0.6); for (let i = 0; i < SQUIRTS; i++) { g.fillStyle = i < q.n ? '#ffffff' : '#48407c'; const a = Math.round(x - W / 2 + 5 + i * 8); g.fillRect(a + 1, y + 20, 3, 6); g.fillRect(a, y + 22, 5, 3); }
   if (q.done) { drawText(g, tr('WELL DONE!'), x, y - 4 - Math.round(q.done * 0.2), { style: 'gold' }); return; }
   for (const [k, i] of [['green', 0], ['blue', 1]]) { const on = (q.n % 2 === 1) === (i === 1), up = on ? Math.round(Math.abs(Math.sin(q.t * 0.14)) * 4) : 0; g.globalAlpha = on ? 1 : 0.42; button(g, S, p, k, x + (i ? 27 : -27) + (q.oops && on ? Math.round(Math.sin(q.oops * 2) * 3) : 0), y - up, !on); } g.globalAlpha = 1;

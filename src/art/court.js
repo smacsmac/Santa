@@ -87,11 +87,11 @@ function chandelier(i) { const d = stand(92, 62, 46, 54); d.limb([0, -52], [0, -
 // --- Who is there -------------------------------------------------------------------------------------------------------
 const eyes = (d, spots, face, h = 5) => { for (const [x, y] of spots) { if (face === 'blink') { d.dot(x, y + 1, 4, 1, DARK); continue; } d.dot(x, y, 3, h, DARK); d.dot(x - 0.6, y - 1, 1, 2, 0xffffff); } };
 const cheeks = (d, x, y, c = 0xf88c94) => { for (const s of [-1, 1]) d.dot(s * x, y, 3, 2, c); };
-const lips = (d, y, face, c = 0xb04050) => { if (face === 'talk') { d.dot(0, y + 0.6, 4, 3, DARK); d.dot(0, y + 1.4, 2, 1, 0xf47c80); } else d.dot(0, y, 3, 1, c); };
+const lips = (d, y, face, c = 0xb04050) => { if (face === 'talk') { d.dot(0, y + 0.6, 4, 3, DARK); d.dot(0, y + 1.4, 2, 1, 0xf47c80); } else { d.dot(0, y + 0.5, 3, 1, c); d.dot(-2.5 / d.k, y - 0.6, 1, 1, c); d.dot(2.5 / d.k, y - 0.6, 1, 1, c); } };
 const FOLK = {
   /** Clementine, who knows what everybody likes to drink. */
   fox({ face } = {}) {
-    const d = stand(BIG.w, BIG.h, BIG.cx, BIG.foot), y = -31;
+    const d = stand(BIG.w, BIG.h, BIG.cx, BIG.foot, 0.86), y = -31;
     d.form([[8, -10], [18, -8], [22, -20], [19, -30], [15, -22], [10, -16]], COPPER, { R: 6 }); d.form([[17, -22], [22, -21], [19, -31], [15.6, -24]], FUR, { R: 3, w: 0 });
     for (const s of [-1, 1]) d.blob(s * 5, -2.6, 4.6, 3, NIGHT); d.form([[-8, -24], [8, -24], [11, -13], [9, -5], [0, -4], [-9, -5], [-11, -13]], COPPER, { R: 9 }); d.form([[-8, -22, 1], [-2, -18, 1], [0, -8, 1], [2, -18, 1], [8, -22, 1], [10, -9], [0, -5], [-10, -9]], TEAL, { R: 5 }); d.form([[-2.4, -21, 1], [2.4, -21, 1], [1.4, -10, 1], [-1.4, -10, 1]], FUR, { R: 2, w: 0 }); for (const v of [-9, -6]) d.dot(0, v, 2, 2, 0xffd848);
     for (const s of [-1, 1]) { d.limb([s * 9, -21], [s * 14, -13], 3.2, COPPER, { bias: s < 0 ? 0.03 : -0.05 }); d.blob(s * 14.6, -11, 3.2, 3.2, NIGHT); }
@@ -102,10 +102,10 @@ const FOLK = {
   },
   /** Mister Albert, who has opened this door for forty years. */
   albert({ face } = {}) {
-    const d = stand(BIG.w, 66, BIG.cx, 62), y = -38; for (const s of [-1, 1]) { d.limb([s * 4, -4], [s * 4, -16], 3.4, NIGHT); d.blob(s * 5, -2, 4.6, 2.4, BLACK); }
+    const d = stand(BIG.w, 66, BIG.cx, 62, 0.86), y = -38; for (const s of [-1, 1]) { d.limb([s * 4, -4], [s * 4, -16], 3.4, NIGHT); d.blob(s * 5, -2, 4.6, 2.4, BLACK); }
     d.form([[-7, -30], [7, -30], [9.6, -20], [11, -9, 1], [6, -11, 1], [0, -15], [-6, -11, 1], [-11, -9, 1], [-9.6, -20]], NIGHT, { R: 7 }); d.form([[-4, -30, 1], [4, -30, 1], [0, -17, 1]], FUR, { R: 2, w: 0 }); for (const v of [-22, -19]) d.dot(0, v, 2, 1, 0xffd848); for (const s of [-1, 1]) d.form([[0, -28, 1], [s * 4.6, -30.6, 1], [s * 4.6, -25.6, 1]], CRIMSON, { R: 2 });
     d.limb([-8, -28], [-12, -18], 2.8, NIGHT, { bias: 0.04 }); d.blob(-12, -15.6, 2.8, 2.8, FUR); d.limb([8, -28], [12, -21], 2.8, NIGHT); d.blob(13, -20, 2.8, 2.8, FUR); d.blob(17, -23, 6.4, 1.8, STEEL); d.dot(17, -27, 4, 5, 0xff90b0); d.dot(16, -28, 1, 5, 0xffffff);
-    d.blob(0, y, 10, 9.4, PEACH, { R: 8, bias: 0.1 }); for (const s of [-1, 1]) { d.blob(s * 10, y + 1, 2, 2.6, PEACH); d.blob(s * 9.4, y - 2, 3, 4.6, SILVER); } eyes(d, [[-4, y], [4, y]], face, 4); for (const s of [-1, 1]) d.dot(s * 4, y - 4, 5, 1, 0x9ca0bc); cheeks(d, 7, y + 3.6); d.q.p.path(Array.from({ length: 13 }, (_, i) => [Math.round(d.cx + 4 + Math.cos(i * 0.5236) * 4), Math.round(d.foot + y + Math.sin(i * 0.5236) * 4)]), 0xd09020);
+    d.blob(0, y, 10, 9.4, PEACH, { R: 8, bias: 0.1 }); for (const s of [-1, 1]) { d.blob(s * 10, y + 1, 2, 2.6, PEACH); d.blob(s * 9.4, y - 2, 3, 4.6, SILVER); } eyes(d, [[-4, y], [4, y]], face, 4); for (const s of [-1, 1]) d.dot(s * 4, y - 4, 5, 1, 0x9ca0bc); cheeks(d, 7, y + 3.6); d.q.p.path(Array.from({ length: 13 }, (_, i) => d.at([4 + Math.cos(i * 0.5236) * 4, y + Math.sin(i * 0.5236) * 4]).map(Math.round)), 0xd09020);
     lips(d, y + 6.6, face); for (const s of [-1, 1]) d.form([[0, y + 3.4], [s * 4, y + 3], [s * 9.6, y + 4, 1], [s * 5, y + 6.8], [0, y + 5.6]], SILVER, { R: 2, bias: 0.1 }); d.blob(0, y + 2.4, 1.8, 1.5, PEACH, { bias: -0.05 }); return d;
   },
   /** Grandma Rose, in her rocking chair, with a scarf that is never finished. */
@@ -203,6 +203,6 @@ const ICONS = {
 export const courtSteps = [
   (a) => { a.halls.castle = court().canvas(); },
   (a) => { for (const [k, f] of Object.entries(things)) a.town[k] = still(f()); for (const [k, f] of Object.entries(ICONS)) a.icons[k] = f().canvas(); },
-  (a) => { for (const [who, f] of Object.entries(FOLK)) { const all = Object.fromEntries([['stand', {}], ['blink', { face: 'blink' }], ['talk', { face: 'talk' }]].map(([k, o]) => [k, f(o)])); a.keeper[who] = { stand: all.stand.p.canvas(), blink: all.blink.p.canvas(), talk: all.talk.p.canvas(), cx: all.stand.cx, foot: all.stand.foot }; } a.citizen = CITIZENS.map((o) => Object.fromEntries([['stand', {}], ['blink', { face: 'blink' }], ['a', { leg: 1 }], ['b', { leg: -1 }]].map(([k, v]) => [k, citizen(o, v).canvas()]))); },
+  (a) => { for (const [who, f] of Object.entries(FOLK)) { const all = Object.fromEntries([['stand', {}], ['blink', { face: 'blink' }], ['talk', { face: 'talk' }]].map(([k, o]) => [k, f(o)])); a.keeper[who] = { stand: all.stand.p.canvas(), blink: all.blink.p.canvas(), talk: all.talk.p.canvas(), cx: all.stand.cx, foot: all.stand.foot, tall: Math.round((all.stand.foot - 4) * all.stand.k) }; } a.citizen = CITIZENS.map((o) => Object.fromEntries([['stand', {}], ['blink', { face: 'blink' }], ['a', { leg: 1 }], ['b', { leg: -1 }]].map(([k, v]) => [k, citizen(o, v).canvas()]))); },
   (a) => { for (const who of Object.keys(FOLK)) a.faces[who] = Object.fromEntries(['open', 'talk', 'blink'].map((f) => [f, portrait(who, f).canvas()])); },
 ];

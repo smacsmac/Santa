@@ -32,10 +32,10 @@ const PEOPLE = {
     if (first) { yield* N('HELLO THERE! I AM CLEMENTINE. THE BEST DRINKS NORTH OF THE BEACH, AND NOT A DROP OF ALCOHOL!'); yield* N('EACH ONE HAS A LITTLE SECRET. THE FIRST ONE IS ON ME: WHICH WOULD YOU LIKE?'); }
     const k = yield* N(first ? 'TAKE YOUR TIME! THEY ALL TICKLE A LITTLE.' : some(['WHAT WILL IT BE TODAY?', 'SHAKEN, STIRRED, OR WITH A LITTLE UMBRELLA?', 'YOU LOOK THIRSTY! COME, SIT DOWN.']), [...DRINKS.map((id) => ({ s: ITEMS[id].name, icon: id, price: first ? 0 : MEALS[id].cost, note: MEALS[id].sold })), 'NOTHING, THANK YOU']), id = DRINKS[k];
     if (!id) { if (first) yield* N('NOT THIRSTY? THEN IT WILL WAIT FOR YOU!'); return; }
-    if (!first && S.money < MEALS[id].cost) { S.sound('deny'); yield* N('OH, YOU DO NOT HAVE ENOUGH COINS. SELL SOMETHING FIRST!'); return; }
+    if (!first && S.coins(p) < MEALS[id].cost) { S.sound('deny'); yield* N('OH, YOU DO NOT HAVE ENOUGH COINS. SELL SOMETHING FIRST!'); return; }
     let now = true; if (!first) now = (yield* N(MEALS[id].sold, [{ s: 'DRINK IT NOW', icon: id }, { s: 'TAKE IT WITH ME', icon: id }])) === 0;
     if (!now && !room(p.bag, id)) { S.sound('deny'); yield* N('YOUR BAG IS FULL!'); return; }
-    if (!first) { S.money -= MEALS[id].cost; S.sound('coin'); } S.told.add('fox');
+    if (!first) { S.earn(p, -MEALS[id].cost); S.sound('coin'); } S.told.add('fox');
     if (now) { yield* pour(S, p, id); if (id === 'mystery') yield* N('AHA! SO THAT IS WHAT IT DOES. INTERESTING!'); else yield* N(some(['CHEERS! ENJOY IT!', 'IT SUITS YOU WONDERFULLY!', 'HA HA! LOOK AT YOU!'])); } else { stow(p.bag, id); S.got(p, id, 1); yield* N('HERE YOU ARE, WELL CORKED. SHAKE IT BEFORE USE. OR DON\'T!'); S.hint(p, S.how('eat', p)); }
     S.save();
   },
@@ -86,15 +86,15 @@ export const CITY_TALKS = {
     if (S.gifts[p.own] === S.day) { yield* say(S, p, null, 'THE GREAT TREE. TOMORROW, THERE WILL BE ANOTHER PRESENT FOR YOU.'); return; }
     S.gifts[p.own] = S.day; const list = [['coin', 40], ['coin', 75], ['seeds', 5], ['strawseed', 2], ['pudding', 1], ['cocoa', 2], ['silver', 1], ['floss', 3], [some(DRINKS), 1], [some(DRINKS), 1]].filter(([id]) => id === 'coin' || room(p.bag, id)), [id, n] = some(list), R = S.region(p);
     S.sting('found'); p.cheer = 70; confetti(S, R, p.x, p.y - 16); yield* wait(20);
-    if (id === 'coin') { S.money += n; S.sound('coin'); } else { stow(p.bag, id, n); S.got(p, id, n); } S.save();
+    if (id === 'coin') { S.earn(p, n); S.sound('coin'); } else { stow(p.bag, id, n); S.got(p, id, n); } S.save();
     yield* say(S, p, null, tr('A PRESENT WITH YOUR NAME ON IT! INSIDE: {gift}.').replace('{gift}', id === 'coin' ? `${n} ${tr('COINS')}` : `${n} X ${tr(ITEMS[id].name)}`), null, id); yield* say(S, p, null, 'EVERY DAY, THE GREAT TREE HAS A NEW ONE FOR YOU.');
   },
   /** One coin, one wish. */
   *basin(S, p) {
     const k = yield* say(S, p, null, 'THE WISHING FOUNTAIN. THROW IN A COIN AND MAKE A WISH!', [{ s: 'MAKE A WISH', price: 1 }, 'NOT TODAY']); if (k !== 0) return;
-    if (S.money < 1) { S.sound('deny'); yield* say(S, p, null, 'YOU HAVE NO COINS. THE FOUNTAIN GIVES YOU A WISH FOR FREE!'); } else S.money--;
+    if (S.coins(p) < 1) { S.sound('deny'); yield* say(S, p, null, 'YOU HAVE NO COINS. THE FOUNTAIN GIVES YOU A WISH FOR FREE!'); } else S.earn(p, -1);
     S.sound('splash'); S.sound('star'); const R = S.region(p); R.bits.push(...S.puff(p.x, p.y - 26, 16, '#d8f4ff', 34)); yield* wait(40);
-    if (Math.random() < 0.22) { S.money += 25; S.sound('coin'); yield* say(S, p, null, 'SOMETHING GLITTERS IN THE WATER... 25 COINS! WHAT LUCK!'); } else yield* say(S, p, null, some(['DO NOT TELL ANYBODY WHAT YOU WISHED FOR, OR IT WILL NOT COME TRUE!', 'PLOP! THE ICE REINDEER WINKED AT YOU. MAYBE.', 'A GOOD WISH. YOU CAN TELL FROM THE SPLASH.']));
+    if (Math.random() < 0.22) { S.earn(p, 25); S.sound('coin'); yield* say(S, p, null, 'SOMETHING GLITTERS IN THE WATER... 25 COINS! WHAT LUCK!'); } else yield* say(S, p, null, some(['DO NOT TELL ANYBODY WHAT YOU WISHED FOR, OR IT WILL NOT COME TRUE!', 'PLOP! THE ICE REINDEER WINKED AT YOU. MAYBE.', 'A GOOD WISH. YOU CAN TELL FROM THE SPLASH.']));
   },
   *house(S, p, t) { const h = HOUSES[t.v]; if (h.says) yield* say(S, p, null, `${tr(h.says)}. ${tr(h.id === 'school' ? 'HOLIDAYS! NO LESSONS TODAY.' : 'WE ARE STILL UNPACKING. OPENING SOON!')}`); else yield* say(S, p, null, HOMES[(t.x + t.y) % HOMES.length]); },
   *stall(S, p, t) { yield* say(S, p, null, t.v ? 'CHRISTMAS BAUBLES, BLOWN BY HAND. THE MARKET OPENS SOON!' : 'HOMEMADE JAM. BLUEBERRY, MAPLE AND SNOW. THE MARKET OPENS SOON!'); },

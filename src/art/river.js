@@ -140,7 +140,7 @@ function duck(i) { const d = stand(26, 26, 13, 21); d.blob(-2, -5, 8, 5, FUR, { 
 const eyes2 = (d, spots, face) => { for (const [x, y] of spots) { if (face === 'blink') { d.dot(x, y + 1, 4, 1, DARK); continue; } d.dot(x, y, 3, 5, DARK); d.dot(x - 0.6, y - 1, 1, 2, 0xffffff); } };
 /** Moustache, a walrus in a yellow raincoat. */
 function walrus({ face = 'open' } = {}) {
-  const d = stand(BIG.w, BIG.h, BIG.cx, BIG.foot), y = -32;
+  const d = stand(BIG.w, BIG.h, BIG.cx, BIG.foot, 0.86), y = -32;
   for (const s of [-1, 1]) d.blob(s * 6, -2.4, 6, 3, BLACK);
   d.form([[-9, -24], [9, -24], [14.6, -11], [13, -4], [0, -2.4], [-13, -4], [-14.6, -11]], YELLOW, { R: 10 }); d.dot(0, -12, 1, 18, 0xa86008); for (const v of [-17, -11, -5]) d.dot(3, v, 2, 2, 0x7c4408);
   for (const s of [-1, 1]) { d.limb([s * 10, -21], [s * 14, -11], 3.6, YELLOW, { bias: s < 0 ? 0.03 : -0.05 }); d.blob(s * 14.4, -8.6, 3.4, 3.4, WALRUS); }
@@ -157,7 +157,7 @@ function walrus({ face = 'open' } = {}) {
 }
 /** Cannelle, who is made of the same thing as her restaurant. */
 function cook({ face = 'open' } = {}) {
-  const d = stand(BIG.w, BIG.h, BIG.cx, BIG.foot), y = -31, W = 0xfffaf4;
+  const d = stand(BIG.w, BIG.h, BIG.cx, BIG.foot, 0.86), y = -31, W = 0xfffaf4;
   for (const s of [-1, 1]) { d.limb([s * 5, -10], [s * 6, -4], 4, GINGER); d.blob(s * 6, -3, 5, 3.4, GINGER); d.dot(s * 6, -5.6, 7, 1, W); }
   d.form([[-8, -24], [8, -24], [11.6, -13], [9, -5], [0, -4], [-9, -5], [-11.6, -13]], GINGER, { R: 9 });
   d.form([[-6, -22, 1], [6, -22, 1], [9.4, -12], [8.4, -5.4, 1], [0, -4], [-8.4, -5.4, 1], [-9.4, -12]], FUR, { R: 6 }); d.dot(0, -13, 17, 2, 0xe03048); d.form([[-3, -10, 1], [3, -10, 1], [2.6, -6], [-2.6, -6]], CRIMSON, { R: 2 });
@@ -168,7 +168,7 @@ function cook({ face = 'open' } = {}) {
   eyes2(d, [[-5.8, y + 0.4], [5.8, y + 0.4]], face); d.dot(-9.6, y + 4.6, 3, 2, 0xf88c80); d.dot(9.6, y + 4.6, 3, 2, 0xf88c80); spot(d, 0, y + 3, 1.5, BERRY);
   if (face === 'talk') { d.dot(0, y + 7.4, 5, 3, DARK); d.dot(0, y + 8, 3, 1, 0xf47c80); } else d.q.p.path([[-4, y + 6], [-2, y + 7.6], [2, y + 7.6], [4, y + 6]].map((v) => d.at(v).map(Math.round)), W);
   d.q.p.path([[-11, y - 4], [-8, y - 6.4], [-5, y - 4.4], [-2, y - 7], [2, y - 4.6], [5, y - 7], [8, y - 4.4], [11, y - 5]].map((v) => d.at(v).map(Math.round)), W);
-  for (const [x, v, r] of [[-7, y - 13.6, 5], [7, y - 13.6, 5], [0, y - 15.6, 6]]) d.blob(x, v, r, r * 0.92, FUR, { R: 5 }); d.q.S(d.q.M().rect(d.cx - 9, Math.round(d.foot + y - 13), 18, 6), FUR, { R: 3 }); d.dot(0, y - 8, 18, 1, 0xe03048);
+  for (const [x, v, r] of [[-7, y - 13.6, 5], [7, y - 13.6, 5], [0, y - 15.6, 6]]) d.blob(x, v, r, r * 0.92, FUR, { R: 5 }); d.q.S(d.q.M().rect(d.cx - 8, Math.round(d.foot + (y - 13) * d.k), 16, 6), FUR, { R: 3 }); d.dot(0, y - 8, 18, 1, 0xe03048);
   d.blob(-3, y - 10.6, 3, 1.7, LEAF, { rot: 0.4, w: 0 }); d.blob(3, y - 10.6, 3, 1.7, LEAF, { rot: -0.4, w: 0 }); d.dot(0, y - 10.6, 2, 2, BERRY);
   return d.p;
 }

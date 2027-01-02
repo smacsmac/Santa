@@ -2,12 +2,13 @@
 // where z gets smaller. Heights are worked out once and then looked up.
 import { clamp, lerp, step, fbm, ridged, noise2, dice, TAU } from './math.js';
 import { desert, reddish, dunes, MESAS, hollow, carved, PATCH } from './hollow.js';
+import { PEAK, START, raise, icing, room, nearPeak } from './peak.js';
 
 export const SIZE = 512, HALF = SIZE / 2, N = SIZE + 1, WATER = 0;
 /** Where things are, for the builder as well as for the story. */
-export const PLACE = { wake: [8, 178], edge: [7, 121], foot: [20, 42], lake: [-74, 8], isle: [-88, -2], ruin: [60, -120], camp: [-26, -92], grove: [112, 20], wood: [-120, -110], pine: [150, -70], sand: [-98, 112], far: [-260, -1650] };
+export const PLACE = { wake: [8, 178], edge: [7, 121], foot: [20, 42], lake: [-74, 8], isle: [-88, -2], ruin: [60, -120], camp: [-26, -92], grove: [112, 20], wood: [-120, -110], pine: [150, -70], sand: [-98, 112], far: [-260, -1650], peak: [PEAK.x, PEAK.z] };
 const WAY = [[20, 158, 45.6], [40, 155, 44.4], [64, 148, 39], [84, 128, 31], [88, 100, 23.5], [70, 74, 15.5], [44, 54, 9.6], [20, 34, 6.6]];
-const ROADS = [WAY, [[20, 34], [10, 4], [14, -30], [26, -62], [42, -84], [53, -98]], [[10, 4], [-12, 16], [-30, 18]], [[14, -30], [-4, -62], [-20, -86]], [[20, 34], [58, 26], [96, 22]]];
+const ROADS = [WAY, [[20, 34], [10, 4], [14, -30], [26, -62], [42, -84], [53, -98]], [[10, 4], [-12, 16], [-30, 18]], [[14, -30], [-4, -62], [-20, -86]], [[20, 34], [58, 26], [96, 22]], [[58, 26], [84, 36], [103, 47], START]];
 /** How far from a string of points, and how far along it. */
 function along(pts, x, z) {
   let d = 1e9, h = 0;
@@ -24,7 +25,7 @@ function shape(x, z) {
   // Knolls to run over, and higher ground in the west and the north-east
   h += 11 * hill(wx, wz, -30, 74, 40) + 8 * hill(wx, wz, 46, -24, 36) + 15 * hill(wx, wz, 138, -40, 62) + 12 * hill(wx, wz, -140, -84, 76) + 7 * hill(wx, wz, 122, 52, 42) + 6 * hill(wx, wz, -66, -60, 34);
   // Mountains all round, lower in the north so that one sees far
-  const open = clamp(0.5 + z / Math.max(1, r) * 0.62 + Math.abs(x) / Math.max(1, r) * 0.2), rim = step(172, 246, r);
+  const open = clamp(0.5 + z / Math.max(1, r) * 0.62 + Math.abs(x) / Math.max(1, r) * 0.2), rim = step(172, 246, r) * room(x, z); // but they make room for the one that stands in front of them
   h += rim * (10 + 78 * open) * (0.4 + 0.85 * ridged(x / 74, z / 74, 4, 23));
   // The lake, with an island
   const [lx, lz] = PLACE.lake, q = Math.hypot((x - lx) / 64, (z - lz) / 47) + 0.24 * (noise2(x / 22, z / 22, 31) - 0.5); h = lerp(h, -6.5, step(1.24, 0.5, q)); h += 9.6 * hill(x, z, ...PLACE.isle, 19);
@@ -37,7 +38,7 @@ function shape(x, z) {
   const [cx, cz] = PLACE.camp, e = Math.hypot(x - cx, z - cz); h = lerp(h, 8.4, step(18, 10, e));
   // And a corner that has dried out long ago, with flat-topped rocks standing in the sand
   const dry = desert(x, z); if (dry > 0) { h = lerp(h, dunes(x, z), dry * step(15, 8, h)); for (const [a, b, r, up] of MESAS) { const q = Math.hypot(x - a, z - b) + 3.4 * (noise2(x / 6, z / 6, 57) - 0.5) + 1.2 * (noise2(x / 2.2, z / 2.2, 58) - 0.5); if (q < r + 4) h = Math.max(h, lerp(h, 4.4 + up + 0.5 * (noise2(x / 4, z / 4, 59) - 0.5), step(r, r - 2.1, q)), h + 1.1 * step(r + 4, r, q)); } }
-  return h;
+  return raise(x, z, h);
 }
 /** Beyond the valley nobody can walk, but the eye can: plains, a last range with snow on it. */
 export function beyond(x, z) {
@@ -53,7 +54,7 @@ export function survey(tell = () => {}) {
   for (let j = 0, k = 0; j < N; j++) { for (let i = 0; i < N; i++, k++) H[k] = shape(i - HALF, j - HALF); if (j % 64 === 0) tell((j / N) * 0.6); }
   // Steep faces break up into ledges
   const raw = new Float32Array(H), old = (i, j) => raw[clamp(j, 0, N - 1) * N + clamp(i, 0, N - 1)];
-  for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) { const g = Math.hypot(old(i + 2, j) - old(i - 2, j), old(i, j + 2) - old(i, j - 2)) / 4, s = step(0.85, 1.9, g); if (s > 0) { const x = i - HALF, z = j - HALF, h = raw[k], f = h / 4.2 + 1.2 * noise2(x / 14, z / 14, 61), u = f - Math.floor(f); H[k] = h + s * ((step(0.2, 0.85, u) - u) * 2.1 + 1.5 * (fbm(x / 9, z / 9, 2, 63) - 0.5)); } }
+  for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) { const g = Math.hypot(old(i + 2, j) - old(i - 2, j), old(i, j + 2) - old(i, j - 2)) / 4, s = step(0.85, 1.9, g); if (s > 0) { const x = i - HALF, z = j - HALF, h = raw[k], f = h / 4.2 + 1.2 * noise2(x / 14, z / 14, 61), u = f - Math.floor(f); H[k] = h + s * (nearPeak(x, z, 53) ? 0.3 : 1) * ((step(0.2, 0.85, u) - u) * 2.1 + 1.5 * (fbm(x / 9, z / 9, 2, 63) - 0.5)); } }
   // Slopes, shade, and what grows where
   const Q = 1024, land = new Uint8Array(Q * Q * 4), M = 512, info = new Uint8Array(M * M * 4), whole = H.slice(), height = (x, z) => { const u = clamp(x + HALF, 0, SIZE - 0.001), v = clamp(z + HALF, 0, SIZE - 0.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * N + i; return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + N] * (1 - a) + H[k + N + 1] * a) * b; };
   tell(0.66);
@@ -64,18 +65,18 @@ export function survey(tell = () => {}) {
   }
   tell(0.8);
   const [rx, rz] = PLACE.ruin, [cx, cz] = PLACE.camp, mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-  const LUSH = [104, 158, 52], DEEP = [70, 128, 48], DRY = [172, 180, 78], EARTH = [158, 124, 84], SAND = [226, 204, 150], ROCK = [140, 134, 128], FLAG = [150, 146, 138], SNOWY = [236, 242, 252], MUD = [96, 92, 70], DUNE = [236, 190, 122], CLAY = [[206, 104, 66], [240, 196, 150], [224, 138, 92], [250, 226, 194], [188, 82, 62], [236, 172, 124]];
+  const LUSH = [104, 158, 52], DEEP = [70, 128, 48], DRY = [172, 180, 78], EARTH = [158, 124, 84], SAND = [226, 204, 150], ROCK = [140, 134, 128], FLAG = [150, 146, 138], SNOWY = [236, 242, 252], MUD = [96, 92, 70], DUNE = [236, 190, 122], CLAY = [[206, 104, 66], [240, 196, 150], [224, 138, 92], [250, 226, 194], [188, 82, 62], [236, 172, 124]], CAKE = [[204, 134, 80], [228, 164, 104], [174, 108, 64]]; // CLAY: layers of red and cream, like a stick of candy. CAKE: gingerbread
   for (let j = 0, k = 0; j < Q; j++) for (let i = 0; i < Q; i++, k += 4) {
     const x = (i + 0.5) / 2 - HALF, z = (j + 0.5) / 2 - HALF, h = height(x, z), g = Math.hypot(height(x + 1, z) - height(x - 1, z), height(x, z + 1) - height(x, z - 1)) / 2, a = noise2(x / 34, z / 34, 101), b = noise2(x / 9, z / 9, 103), c = noise2(x / 2.6, z / 2.6, 107);
     let col = mix(mix(DEEP, LUSH, step(0.25, 0.7, a * 0.7 + b * 0.3)), DRY, 0.75 * step(0.5, 0.86, noise2(x / 58, z / 58, 109) * 0.7 + b * 0.3)), grass = 1;
     let road = 1e9; for (const w of ROADS) road = Math.min(road, along(w, x, z)[0]); const way = step(2.5, 1.2, road + (b - 0.5) * 1.7 + (c - 0.5) * 1.1); col = mix(col, mix(EARTH, [188, 154, 108], c), way); grass *= 1 - way;
     const dry = desert(x, z); if (dry > 0) { col = mix(col, mix(mix(DUNE, [250, 214, 150], step(0.3, 0.75, b)), [216, 158, 98], 0.5 * step(0.55, 0.8, a)), dry); grass *= 1 - step(0.15, 0.6, dry + (b - 0.5) * 0.3); }
-    const s = step(0.62, 0.95, g + (c - 0.5) * 0.25), red = s > 0 ? reddish(x, z) * step(64, 30, h) : 0; let stone = mix(ROCK, [120, 112, 108], b); if (red > 0) { const lay = (h + 3.4 * (a - 0.5) + 1.3 * (b - 0.5)) / 1.55, i = Math.floor(lay), k = (q) => CLAY[((q % 6) + 6) % 6]; stone = mix(stone, mix(k(i), k(i + 1), step(0.84, 1, lay - i)), red); } col = mix(col, stone, s); // layers of red and cream, like a stick of candy grass *= 1 - step(0.55, 0.85, g + (c - 0.5) * 0.2);
+    const s = step(0.62, 0.95, g + (c - 0.5) * 0.25), red = s > 0 ? reddish(x, z) * step(64, 30, h) : 0; let stone = mix(ROCK, [120, 112, 108], b); if (red > 0) { const lay = (h + 3.4 * (a - 0.5) + 1.3 * (b - 0.5)) / 1.55, i = Math.floor(lay), k = (q) => CLAY[((q % 6) + 6) % 6]; stone = mix(stone, mix(k(i), k(i + 1), step(0.84, 1, lay - i)), red); } const iced = nearPeak(x, z, 92) ? icing(x, z, h, g) : null; if (iced) stone = mix(stone, mix(CAKE[0], mix(CAKE[1], CAKE[2], c), b), iced.cake); col = mix(col, stone, s); grass *= 1 - step(0.55, 0.85, g + (c - 0.5) * 0.2);
     const shore = step(1.5, 0.55, h + (b - 0.5) * 0.7); col = mix(col, h < -0.4 ? mix(SAND, MUD, step(-0.4, -3, h)) : SAND, shore); grass *= 1 - step(1.7, 0.9, h + (b - 0.5) * 0.7);
     const d = Math.hypot(x - rx, z - rz), f = step(24.5, 22.5, d + (c - 0.5) * 2.4); if (f > 0) { const lay = Math.floor(d / 2.6), arc = Math.floor((Math.atan2(z - rz, x - rx) / TAU) * Math.max(6, Math.round(lay * 6.3))), e = noise2(arc * 7.3, lay * 3.1, 113); col = mix(col, mix(FLAG, [176, 172, 158], e), f * (0.72 + 0.28 * step(0.35, 0.5, c))); grass *= 1 - f * (0.84 + 0.16 * step(0.66, 0.5, b)); }
     const e = step(9, 5.5, Math.hypot(x - cx, z - cz) + (b - 0.5) * 4); col = mix(col, EARTH, e * 0.8); grass *= 1 - e;
     const w = step(5.5, 3.2, Math.hypot(x - PLACE.wake[0], z - PLACE.wake[1]) + (c - 0.5) * 2); col = mix(col, FLAG, w * 0.8); grass *= 1 - w;
-    const ice = step(64, 84, h + (a - 0.5) * 16) * step(1.9, 0.9, g); col = mix(col, SNOWY, ice); grass *= 1 - step(50, 66, h);
+    const ice = step(64, 84, h + (a - 0.5) * 16) * step(1.9, 0.9, g); col = mix(col, SNOWY, ice); grass *= 1 - step(50, 66, h); if (iced) { col = mix(col, mix(SNOWY, [214, 226, 246], c), iced.snow); grass *= 1 - iced.bare; }
     const tall = 0.45 + 0.8 * noise2(x / 15, z / 15, 127) * (0.6 + 0.4 * b); // how high it grows
     land[k] = col[0]; land[k + 1] = col[1]; land[k + 2] = col[2]; land[k + 3] = Math.round(255 * clamp(grass * tall));
   }

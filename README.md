@@ -130,6 +130,7 @@ Une île vue de dessus, à explorer et à cultiver, dans l'esprit de Stardew Val
 - **Chaque héros a ses propres affaires dans chaque ferme** : son igloo, son coffre, son sac, son renne et son poteau, avec un drapeau de sa couleur. On choisit son héros en entrant : la princesse retrouve toujours l'igloo de la princesse, avec n'importe quelle manette. Un héros qui n'a encore rien plante sa tente chez les autres, et Nougat lui construit son igloo. Il y a de la place pour six.
 - **Changer de héros en jeu** fait passer d'un habitant à l'autre : chacun est resté là où on l'avait laissé.
 - **Une ferme commencée avant cette version** est gardée : la princesse reçoit tout ce qui était au joueur 1, et Santa ce qui était au joueur 2. Si ce n'est pas le bon partage, « Deux héros échangent leurs affaires », sur l'écran des fermes, l'arrange.
+- **L'argent, ensemble ou séparé** : à deux, une nouvelle ferme demande si on veut une seule bourse ou chacun la sienne. Dans une ferme déjà commencée, « Séparer l'argent », sur l'écran des fermes, le coupe en deux, une seule fois et pour toujours (le jeu demande deux fois, et si le compte est impair, une pièce est offerte). Avec deux bourses, chacun a aussi sa part de la hotte et son bilan de la nuit.
 - **Le zoom** a quatre crans. Chaque joueur a le sien, même sur l'écran partagé, et le jeu le retient pour chaque héros.
 
 ### La carte et les couleurs
@@ -142,6 +143,7 @@ Une île vue de dessus, à explorer et à cultiver, dans l'esprit de Stardew Val
 ### La vie à la ferme
 
 - **L'arrivée** : le bateau s'échoue sur la plage. Impossible de repartir : la réparation coûte 5000 pièces.
+- **Les outils frappent une case**, toujours la même : celle qui est devant soi, marquée par quatre coins dorés. La hache et la pioche tombent droit dessus, aussi vers le haut et vers le bas. Tout arbre qu'on peut toucher à pied se coupe, même au bord des régions, au pied des collines ou en ville. Quelques-uns repoussent pendant la nuit.
 - **Nougat**, l'ours bâtisseur, attend à la ferme. Avec 20 neiges ramassées à la pelle, il construit un igloo où l'on veut (3 × 3 cases ; les arbres qui gênent disparaissent). Chaque héros a le sien.
 - **Dans l'igloo**, bien plus grand à l'intérieur : un lit pour dormir jusqu'au lendemain et un coffre avec la hache, la pioche, la houe, un seau et 10 graines. Dans une ferme commencée avant la forêt, chaque coffre reçoit son seau.
 - **Les sucres d'orge** poussent même en hiver, sans arrosage : préparer la terre avec la houe, semer, dormir trois nuits, récolter.
@@ -179,6 +181,10 @@ La sole flocon, un poisson de la rivière, rend discret elle aussi quand on la m
 - **Quatre rennes sauvages** : deux dans le pré, au sud du restaurant (l'un des deux a le nez rouge), et deux dans la clairière de la forêt. Seul, on peut les apprivoiser tous les quatre ; à deux, chacun en a deux au plus. Ils se sauvent dès qu'on approche, plus vite que quelqu'un à pied. On les rattrape avec le jetpack, ou on s'approche sans bruit grâce à la meringue ou à la sole.
 - **Le dressage** : on saute sur son dos avec le bouton vert, et le renne se cabre. Il faut appuyer sur le bouton qui apparaît au-dessus de la tête : vert, bleu, jaune ou rouge, dans un ordre différent à chaque fois. Cinq fois en *Standard*, où se tromper de bouton fait seulement perdre un peu de temps ; sept fois et plus vite en *Difficile*. Après trois ratés, on tombe dans la neige et on recommence.
 - **À dos de renne**, on va presque deux fois plus vite, et le bouton vert fait un grand bond au-dessus des arbres. On passe d'une région à l'autre sans descendre.
+- **À deux sur le même renne** : quand l'un est en selle, l'autre s'approche et appuie sur le bouton jaune (ou rouge) pour monter derrière. L'écran devient alors une seule grande image, pour les deux. Celui de devant tient les rênes ; derrière, on peut manger, lancer des boules de neige, faire sonner les grelots, et descendre quand on veut.
+
+![Deux sur un renne](preview-two.png)
+
 - **Le bouton vert à côté de lui** ouvre son menu : monter, le faire suivre ou attendre, le caresser, une friandise, son sac (30 cases de plus), son nom, son apparence, rentrer chez lui.
 - **Ses cinq cœurs** : une caresse et une friandise (houx, sucre d'orge, menthe, champignon ou bleuets) par jour, un demi-cœur chacune. Plus il a de cœurs, plus il court vite.
 - **Son apparence** : cinq pelages, neuf couleurs de nez, du noir à l'arc-en-ciel, et ce qu'on voit derrière lui quand il bondit : un arc-en-ciel, des étoiles, des flocons ou des cœurs (au départ, une simple poussière d'étoiles). La nuit, sa lueur a la couleur de son nez.
@@ -238,6 +244,8 @@ La plus grande région de l'île. On y arrive par l'est de la rivière ou par le
 | Sirop d'étoiles | 25 | des étoiles tout autour, et on éclaire la nuit |
 | Punch mystère | 15 | l'une des autres, au hasard |
 
+**Enlever un effet** : les effets des boissons et des plats sont affichés au bas du sac (Start). On en choisit un, et on peut l'enlever avant la fin.
+
 ### Le coffre, la poubelle et les outils perdus
 
 - **Le coffre de l'igloo ne disparait jamais.** On ne peut ni le détruire ni le sortir. Un coup de n'importe quel outil le fait sauter d'une case, dans la direction où l'on regarde. S'il est contre un mur, il saute par-dessus la tête du héros, alors il ne reste jamais pris dans un coin.
@@ -276,7 +284,7 @@ Nougat raconte que, certaines nuits, une lueur brille derrière les arbres, tout
 
 **Y entrer.** Les elfes du niveau 0 y vivent autour d'un feu qui ne s'éteint jamais. Ils ne sont plus que quatre : Prune a regardé les flammes trop longtemps, et seules ses lunettes sont restées sur sa bûche. On choisit une plante dans sa barre (un champignon, par exemple : il en pousse dans la grotte) et on la lance dans le feu avec le bouton bleu. Le feu devient violet, et le bouton vert s'affiche au-dessus. À deux, le jeu pose la question à chaque joueur, et on ne part que si les deux disent oui.
 
-**Le rêve.** Une vallée en 3D, seul ou à deux : des montagnes, un lac, des forêts, de l'herbe qui bouge dans le vent, et le soleil qui se couche peu à peu. Braise, une petite flamme, explique tout. Il faut retrouver les cinq morceaux d'une étoile, réveiller un grand chevalier, et six cadeaux cachés donnent des cœurs en plus. On peut se réveiller à tout moment avec le menu de pause : on retourne dans la grotte, là où on était, et ce qu'on a trouvé est gardé.
+**Le rêve.** Une vallée en 3D, seul ou à deux : des montagnes, un lac, des forêts, de l'herbe qui bouge dans le vent, et le soleil qui se couche peu à peu. Braise, une petite flamme, explique tout. Il faut retrouver les cinq morceaux d'une étoile, réveiller un grand chevalier, et huit cadeaux cachés donnent des cœurs en plus. On peut se réveiller à tout moment avec le menu de pause : on retourne dans la grotte, là où on était, et ce qu'on a trouvé est gardé.
 
 ![Le rêve à deux](preview-dream-duo.jpg)
 
@@ -285,6 +293,16 @@ Nougat raconte que, certaines nuits, une lueur brille derrière les arbres, tout
 - Qui n'a plus de cœurs tombe par terre : l'autre accourt, reste une seconde tout près, et le héros se relève. Si personne ne vient, il revient tout seul au bout de dix secondes.
 - Quand l'autre est loin, une petite flèche montre où.
 - Dans le menu de pause, **Écran partagé** redonne tout l'écran à un seul joueur ; le même menu permet alors de passer la main à l'autre.
+
+**Le pic en pain d'épice.** À l'est de la vallée se dresse une montagne en pain d'épice, avec du glaçage et des bonbons. Une route blanche en fait le tour jusqu'au sommet.
+
+![La luge à deux](preview-peak.jpg)
+
+- **Grimper.** Il suffit de pousser vers un mur, à pied ou en vol, et le héros s'accroche. On monte, on descend et on se déplace sur le côté, n'importe où dans la vallée. Le bouton pour sauter donne un bond vers le haut (ou en arrière, si on tire le manche vers soi), le bouton pour rouler fait lâcher prise. Personne ne se fatigue.
+- **Le froid.** Près du sommet, il fait froid. Une petite barre montre la chaleur qui reste : quand elle est vide, on marche et on grimpe plus lentement, et c'est tout. Le froid ne prend jamais de cœurs.
+- **Les feux.** Un coup de sabre rallume les feux éteints, à mi-chemin et au sommet, et ils restent allumés. Quelques secondes à côté suffisent, et on emporte la chaleur avec soi un bon moment.
+- **La luge.** Des luges attendent au sommet et à mi-chemin : bouton bleu pour s'asseoir. On se penche à gauche et à droite, on pousse vers l'avant pour aller plus vite, on tire pour freiner, et on peut sauter. À deux, on fait la course, ou on s'assoit sur la même luge. Du sommet jusqu'en bas, le jeu compte les secondes et garde le record.
+- **La cloche.** Une fois le sommet atteint, la cloche près de la tente, au pied de la montagne, y ramène en volant.
 
 **Les héros.** On rêve avec le personnage choisi au village. Santa et la princesse ont leur jetpack. Prune, elle, a une **combinaison ailée** : elle saute deux fois, la deuxième avec une pirouette, puis plane. En tenant le bouton pour rouler, elle pique, prend de la vitesse, et remonte sur son élan. Robin n'a pas encore de modèle en 3D : il prend la place d'un héros libre, Santa ou la princesse. Et si les deux joueurs veulent le même héros, le deuxième porte d'autres couleurs.
 
@@ -343,6 +361,7 @@ Le jeu tient un **journal** : Options, puis Journal (ou la page `log.html` à c�
 - [x] Christmas Town, cinquième partie : le centre-ville, le château, son salon et le bar de Clémentine
 - [x] Bouton bleu à garder appuyé pour couper, et un secret, quelque part dans la ferme
 - [x] Un quatrième personnage à trouver, une entrée de mine à ouvrir, et le temple de la plage qu'on peut revisiter
+- [x] À deux sur un renne, argent séparé, outils sur la grille, effets à enlever, des sourires
 - [ ] Christmas Town, la suite : les boutiques du centre-ville, l'étage du château, les profondeurs de la mine
 
 ## Organisation du code
@@ -354,8 +373,8 @@ Aucune installation ni compilation : du JavaScript simple. Tous les dessins et t
 - `src/stage/` : le niveau (`level.js` = plan des salles, `player.js` = mouvements des héros, `team.js` = le duo et le partenaire automatique, `saber.js` = sabres laser, `foes.js` = ennemis, `things.js` et `relics.js` = objets et pièges, `story.js` = cinématiques, `flight.js` = vol, `finale.js` = fin)
 - `src/voyage/` : le bateau (`roles.js` = qui conduit et qui défend, `course.js` = plan du parcours, `items.js` = obstacles et bonbons, `boat.js` = bateau et équipage, `gunner.js` = lance-neige, `pirates.js` = manchots pirates et Capitaine, `sea.js` = mer, ciel et coucher de soleil, `view.js` = perspective, `tale.js` = petites scènes)
 - `src/deck/` : le bateau vu de côté (`course.js` = plan du parcours, `items.js` = obstacles et trésors, `boat.js` = saut et plongée, `guard.js` = renvoi des boules, `foes.js` = pirates, prison et Capitaine, `night.js` = ciel et mer, `tale.js` = petites scènes)
-- `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `folk.js` = les six habitants et ce qui est à chacun, `farmer.js` = mouvements et outils, `way.js` = les huit directions, `cave.js`, `elves.js` et `mine.js` = des endroits secrets, `toolbox.js` = outils perdus et coffre qui saute, `bin.js` = poubelle, `fishing.js` = pêche, poissons et canards, `reindeer.js` = rennes, `dairy.js` = traite et machine à fromage, `castle.js` = habitants du château et de la ville, `drinks.js` = effets des boissons, `citizens.js` = passants, `city.js` = lumières de la ville, `map.js` = carte du monde, `theme.js` = couleurs, `cosy.js` = grand igloo, `trail.js` = traînées, `birds.js` = rouges-gorges, `build.js` = constructions de Nougat, `items.js` = objets, plats et cannes, `panel.js` = sac, coffres, album des poissons et noms des rennes, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
-- `src/dream/` : ce qu'il y a au bout du secret, un petit moteur 3D fait maison (WebGL2, sans bibliothèque) : `dream.js` = l'histoire et la boucle, `render.js`, `gl.js` et `glsl.js` = l'image, `land.js`, `place.js` et `props.js` = le paysage, `sculpt.js`, `sdf.js`, `spec.js` et `rig.js` = les personnages, `moves.js` = leurs gestes, `hero3.js` et `foes3.js` = les héros et les ennemis, `wings.js` = les ailes de Prune, `dreamer.js` = ce qui appartient à chacun des deux joueurs, `cave.js` = ce qui se cache dans le désert, `cam.js` = la caméra, `fx3.js` = étincelles et flammes, `hands.js` = commandes, `hud3.js` = affichage, `sound3.js`, `voices.js` et `tunes.js` = le son. Tout est construit par `forge.js`, en arrière-plan, et chargé seulement quand on trouve la grotte
+- `src/town/` : Christmas Town (`world.js` = régions, terrain et objets, `folk.js` = les six habitants et ce qui est à chacun, `farmer.js` = mouvements et outils, `way.js` = les huit directions, `cave.js`, `elves.js` et `mine.js` = des endroits secrets, `toolbox.js` = outils perdus et coffre qui saute, `bin.js` = poubelle, `fishing.js` = pêche, poissons et canards, `reindeer.js` = rennes, `dairy.js` = traite et machine à fromage, `castle.js` = habitants du château et de la ville, `drinks.js` = effets des boissons, `citizens.js` = passants, `city.js` = lumières de la ville, `map.js` = carte du monde, `theme.js` = couleurs, `cosy.js` = grand igloo, `trail.js` = traînées, `birds.js` = rouges-gorges, `effects.js` = effets à enlever, `purse.js` = une ou deux bourses, `build.js` = constructions de Nougat, `items.js` = objets, plats et cannes, `panel.js` = sac, coffres, album des poissons et noms des rennes, `clock.js` = heures, jours et lumière, `talk.js` = dialogues et histoire, `hud.js` = affichage)
+- `src/dream/` : ce qu'il y a au bout du secret, un petit moteur 3D fait maison (WebGL2, sans bibliothèque) : `dream.js` = l'histoire et la boucle, `render.js`, `gl.js` et `glsl.js` = l'image, `land.js`, `place.js` et `props.js` = le paysage, `sculpt.js`, `sdf.js`, `spec.js` et `rig.js` = les personnages, `moves.js` = leurs gestes, `hero3.js` et `foes3.js` = les héros et les ennemis, `wings.js` = les ailes de Prune, `dreamer.js` = ce qui appartient à chacun des deux joueurs, `cave.js` = ce qui se cache dans le désert, `peak.js` = la forme de la montagne, `summit.js` = le froid, les feux, les luges et la cloche, `cam.js` = la caméra, `fx3.js` = étincelles et flammes, `hands.js` = commandes, `hud3.js` = affichage, `sound3.js`, `voices.js` et `tunes.js` = le son. Tout est construit par `forge.js`, en arrière-plan, et chargé seulement quand on trouve la grotte
 - `src/art/` : village, Santa, princesse, portraits, logo, villageois, prison, usine, île, temple, forêt. Les décors du niveau sont peints en arrière-plan (`worker.js`) pendant les menus
 - `src/audio/` : instruments, musique, moteur sonore
 - `src/core/` : outils de dessin pixel art, police, commandes, particules, sauvegarde, et le journal (`log.js`, montré par `log.html`)
@@ -370,4 +389,4 @@ puis ouvrir http://localhost:8000.
 
 ## Musique
 
-Arrangements originaux d'airs du domaine public : « Shchedryk » (titre), « God Rest Ye Merry, Gentlemen » (prison et directeur), « Deck the Halls » (usine), « Jingle Bells » (île), « We Three Kings » (temple), « I Saw Three Ships » (bateau et Capitaine), « Good King Wenceslas » (passe de glace), « Shchedryk » encore (sous les étoiles), « Mon beau sapin » (ferme), « Es ist ein Ros entsprungen » (forêt), « Joy to the World » (centre-ville), « Greensleeves » (château), la « Danse de la fée Dragée » de Tchaïkovski (un duel secret) et « Douce nuit » (cellule, bateau et soirées à la ferme). Le reste est original.
+Arrangements originaux d'airs du domaine public : « Shchedryk » (titre), « God Rest Ye Merry, Gentlemen » (prison et directeur), « Deck the Halls » (usine), « Jingle Bells » (île et luge), « We Three Kings » (temple), « I Saw Three Ships » (bateau et Capitaine), « Good King Wenceslas » (passe de glace), « Shchedryk » encore (sous les étoiles), « Mon beau sapin » (ferme), « Es ist ein Ros entsprungen » (forêt), « Joy to the World » (centre-ville), « Greensleeves » (château), la « Danse de la fée Dragée » de Tchaïkovski (un duel secret) et « Douce nuit » (cellule, bateau et soirées à la ferme). Le reste est original.

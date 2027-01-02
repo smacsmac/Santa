@@ -37,9 +37,9 @@ export const KINDS = {
   log: { hp: 2, tools: ['axe', 'saber'], gives: ['wood', 2, 3], solid: true, low: true, hit: 'chop' },
   drift: { hp: 1, tools: ['axe', 'saber'], gives: ['wood', 1, 2], solid: true, low: true, hit: 'chop' },
   shell: { gives: ['shell', 1, 1], loose: true }, urchin: { hp: 1, tools: ['saber', 'shovel', 'pick', 'axe', 'hoe'], hurts: true, hit: 'pop' },
-  crop: {}, igloo: { w: 3, d: 3, solid: true, high: true, door: 1 }, igloo2: { w: 5, d: 4, solid: true, high: true, door: 2 }, palm: { solid: true, high: true }, lamp: { hp: 2, tools: ['axe', 'pick'], gives: ['wood', 3, 3], solid: true, hit: 'chop' }, sign: { solid: true, use: true }, barrier: { w: 3, solid: true, wall: true, use: true },
+  crop: {}, igloo: { w: 3, d: 3, solid: true, high: true, door: 1 }, igloo2: { w: 5, d: 4, solid: true, high: true, door: 2 }, palm: { hp: 4, tools: ['axe', 'saber'], gives: ['wood', 2, 3], solid: true, high: true, hit: 'chop' }, lamp: { hp: 2, tools: ['axe', 'pick'], gives: ['wood', 3, 3], solid: true, hit: 'chop' }, sign: { solid: true, use: true }, barrier: { w: 3, solid: true, wall: true, use: true },
   crate: { solid: true }, tent: { w: 3, solid: true, use: true, high: true }, fire: { solid: true }, sack: { solid: true, use: true }, boat: { w: 7, d: 2, solid: true, use: true },
-  nougat: { d: 2, solid: true, use: true }, camper: { solid: true, use: true }, chest: { solid: true, use: true }, bed: { w: 2, d: 2, solid: true, use: true }, stove: { solid: true, use: true }, tree: { solid: true, use: true },
+  nougat: { solid: true, use: true }, camper: { solid: true, use: true }, chest: { solid: true, use: true }, bed: { w: 2, d: 2, solid: true, use: true }, stove: { solid: true, use: true }, tree: { solid: true, use: true },
   shop: { w: 7, d: 3, solid: true, high: true, door: 3 }, inn: { w: 9, d: 4, solid: true, high: true, door: 4 }, bridge: { w: 9, d: 3 }, railing: { w: 9 }, pier: { w: 4, d: 2 },
   barrel: { solid: true }, bench: { w: 2, hp: 2, tools: ['axe'], gives: ['wood', 6, 6], solid: true, hit: 'chop' }, board: { solid: true, use: true }, snowman: { hp: 1, tools: ['shovel', 'axe', 'pick'], gives: ['snow', 6, 8], solid: true, use: true, hit: 'puff' }, table: { w: 2, solid: true }, guest: { solid: true, use: true }, walrus: { solid: true, use: true }, cook: { solid: true, use: true },
   desk: { w: 6, solid: true, wall: true, use: true }, counter: { w: 7, solid: true, wall: true, use: true }, oven: { w: 3, solid: true, wall: true, use: true }, tank: { w: 6, solid: true, wall: true, use: true },
@@ -47,7 +47,7 @@ export const KINDS = {
   hearth: { w: 3, solid: true, wall: true, use: true }, books: { w: 2, solid: true, wall: true, use: true }, dresser: { w: 2, solid: true, wall: true, use: true }, armchair: { w: 2, solid: true, use: true }, station: { solid: true, use: true },
   // The forest
   birch: { hp: 3, tools: ['axe', 'saber'], gives: ['wood', 2, 4], solid: true, high: true, hit: 'chop' }, stump: { hp: 3, tools: ['axe', 'saber'], gives: ['wood', 2, 3], solid: true, low: true, hit: 'chop' },
-  floss: { solid: true, high: true, fruit: ['floss', 1, 2], nights: 1 }, berries: { solid: true, low: true, fruit: ['berry', 2, 3], nights: 2 }, fern: { hp: 1, tools: ['saber', 'axe', 'hoe'], hit: 'swish' },
+  floss: { hp: 4, tools: ['axe', 'saber'], gives: ['wood', 1, 2], solid: true, high: true, fruit: ['floss', 1, 2], nights: 1, hit: 'chop' }, berries: { solid: true, low: true, fruit: ['berry', 2, 3], nights: 2 }, fern: { hp: 1, tools: ['saber', 'axe', 'hoe'], hit: 'swish' },
   shroom: { gives: ['shroom', 1, 1], loose: true }, moon: { gives: ['moon', 1, 1], loose: true }, snowdrop: { gives: ['snowdrop', 1, 1], loose: true }, bloom: { gives: ['bloom', 1, 1], loose: true }, cone: { gives: ['cone', 1, 1], loose: true }, herb: { gives: ['mint', 1, 1], loose: true },
   ore: { hp: 3, tools: ['pick', 'saber'], gives: ['copper', 1, 2], solid: true, hit: 'clink' }, oak: { w: 5, d: 3, solid: true, high: true, use: true }, squirrel: { solid: true, use: true }, mine: { w: 4, d: 2, solid: true, wall: true, use: true, door: [1, 2] },
   boards: { w: 2, solid: true, wall: true, use: true }, deep: { w: 4, solid: true, wall: true, use: true }, rift: { w: 3, solid: true, wall: true, use: true }, pitlamp: {}, picks: { w: 2, solid: true, use: true }, specs: { solid: true, use: true }, logseat: { solid: true, use: true },
@@ -63,6 +63,14 @@ export const KINDS = {
   crystal: { solid: true }, crystal2: { solid: true }, glowcap: { solid: true }, tooth: { solid: true },
   hitch: { solid: true, use: true }, stable: { w: 6, d: 4, solid: true, high: true, door: [2, 3] }, bale: { w: 2, solid: true, use: true }, trough: { w: 2, solid: true, use: true },
 };
+/** Everything that falls over when it is cut. No tree is so much a part of the place that an axe would not do: see Region.gone. */
+export const TREES = new Set(['fir', 'birch', 'palm', 'floss']);
+/** May somebody take it away? */
+export const loose = (t) => !t.fixed || TREES.has(t.kind);
+/** Does this tool do anything to this thing? */
+export const works = (id, t) => { const k = t && KINDS[t.kind]; return !!k && !(t.grow > 0) && (t.kind === 'chest' || (id === 'saber' && t.kind === 'crop' && ripe(t)) || (!!k.hp && loose(t) && k.tools.includes(id))); };
+/** And to this kind of ground? */
+export const digs = (id, g, farm) => (id === 'shovel' ? g === SNOW || g === SOIL || g === SAND : id === 'hoe' ? g === SNOW || (g === EARTH && farm) : id === 'pick' && (g === SOIL || g === ICE));
 export const BARE = new Set(['fir', 'stone', 'bush', 'log', 'drift']); // may be cleared away to make room for a house
 /** What can be sown; a crop remembers its number here in v. again: how long until the same plant is ripe once more. */
 export const CROPS = [{ seed: 'seeds', gives: 'cane', nights: 3, puff: '#ff90a8' }, { seed: 'mintseed', gives: 'mint', nights: 2, puff: '#90e8c8' }, { seed: 'strawseed', gives: 'straw', nights: 3, again: 2, puff: '#ff8080' }, { seed: 'pumpseed', gives: 'pumpkin', nights: 4, puff: '#ffb050' }];
@@ -71,7 +79,7 @@ export const cropOf = (id) => CROPS.findIndex((c) => c.seed === id);
 export const ripe = (t) => (t.kind === 'crop' || !!KINDS[t.kind].fruit) && t.stage >= 4;
 
 export class Region {
-  constructor(name, w, h) { Object.assign(this, { name, w, h, ground: new Uint8Array(w * h), cells: new Map(), things: [], fixed: [], drops: [], bits: [], falls: [], balls: [], prints: [], hearts: [], rays: [], sparks: [], exits: [], picture: null, inside: false }); }
+  constructor(name, w, h) { Object.assign(this, { name, w, h, ground: new Uint8Array(w * h), cells: new Map(), things: [], fixed: [], drops: [], bits: [], falls: [], balls: [], prints: [], hearts: [], rays: [], sparks: [], exits: [], gone: new Map(), picture: null, inside: false }); } // gone: trees that belong to the place, but have been cut; where, and which
   at(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? VOID : this.ground[y * this.w + x]; }
   thing(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? undefined : this.cells.get(y * this.w + x); }
   set(x, y, g) { if (this.at(x, y) !== VOID) { this.ground[y * this.w + x] = g; this.touch(x, y); } }
@@ -83,6 +91,10 @@ export class Region {
     return t;
   }
   drop(t) { this.things = this.things.filter((q) => q !== t); for (let j = 0; j < t.d; j++) for (let i = 0; i < t.w; i++) if (this.thing(t.x + i, t.y + j) === t) this.cells.delete((t.y + j) * this.w + t.x + i); }
+  /** The same for a tree, which is remembered if it was here from the beginning. */
+  cut(t) { if (t.fixed) this.gone.set(t.y * this.w + t.x, { kind: t.kind, v: t.v }); this.drop(t); }
+  /** Some of them come back overnight. */
+  regrow(k, r = Math.random) { for (const [i, q] of this.gone) { const x = i % this.w, y = Math.floor(i / this.w); if (!this.thing(x, y) && r() < k) { this.gone.delete(i); this.put(q.kind, x, y, { fixed: true, v: q.v, stage: 0 }); } } }
   /** Can a pair of feet not stand here? flying: only cliffs and walls count. */
   solid(x, y, flying = false) {
     if (this.exit(x, y)) return false;
@@ -169,11 +181,12 @@ export class Region {
   }
 
   // --- Saving ---------------------------------------------------------------------------------------------
-  pack() { return { g: String.fromCharCode(...this.ground.map((v) => v + 48)), t: this.things.filter((t) => !t.fixed).map((t) => [t.kind, t.x, t.y, t.hp, t.v, t.stage ?? 0, t.seat ?? 0, ...(t.n ? [t.n] : [])]) }; }
+  pack() { return { g: String.fromCharCode(...this.ground.map((v) => v + 48)), t: this.things.filter((t) => !t.fixed).map((t) => [t.kind, t.x, t.y, t.hp, t.v, t.stage ?? 0, t.seat ?? 0, ...(t.n ? [t.n] : [])]), ...(this.gone.size ? { x: [...this.gone.keys()] } : {}) }; }
   unpack(d) {
     for (let i = 0; i < Math.min(d.g.length, this.ground.length); i++) this.ground[i] = (d.g.charCodeAt(i) || 48) - 48;
     for (const t of this.things.filter((q) => !q.fixed)) this.drop(t);
-    for (const [kind, x, y, hp, v, stage, seat, n] of d.t) if (KINDS[kind] && !this.thing(x, y)?.fixed) this.put(kind, x, y, { hp, v, stage, seat, ...(n ? { n } : {}) });
+    for (const i of d.x ?? []) { const t = this.cells.get(i); if (t?.fixed && TREES.has(t.kind)) this.cut(t); }
+    for (const [kind, x, y, hp, v, stage, seat, n] of d.t) if (KINDS[kind] && !this.thing(x, y)?.fixed) this.put(kind, x, y, { hp: hp || KINDS[kind].hp || 0, v, stage, seat, ...(n ? { n } : {}) });
     this.mend?.(d.g.length < this.ground.length); // what has been added to this place since
   }
 }
@@ -483,7 +496,9 @@ export function overnight(R, r = Math.random) {
     if (t) continue;
     if (g === EARTH && r() < 0.45) R.set(x, y, SNOW); else if (g === SOIL && r() < 0.12) R.set(x, y, EARTH);
   }
+  if (R.name !== 'farm') R.regrow(0.12);
   if (R.name === 'forest') { // whatever has been picked comes back, a little every night; so does the ore, but slowly
+    if (tally(R, 'floss') < 5 && r() < 0.4) { const at = nook(R, 'floss', r); if (at) R.put('floss', ...at, { stage: 0 }); }
     for (const [kind, n] of WILD) if (!KINDS[kind].fruit) for (let i = tally(R, kind); i < n; i++) { const at = r() < 0.55 && nook(R, kind, r); if (at) R.put(kind, ...at); }
     for (const [v, n, p] of [[0, 5, 0.8], [1, 2, 0.34]]) if (tally(R, 'ore', v) < n && r() < p) { const at = nook(R, 'ore', r); if (at) R.put('ore', ...at, { v }); }
   }

@@ -64,7 +64,7 @@ export const roomFor = (S, p) => S.herd.filter((d) => d.owner === p.own).length 
 const lodgers = (S) => S.herd.filter((d) => d.owner !== null && !d.main).sort((a, b) => a.id - b.id);
 /** Where it goes when told to go home: the first one to the post of its owner, the others into the stable. */
 export function homeOf(S, d) {
-  if (d.main) { const h = S.posts[d.owner] ?? null; return h ? { place: 'farm', x: (h.x + 0.5) * T + 27, y: (h.y + 1) * T + 1, dir: 'l', way: null } : null; }
+  if (d.main) { const h = S.posts[d.owner] ?? null; return h ? { place: 'farm', x: (h.x + 0.5) * T + 31, y: (h.y + 1) * T + 1, dir: 'l', way: null } : null; }
   const i = lodgers(S).indexOf(d); return S.barn && i >= 0 && i < BARN.stalls ? { place: 'stable', x: BARN.x + i * BARN.step + BARN.step / 2 - 1, y: 99, dir: 'd', way: null } : null;
 }
 /** From now on this one lives at the post, and the one from the post in the stable. */
@@ -231,6 +231,7 @@ export function mount(S, p, d) {
   const R = S.region(p); if (p.free(R, d.x, d.y) && !R.inside) { p.x = d.x; p.y = d.y; }
   Object.assign(d, { mode: 'ride', pose: null, z: 0, rode: 1 + Math.max(...S.herd.map((q) => q.rode ?? 0)), to: null, then: null }); p.ride = d; p.act = null;
   p.hopped = 14; S.sound('jump'); S.sound('bells'); R.bits.push(...S.puff(p.x, p.y, 6, '#ffffff', 16));
+  if (S.team.length > 1 && !S.told.has('two')) { S.told.add('two'); for (const q of S.team) S.hint(q, 'NEW: TWO CAN RIDE ON ONE REINDEER! THE OTHER ONE SITS IN THE BACK.'); }
   if (!S.told.has('rode')) { S.told.add('rode'); S.hint(p, S.how('ride', p)); } else if (!S.told.has('trails')) { S.told.add('trails'); S.hint(p, 'NEW: A RAINBOW OR STARS BEHIND IT WHEN IT LEAPS! CHOOSE IN ITS MENU, UNDER ITS LOOK.'); }
 }
 export function getOff(S, p, quiet = false) {
@@ -239,9 +240,37 @@ export function getOff(S, p, quiet = false) {
   const h = homeOf(S, d); if (h && h.place === p.place && (R.inside || far(h, d) < 52)) { d.mode = 'come'; d.to = h; d.then = 'home'; }
   const at = [[-19, 3], [19, 3], [0, 14], [0, -14]].map(([x, y]) => [p.x + x, p.y + y]).find(([x, y]) => p.free(R, x, y) && Math.floor(y / T) < R.h); if (at) { p.x = at[0]; p.y = at[1]; }
   p.slip = [0, 0]; if (!quiet) S.sound('land');
+  const o = passenger(S, p); if (o) slideOff(S, o, d); // and the one in the back, on the other side
+}
+// --- Two on one back -----------------------------------------------------------------------------------------------------
+/** Who sits behind this rider? */
+export const passenger = (S, p) => S.team.find((o) => o !== p && o.pillion === p);
+/** Somebody in a saddle with room for one more, close by and with all four feet on the ground. */
+export function seatNear(S, p, reach = 40) { if (p.ride || p.pillion || p.tame || p.milk) return null; return S.team.find((q) => q !== p && q.ride && !q.air && !q.going && !q.hidden && q.place === p.place && !passenger(S, q) && far(p, q) < reach) ?? null; }
+/** Up, and hold tight: from now on, somebody else holds the reins. */
+export function hopOn(S, p, q) {
+  Object.assign(p, { pillion: q, act: null, line: null, hopped: 14, slip: [0, 0], moving: false, rescue: null, cheer: 0, look2: null }); const R = S.region(p);
+  S.sound('jump'); S.sound('bells'); S.sound('heal'); R.bits.push(...S.puff(q.x, q.y, 8, '#ffffff', 18)); heart(R, q.ride, 5); along(S, p);
+  if (!S.told.has('pillion')) { S.told.add('pillion'); S.hint(p, 'HOLD TIGHT! THE ONE IN FRONT HOLDS THE REINS.'); S.hint(q, 'YOU HAVE A PASSENGER! OFF YOU GO, BOTH OF YOU.'); }
+}
+/** Down again, next to the reindeer, wherever there is room. */
+export function slideOff(S, p, d = p.pillion?.ride ?? p, quiet = false) {
+  const R = S.region(p), { x, y } = d; Object.assign(p, { pillion: null, air: false, z: 0, vz: 0, slip: [0, 0], hopped: 0 });
+  const at = [[20, 3], [-20, 3], [0, 15], [0, -15], [20, 15], [-20, 15]].map(([a, b]) => [x + a, y + b]).find(([a, b]) => p.free(R, a, b) && Math.floor(b / T) < R.h && !S.team.some((q) => q !== p && q.place === p.place && Math.hypot(q.x - a, q.y - b) < 10)) ?? (p.free(R, x, y) ? [x, y] : R.refuge(x, y)); if (at) [p.x, p.y] = at;
+  if (!quiet) S.sound('land');
+}
+/** Wherever the reindeer goes, so does whoever sits in the back: through gates, into the stable, over the treetops. */
+export function along(S, p) {
+  const q = p.pillion; if (!S.team.includes(q) || !q.ride) { slideOff(S, p, q?.place === p.place ? q : p); return; }
+  if (q.place !== p.place) { Object.assign(p, { place: q.place, x: q.x, y: q.y, cam: null }); S.arrived(p); }
+  Object.assign(p, { x: q.x, y: q.y, z: q.z, air: q.air, dir: q.dir, way: q.way, fade: q.going ? q.fade : 0, moving: false });
 }
 /** The yellow button: straight into the saddle, and straight out of it again; from further away, a whistle. Returns true when it did anything. */
+/** Closer to the seat behind somebody else than to a reindeer of one's own? */
+const climb = (S, p) => { const q = seatNear(S, p), d = q && friendNear(S, p, 40); if (!q || (d && far(p, d) < far(p, q))) return false; hopOn(S, p, q); return true; };
 export function saddle(S, p) {
+  if (p.pillion) { if (p.air) return false; slideOff(S, p); return true; }
+  if (!p.ride && !p.air && climb(S, p)) return true;
   if (p.ride) { if (p.air) return false; getOff(S, p); return true; }
   if (!herdOf(S, p).length || p.air) return false;
   const R = S.region(p), d = friendNear(S, p, 44) ?? herdOf(S, p).filter((q) => q.place === p.place && ['follow', 'stay', 'home', 'come'].includes(q.mode) && far(p, q) < 60).sort((a, b) => far(p, a) - far(p, b))[0];
@@ -250,6 +279,8 @@ export function saddle(S, p) {
 }
 /** The red button: get on, get off, or two fingers in the mouth. */
 export function whistle(S, p) {
+  if (p.pillion) { if (!p.air) slideOff(S, p); return; }
+  if (!p.ride && !p.air && climb(S, p)) return;
   if (p.ride) { if (!p.air) getOff(S, p); return; }
   if (p.air) return;
   const d = friendNear(S, p, 40), R = S.region(p); if (d) { mount(S, p, d); return; }
@@ -279,7 +310,7 @@ export function tagAlong(S, p) {
 export function lodge(S, d) { const h = homeOf(S, d), ig = S.homes[d.owner], i = herdOf(S, { own: d.owner }).indexOf(d); if (h) Object.assign(d, h, { mode: 'home' }); else if (ig) Object.assign(d, { place: 'farm', x: (ig.x + (ig.big ? 5 : 3)) * T + 16 + (i % 2) * 30, y: porch(ig)[1] * T - 2 + Math.floor(i / 2) * 22, dir: 'l', way: null, mode: 'stay' }); else d.mode = 'stay'; }
 /** Bed time: friends go home by themselves, and the wild ones are back in the meadow. */
 export function herdSleeps(S) {
-  for (const p of S.team) p.ride = p.tame = p.milk = null;
+  for (const p of S.team) p.ride = p.tame = p.milk = p.pillion = null;
   for (const d of S.herd) {
     if (d.owner !== null) lodge(S, d); else { const [x, y] = spotIn(d.from); Object.assign(d, { place: d.from, x, y, mode: 'graze' }); }
     Object.assign(d, { z: 0, wind: WIND, to: null, then: null });
@@ -308,27 +339,29 @@ export function suit(S, d) {
   return (all[key] = Object.fromEntries(Object.entries(from).map(([dir, v]) => [dir, lazy(v)])));
 }
 const poseOf = (d, dir, t) => (d.z > 0 ? 'a' : d.moving > 0 ? ['a', 'stand', 'b', 'stand'][Math.floor(d.step) % 4] : d.pose === 'graze' && dir !== 'u' ? 'graze' : dir !== 'u' && dir !== 'b' && (t + d.id * 47) % 200 < 8 ? 'blink' : 'stand');
-export const NOSE = { d: [0, 17], s: [25, 31], f: [15, 25] };
+export const NOSE = { d: [0, 21], s: [30, 38], f: [18, 30] };
 const shine = (g, S, d, x, y, dir, flip) => { const c = NOSE[dir] && S.time > 1060 && beam(S, d); if (c) glow(g, x + (flip ? -1 : 1) * NOSE[dir][0], y - NOSE[dir][1], 15, c, 0.75 + 0.15 * Math.sin(S.t * 0.09)); };
 export function drawDeer(g, S, d) {
   const [dir, flip] = viewOf(d), set = suit(S, d)[dir], k = poseOf(d, dir, S.t), y = d.y - (d.z ?? 0), a = d.mode === 'away' ? clamp(d.n / 24, 0, 1) : 1;
-  g.globalAlpha = a; spot(g, d.x, d.y - 1, d.z ? 24 : 30, d.z ? 0.24 : 0.34);
+  g.globalAlpha = a; spot(g, d.x, d.y - 1, d.z ? 29 : 36, d.z ? 0.24 : 0.34);
   sprite(g, set[k] ?? set.stand, d.x, y, flip, DEER.cx, DEER.foot); shine(g, S, d, d.x, y, dir, flip); g.globalAlpha = 1;
-  if (d.mode === 'alert' && d.n > 0) bang(g, Math.round(d.x), Math.round(y - 56));
-  if (d.mode === 'home' && S.time > 1200 && S.t % 90 < 60) drawText(g, 'Z', d.x + 14, y - 56 - (S.t % 90) * 0.2, { style: 'white' });
+  if (d.mode === 'alert' && d.n > 0) bang(g, Math.round(d.x), Math.round(y - 68));
+  if (d.mode === 'home' && S.time > 1200 && S.t % 90 < 60) drawText(g, 'Z', d.x + 16, y - 68 - (S.t % 90) * 0.2, { style: 'white' });
 }
 /** Somebody in the saddle. */
-const SEAT = { s: [-3, -17], d: [0, -20], u: [0, -19], f: [-4, -19], b: [-1.4, -18.4] }, OVER = { d: 'head', f: 'headf' }; // whose head is in front of the rider
+const SEAT = { s: [-4, -22], d: [0, -26], u: [0, -25], f: [-5, -25], b: [-2, -24] }, TWO = { s: [[2, -22], [-13, -23]], d: [[-3, -25], [9, -33]], u: [[-6, -33], [3, -23]], f: [[-1, -24], [-14, -29]], b: [[6, -30], [-8, -23]] }, OVER = { d: 'head', f: 'headf' }; // whose head is in front of the rider
 export function drawMounted(g, S, p) {
-  const q = p.tame, d = p.ride ?? q.d, [dir, flip] = viewOf(p), moving = p.moving || q, k = p.air ? (p.tick % 24 < 12 ? 'a' : 'b') : moving ? ['a', 'stand', 'b', 'stand'][Math.floor(q ? q.t * 0.16 : p.step * 1.5) % 4] : (p.tick + 40) % 200 < 8 && dir !== 'u' && dir !== 'b' ? 'blink' : 'stand', set = suit(S, d), lift = k === 'a' ? 2 : 0, [sx, sy] = SEAT[dir], x = Math.round(p.x), y = Math.round(p.y - p.z), hop = p.hopped > 0 ? Math.sin((p.hopped / 14) * Math.PI) * 14 : 0;
+  const q = p.tame, d = p.ride ?? q.d, [dir, flip] = viewOf(p), moving = p.moving || q, k = p.air ? (p.tick % 24 < 12 ? 'a' : 'b') : moving ? ['a', 'stand', 'b', 'stand'][Math.floor(q ? q.t * 0.16 : p.step * 1.5) % 4] : (p.tick + 40) % 200 < 8 && dir !== 'u' && dir !== 'b' ? 'blink' : 'stand', set = suit(S, d), lift = k === 'a' ? 2 : 0, o = passenger(S, p), [sx, sy] = o ? TWO[dir][0] : SEAT[dir], x = Math.round(p.x), y = Math.round(p.y - p.z), hop = p.hopped > 0 ? Math.sin((p.hopped / 14) * Math.PI) * 14 : 0;
   const away = dir === 'u' || dir === 'b', blade = () => drawHeld(g, S, p, x + (flip ? -1 : 1) * sx, y + sy - lift - hop, dir, flip);
-  spot(g, p.x, p.y - 1, p.z > 4 ? 24 : 31, p.z > 4 ? 0.26 : 0.36);
+  spot(g, p.x, p.y - 1, p.z > 4 ? 29 : 37, p.z > 4 ? 0.26 : 0.36);
   if (p.inv && p.inv % 8 < 3) return;
   g.save(); g.translate(x, y); if (flip) g.scale(-1, 1);
   const lean = { s: 1, f: 0.6, b: 0.6 }[dir] ?? 0; if (q && lean) g.rotate(Math.sin(q.t * 0.17) * (q.kick ? 0.42 : 0.16) * lean); else if (p.air && lean) g.rotate(lean * clamp(-p.vz * 0.07, -0.2, 0.16));
   if (!q && away) { g.restore(); blade(); g.save(); g.translate(x, y); if (flip) g.scale(-1, 1); }
   g.drawImage(set[dir][k] ?? set[dir].stand, -DEER.cx, -DEER.foot);
-  const h = S.art.walk[p.look][dir].ride; if (p.fx.sly) g.globalAlpha = 0.6; g.drawImage(h, Math.round(sx - WALKER.cx), Math.round(sy - lift - hop - WALKER.foot)); g.globalAlpha = 1;
+  const sit = (q, X, Y, up, k = 1) => { const h = S.art.walk[q.look][dir].ride; if (q.fx.sly) g.globalAlpha = 0.6; if (Math.abs(k - 1) < 0.01) g.drawImage(h, Math.round(X - WALKER.cx), Math.round(Y - lift - up - WALKER.foot)); else { g.save(); g.translate(X, Y - lift - up); g.scale(k, k); g.drawImage(h, -WALKER.cx, -WALKER.foot); g.restore(); } g.globalAlpha = 1; };
+  const two = o && (() => sit(o, ...TWO[dir][1], o.hopped > 0 ? Math.sin((o.hopped / 14) * Math.PI) * 14 : 0, o.girth / p.girth));
+  if (two && !away) two(); sit(p, sx, sy, hop); if (two && away) two(); // whoever is further away comes first
   const top = set[OVER[dir]]; if (top) g.drawImage(top[k] ?? top.stand, -DEER.cx, -DEER.foot);
   g.restore(); if (!q && !away) blade(); shine(g, S, d, x, y, dir, flip);
 }
@@ -344,7 +377,7 @@ export function drawSigns(g, S, p, R, at) {
   const { w } = p.view;
   for (const q of S.team) {
     if (q.place !== R.name || !q.tame) continue;
-    const m = q.tame, [x, y0] = at(q.x, q.y - q.z * 0.4 - 52), y = y0 - 32, W = m.need * 11 - 4;
+    const m = q.tame, [x, y0] = at(q.x, q.y - q.z * 0.4 - 62), y = y0 - 32, W = m.need * 11 - 4;
     for (let i = 0; i < m.need; i++) pip(g, clamp(x, W / 2 + 6, w - W / 2 - 6) - W / 2 + i * 11, y + 16, i < m.n);
     for (let i = 0; i < m.miss; i++) { g.fillStyle = '#ff5050'; for (let k = 0; k < 5; k++) { g.fillRect(x - W / 2 + i * 9 + k, y + 27 + k, 2, 2); g.fillRect(x - W / 2 + i * 9 + 4 - k, y + 27 + k, 2, 2); } }
     if (m.key && q !== p) continue; // each player sees only their own button
@@ -354,10 +387,12 @@ export function drawSigns(g, S, p, R, at) {
       if (S.device(q) === 'pad') { const at = { green: [0, 1], blue: [-1, 0], yellow: [0, -1], red: [1, 0] }, cx0 = x + 40; for (const [k, [i, j]] of Object.entries(at)) { const on = k === m.key, r = on ? 5 : 4; for (const [o, c] of [[1, '#140c1e'], [0, on ? PAINT[k][1] : '#6c64a0']]) { g.fillStyle = c; g.beginPath(); g.arc(cx0 + i * 9 + 0.5, by + j * 9 + 0.5, r + o, 0, 7); g.fill(); } } } // letters differ from pad to pad, places do not
     } else if (m.good > 0) drawText(g, tr(['GOOD!', 'YES!', 'WELL DONE!'][m.n % 3]), clamp(x, 44, w - 44), y - 6 - Math.round((26 - m.good) * 0.3), { style: 'gold' });
   }
+  // Room for one more
+  const q = !p.busy && !p.air && seatNear(S, p, 48); if (q) { const s = tr(S.how('hopon', p)), W = s.length * 8 + 10, [x, y0] = at(q.x, q.y - 74), X = clamp(x, W / 2 + 3, w - W / 2 - 3), y = y0 - 24 + Math.round(Math.sin(S.t * 0.1) * 1.5); plate(g, X - W / 2, y, W, 15, 0.72); drawText(g, s, X, y + 4, { style: 'gold' }); }
   // The name of the nearest one
-  const near = p.box || p.ride ? [] : S.herd.filter((d) => d.place === R.name && d.owner !== null && d.mode !== 'ride' && d.mode !== 'milk' && far(d, p) < 56).sort((a, b) => far(a, p) - far(b, p)).slice(0, 1);
+  const near = p.box || p.ride || p.pillion ? [] : S.herd.filter((d) => d.place === R.name && d.owner !== null && d.mode !== 'ride' && d.mode !== 'milk' && far(d, p) < 56).sort((a, b) => far(a, p) - far(b, p)).slice(0, 1);
   for (const d of near) {
-    const s = nameOf(d), W = s.length * 8 + 10, [x, y0] = at(d.x, d.y - (d.z ?? 0) - 52), y = y0 - 22;
+    const s = nameOf(d), W = s.length * 8 + 10, [x, y0] = at(d.x, d.y - (d.z ?? 0) - 63), y = y0 - 22;
     plate(g, x - W / 2, y, W, 14, 0.6); drawText(g, s, x, y + 3, { style: mine(S, p, d) ? 'gold' : 'white' }); if (mine(S, p, d)) for (let i = 0; i < 5; i++) pip(g, x - 21 + i * 9, y - 9, Math.min(1, d.love - i));
   }
 }
