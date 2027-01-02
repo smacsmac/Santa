@@ -2,6 +2,7 @@
 // tells the game what one bumps into.
 import { PLACE, HALF, SIZE, roadAt } from './land.js';
 import { desert, hollow } from './hollow.js';
+import { PEAK, REST, CAMP as FOOT, spot, downhill, lane, swept } from './peak.js';
 import { dice, clamp, lerp, step, noise2, fbm, qeuler, qmul, qaxis, TAU } from './math.js';
 
 const [RX, RZ] = PLACE.ruin, [WX, WZ] = PLACE.wake, [CX, CZ] = PLACE.camp, [GX, GZ] = PLACE.grove;
@@ -34,6 +35,15 @@ const shine = (k, x, z, yaw, s, tx = 0, tz = 0) => { put(k, x, z, yaw, s, tx, tz
 shine('crystal', -136.4, 130.6, 20, 0.55, 0, 10); shine('crystal', -144.9, 135.0, 80, 0.7, 6, 0); shine('shroom', -141.6, 138.1, 200, 1); shine('crystal', -158.6, 145.6, 50, 1.25, 4, 8); shine('crystal', -156.6, 156.4, 130, 1.0); shine('shroom', -143.9, 153.6, 20, 1.3); shine('shroom', -152.9, 158.4, 290, 0.9); shine('lantern', -143.6, 146.8, 250, 1.05, 3, 2); shine('lantern', -154.9, 149.0, 10, 1.1, -2, 3);
 shine('crystal', -150.3, 165.1, 30, 0.6); shine('shroom', -142.6, 172.2, 90, 1); shine('crystal', -134.6, 179.6, 100, 1.3, 0, 6); shine('crystal', -130.4, 161.6, 200, 0.8); shine('crystal', -116.9, 166.2, 250, 1.15, 5, 0); shine('shroom', -119.2, 181.5, 140, 1.4); shine('shroom', -136.9, 166.0, 60, 1.1); shine('crystal', -107.6, 186.9, 310, 0.6);
 put('fire', -151.6, 150.4, 0, 1, 0, 0, 0.04, { blue: 1 }); put('log', -153.5, 152.0, 130, 1, 0, 0, 0.05); put('log', -149.6, 152.1, 40, 0.9, 0, 0, 0.05); put('tally', -158.4, 151.6, 78, 1.05, -5, 0, 0.1); put('crate', -144.6, 148.4, 30); put('crate', -144.2, 149.6, 75, 0.8); put('crate', -144.5, 148.9, 50, 0.72, 0, 0, -1.12);
+// The gingerbread peak: candy canes for a gate, lanterns all the way up, and three places to get warm
+const onRoad = (k, q, f, yaw = 0, s = 1, more = {}, sink = 0.05) => { const [x, z] = spot(q, f); put(k, x, z, downhill(lane(x, z).a) * deg + yaw, s, 0, 0, sink, more); return [x, z]; };
+onRoad('cane', 0.012, -0.03, 90, 1.25, {}, 0.3); onRoad('cane', 0.012, 0.52, 90, 1.25, { mirror: 1 }, 0.3); put('sign', 82.5, 32.5, 200, 1.25); put('sign', 62, 28.5, 200, 1.25);
+for (const q of [0.14, 0.3, 0.47, 0.64, 0.82, 1, 1.18, 1.36, 1.86, 2.06, 2.27, 2.5, 2.74, 3]) onRoad('lantern', q, 0.5, 90, 1.15); for (const [q, f, k, s] of [[0.22, 0.52, 'rock0', 0.8], [0.72, 0.52, 'rock1', 0.9], [1.27, 0.53, 'rock2', 0.6], [2.16, 0.53, 'rock0', 0.7], [2.62, 0.53, 'rock1', 0.6]]) onRoad(k, q, f, q * 700, s, {}, 0.1);
+put('fire', ...FOOT, 0, 1, 0, 0, 0.04, { peak: 0, burning: 1 }); { const [x, z] = FOOT; put('log', x - 2.2, z + 0.5, 100, 1, 0, 0, 0.05); put('log', x + 0.4, z - 2.3, 10, 1, 0, 0, 0.05); put('tent', x - 3.4, z - 4.6, 35, 1, 0, 0, 0.1); put('crate', x + 3.2, z - 3.4, 20); put('bell', x + 5.4, z + 1.2, 0, 1.1, 0, 0, 0.05, { lift: 1 }); }
+onRoad('fire', REST, 0.6, 0, 1, { peak: 1 }, 0.04); onRoad('log', REST - 0.013, 0.6, 80, 1); onRoad('log', REST + 0.013, 0.6, 100, 1); onRoad('crate', REST + 0.03, 0.66, 30); onRoad('crate', REST + 0.036, 0.63, 65, 0.85);
+put('fire', PEAK.x, PEAK.z, 0, 1, 0, 0, 0.04, { peak: 2 }); put('log', PEAK.x - 2.3, PEAK.z + 0.3, 95, 1, 0, 0, 0.05); put('log', PEAK.x - 0.3, PEAK.z + 2.3, 5, 1, 0, 0, 0.05); put('cane', PEAK.x - 1.5, PEAK.z + 7, 200, 1.2, 0, 0, 0.3); put('cane', PEAK.x - 4.5, PEAK.z + 5.6, 20, 1.2, 0, 0, 0.3, { mirror: 1 }); put('lantern', PEAK.x + 6.4, PEAK.z + 5, 30, 1.15, 0, 0, 0.05);
+// Sweets on the walls, as on every good gingerbread house. They lean out from the wall they stick to
+{ const r = dice(77), K = ['gumR', 'gumG', 'gumY', 'gumB'], yaw = (q) => 180 - (lane(...spot(q, 0.5)).a * deg); for (let i = 0; i < 96; i++) { const q = 0.06 + (i / 96) * 2.7 + 0.01 * r(), f = lerp(0.7, 0.86, r()), [x, z] = spot(q, f - (i % 3 === 0 && q < 1 ? 1 : 0)); put(K[i % 4], x, z, yaw(q), lerp(0.55, 1, r()), 76, 0, 0); } }
 /** How wide each of them is for somebody walking: round things, and long ones made of round things. */
 const GIRTH = { cactus: 0.44, prickle: 0.5, crystal: 0.5, lantern: 0.14, rock0: 0.9, rock1: 0.9, rock2: 1.1, pillar: 0.62, stump: 0.62, drumstone: 0.6, menhir: 0.42, bell: 1.05, tent: 1.35, crate: 0.46, fire: 0.75, sign: 0.16, log: 0.34, block: 1.25 };
 const LONG = { tally: [[-0.8, 0.4], [0, 0.42], [0.8, 0.4]], arch: [[-2.15, 0.55], [2.15, 0.55]], rampart: [[-2, 0.42], [-1.2, 0.42], [-0.4, 0.42], [0.4, 0.42], [1.2, 0.42], [2, 0.42]], cane: [[0, 0.36]], log: [[-0.45, 0.3], [0.1, 0.3], [0.5, 0.3]] };
@@ -46,7 +56,7 @@ export function plant({ height, land, info }) {
     const y = height(o.x, o.z) - o.sink * o.s + (o.set ?? 0), q = qmul(qeuler(0, o.yaw, 0), qeuler(o.tx, 0, o.tz)), lift = o.k === 'block' ? o.s * 0.72 : 0; o.y = y; add(o.k, o.x, y + lift, o.z, o.s, q, (r() - 0.5) * 0.14, 0, o.glow ?? 0);
     const c = Math.cos(o.yaw / deg), s = Math.sin(o.yaw / deg); for (const [a, w] of LONG[o.k] ?? (GIRTH[o.k] ? [[0, GIRTH[o.k]]] : [])) solid.push(o.x + c * a * o.s, o.z - s * a * o.s, w * o.s, y + (o.k === 'block' ? 1.75 : o.k === 'fire' ? 0.5 : o.k === 'log' ? 0.44 : o.k === 'crate' ? 0.84 : o.k === 'rampart' ? 1.9 : 4.2) * o.s);
   }
-  const bare = (x, z) => desert(x, z) > 0.22 || (hollow(x, z)?.d ?? 9) < 5;
+  const bare = (x, z) => desert(x, z) > 0.22 || (hollow(x, z)?.d ?? 9) < 5 || swept(x, z);
   const clear = (x, z, d) => roadAt(x, z) < d || near(x, z, PLACE.ruin, 27 + d * 0.3) || near(x, z, PLACE.camp, 11 + d * 0.4) || near(x, z, PLACE.wake, 9 + d * 0.2) || SET.some((o) => Math.hypot(x - o.x, z - o.z) < d * 0.7 + 1.3 * o.s);
   // Some trees are there on purpose: they frame what one should look at
   const chosen = [['oak', -29, 73, 1.75], ['maple', 33, -96, 1.35], ['oak', -11, 168, 1.15], ['birch', 22, 172, 1.0], ['oak', 19, 185, 1.25], ['fir', -7, 186, 1.2], ['fir', -13, 178, 1.05], ['maple', 28, 181, 1.05], ['birch', -2, 192, 1.1], ['oak', 42, -20, 1.55], ['maple', -88, -11, 1.1], ['birch', -92, 4, 0.9], ['oak', -18, -14, 1.3], ['oak', 30, 52, 1.2], ['birch', 96, 30, 1.2], ['birch', 104, 12, 1.25]];

@@ -1,6 +1,7 @@
 // Music of the dream. "Breath of the North" is an original theme: a few notes of
 // piano while one walks, the whole orchestra when it matters. The knight fights to
 // the Dance of the Sugar Plum Fairy (P. I. Tchaikovsky, The Nutcracker, 1892, public domain).
+// And down the mountain one goes to Jingle Bells (J. L. Pierpont, 1857, public domain).
 import { score, tune, CHORD, root, louder, n } from '../audio/songs.js';
 
 const A = tune('G4:3 D5:3 | C5:1 B4:1 A4:4 | B4:3 E5:3 | D5:6 | G4:3 D5:3 | E5:1 D5:1 C5:4 | B4:2 C5:2 A4:2 | G4:6'), B = tune('E5:3 G5:3 | F#5:1 E5:1 D5:4 | C5:3 E5:3 | D5:6 | B4:3 E5:3 | D5:1 C5:1 B4:4 | A4:2 B4:2 F#4:2 | G4:6');
@@ -43,6 +44,16 @@ function scuffle() {
   beat(['Em', 'Em'], 0.9, false); s.add(0, 'timpani', n('E2'), 4, 0.8); s.bar = 2; beat(C, 0.85, true); s.line(M, 'pizz', 0.95, 0); s.line(M, 'flute', 0.55, 0); s.bar = 10; beat(C, 0.9, true); s.line(M, 'brass', 0.5, -12); s.line(M, 'strings', 0.6, 0); s.line(M, 'bell', 0.28, 12); s.pad(C, 'strings', 0.2); s.bar = 18;
   const D = ['C', 'D', 'Em', 'Em', 'Am', 'B', 'Em', 'B']; beat(D, 0.9, true); s.line(tune('E5:3 D5:1 C5:2 E5:2 | D5:3 C5:1 B4:2 D5:2 | B4:2 E5:2 G5:2 E5:2 | B5:8 | C6:3 B5:1 A5:2 E5:2 | D#5:3 F#5:1 B5:4 | G5:2 F#5:2 E5:2 G5:2 | F#5:4 D#5:4'), 'strings', 0.75, 0); s.pad(D, 'choir', 0.24); s.bar = 26; return louder(s.end(2), 1.15);
 }
+/** On a sled: once through the whole song is just about as long as the whole mountain. */
+function sleigh() {
+  const s = score(208), X = tune('B4:1 B4:1 B4:2 | B4:1 B4:1 B4:2 | B4:1 D5:1 G4:1.5 A4:.5 | B4:4 | C5:1 C5:1 C5:1.5 C5:.5 | C5:1 B4:1 B4:1 B4:.5 B4:.5 | B4:1 A4:1 A4:1 B4:1 | A4:2 D5:2 | B4:1 B4:1 B4:2 | B4:1 B4:1 B4:2 | B4:1 D5:1 G4:1.5 A4:.5 | B4:4 | C5:1 C5:1 C5:1 C5:1 | C5:1 B4:1 B4:1 B4:.5 B4:.5 | D5:1 D5:1 C5:1 A4:1 | G4:4'), XC = ['G', 'G', 'G', 'G', 'C', 'G', 'A', 'D', 'G', 'G', 'G', 'G', 'C', 'G', 'D', 'G'];
+  const Y = tune('D4:1 B4:1 A4:1 G4:1 | D4:3 D4:.5 D4:.5 | D4:1 B4:1 A4:1 G4:1 | E4:4 | E4:1 C5:1 B4:1 A4:1 | F#4:4 | D5:1 D5:1 C5:1 A4:1 | B4:4 | D4:1 B4:1 A4:1 G4:1 | D4:4 | D4:1 B4:1 A4:1 G4:1 | E4:3 E4:1 | E4:1 C5:1 B4:1 A4:1 | D5:1 D5:1 D5:1 D5:1 | E5:1 D5:1 C5:1 A4:1 | G4:2 D5:2'), YC = ['G', 'G', 'G', 'C', 'Am', 'D', 'D', 'G', 'G', 'G', 'G', 'C', 'Am', 'D', 'D', 'G'];
+  const trot = (list, v) => { s.each(list, (c, t, l) => { for (let k = 0; k < l; k++) { s.add(t + k, k % 2 ? 'pizz' : 'bass', k % 2 ? n(CHORD[c][2]) + 12 : root(c) + (k === 2 ? 7 : 0) + 12, 0.8, v * (k % 2 ? 0.5 : 0.8)); if (k % 2) s.add(t + k, 'pizz', n(CHORD[c][3]) + 12, 0.7, v * 0.42, { pan: 0.3 }); } }); s.drums(list.length, { shake: 'x.o.x.o.', clave: '....x...' }); };
+  s.drums(2, { shake: 'x.o.x.o.' }); s.add(0, 'timpani', n('G2'), 2, 0.6); s.add(4, 'timpani', n('D2'), 2, 0.6); s.line(tune('D5:1 D5:1 E5:1 F#5:1 | G5:2 D5:2'), 'flute', 0.5, 12); s.bar = 2;
+  trot(XC, 0.9); s.line(X, 'bell', 0.5, 12); s.line(X, 'pizz', 0.9, 12); s.line(X, 'flute', 0.4, 12); s.pad(XC, 'strings', 0.2); s.bar = 18;
+  trot(YC, 0.85); s.line(Y, 'strings', 0.75, 12); s.line(Y, 'flute', 0.45, 12); s.pad(YC, 'choir', 0.2); s.bar = 34; s.add(0, 'crash', 60, 1, 0.3);
+  trot(XC, 1); s.line(X, 'strings', 0.8, 12); s.line(X, 'brass', 0.55); s.line(X, 'bell', 0.45, 24); s.pad(XC, 'choir', 0.34); s.bar = 50; return louder(s.end(18), 1.25);
+}
 // --- The knight ---------------------------------------------------------------------------------------------------------------
 const PLUM = tune('G5:.5 E5:.5 | G5:1 F#5:1 D#5:1 E5:1 | D5:.5 D5:.5 D5:1 C#5:.5 C#5:.5 C#5:1 | C5:.5 C5:.5 C5:1 B4:.5 E5:.5 C5:.5 E5:.5 | B4:3'), PC = ['Em', 'G', 'Am', 'B'];
 /** Asleep on his knees: a music box under a layer of moss. */
@@ -63,7 +74,7 @@ function hollow() {
   p.roll(['Em', 'Am'], 0.34, [0, 2, 3]); drops(['Em', 'Am'], 0.13); s.pad(['Em', 'Am'], 'choir', 0.1); s.bar = 2; s.line(M, 'flute', 0.3, 0, { vib: 1 }); p.roll(C1, 0.34, [0, 2, 3]); drops(C1, 0.11); s.pad(C1, 'choir', 0.12); s.bar = 10; p.line(N, 0.56); p.roll(C2, 0.34, [0, 2, 3, 4]); s.pad(C2, 'strings', 0.1, 12); s.bar = 18;
   p.line(M, 0.56); s.line(M, 'strings', 0.2, 0); p.roll(C1, 0.34, [0, 2, 3]); drops(C1, 0.13); s.pad(C1, 'choir', 0.14); s.bar = 27; p.put(0, n('B5'), 5, 0.24); p.put(3, n('E5'), 8, 0.24); drops(['Em', 'Em'], 0.12); s.bar = 29; return louder(s.end(0), 1.7);
 }
-export const TUNES = { hollow, wander, dawn, aurora, scuffle, plum, duel };
+export const TUNES = { hollow, wander, dawn, aurora, scuffle, sleigh, plum, duel };
 const sting = (bpm, parts) => { const s = score(bpm); for (const [line, inst, vel, up = 0] of parts) s.line(tune(line), inst, vel, up); return louder({ events: s.end(0).events, eighth: 60 / bpm / 2 }, 1.6); };
 export const CUES = {
   force: () => sting(116, [['E4:1 B4:1 E5:1 G#5:1 B5:2 E6:6', 'bell', 0.9], ['E4:4 G#4:2 B4:6', 'choir', 0.8], ['B3:4 E4:2 G#4:6', 'strings', 0.7], ['E2:4 E2:6', 'timpani', 0.6]]),

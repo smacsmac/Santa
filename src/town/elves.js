@@ -77,7 +77,7 @@ export const elf = (S, p, t) => (FIVE[t.who] || t.who === 'elder' ? chat(S, p, t
 function* chat(S, p, t) {
   const { who } = t, face = who === 'elder' ? 'elf' : who, { s: got, seen } = S.dream, tip = Object.entries(SEEN).find(([id, [w]]) => w === who && !got.includes(id) && (id !== 'ruin' || got.length > 3)); S.sound('squeak');
   if (!met(S)) { yield* greet(S, p); return; }
-  if (S.dream.done && !(t.proud > 0)) { t.proud = 1; yield* say(S, p, face, { basil: 'THE KNIGHT WAVED AT US FROM THE FLAMES. HE LOOKS SO HAPPY!', rosie: 'THE STAR SHINES ALL THE WAY INTO OUR CAVE. THANK YOU!', elder: 'THERE ARE SIX GIFTS IN THE DREAM. HAVE YOU FOUND THEM ALL?', berry: 'CAN WE GO BACK TO THE DREAM? I LOVE THE GRASS!', ginger: 'IN THE DREAM, I ATE A COOKIE AS BIG AS THE MOON.' }[who]); return; }
+  if (S.dream.done && !(t.proud > 0)) { t.proud = 1; yield* say(S, p, face, { basil: 'THE KNIGHT WAVED AT US FROM THE FLAMES. HE LOOKS SO HAPPY!', rosie: 'THE STAR SHINES ALL THE WAY INTO OUR CAVE. THANK YOU!', elder: 'THERE ARE EIGHT GIFTS IN THE DREAM. HAVE YOU FOUND THEM ALL?', berry: 'CAN WE GO BACK TO THE DREAM? I LOVE THE GRASS!', ginger: 'IN THE DREAM, I ATE A COOKIE AS BIG AS THE MOON.' }[who]); return; }
   if (seen && tip && t.tip !== tip[0]) { t.tip = tip[0]; yield* say(S, p, who, tip[1][1]); return; }
   if (!S.told.has('plum') && !(t.sad > 0)) { t.sad = 1; yield* say(S, p, who, MISSING[who]); return; }
   yield* say(S, p, face, next(t, LINES[who]));
